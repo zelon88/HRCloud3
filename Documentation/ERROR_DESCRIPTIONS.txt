@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v3.9.7.
+v3.9.7ur.
 This plain text file contains descriptions of all the native error messages contained in or produced by the HRConvert2 Diablo engine.
 These descriptions should give administrators a starting point for debugging problems with HRConvert2 installations.
 Each section in this file contains information about a different error message. The first one is an example to demonstrate the structure of this file.
@@ -72,6 +72,7 @@ the Email pipeline 47000 through 47019 & the Markup pipeline 48000 through 48019
 The Graph pipeline reserves 49000 through 49019, from v4.2.6.
 The Page Core reserves 51000 through 51019, from v5.0.0.
 The Storage Core reserves 52000 through 52019, from v5.0.0.
+The Encryption Core reserves 53000 through 53019, from HRCloud3 v1.0.2, which added it to the Engine.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -10198,6 +10199,244 @@ WARNINGS ABOUT LIBRARIES
     WARNING!!! What a removed account kept in its libraries was left where it is, because the Storage Core could not be loaded.
       The application offers libraries & its Storage Core was refused, which verifyCoreComponent() named just before. Restore
       Resources/Engine/Cores/storageCore.php from the release, & take the account's space in each personal library away by hand.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53000, <SESSION_IDENTIFIER>: A library needs the Encryption Core, & it or PHP's sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. A library is at the install level, or holds files a data key encrypted, & the Encryption Core was
+  refused, or PHP's sodium extension is not loaded. Every upload & copy into a library at the install level is answered
+  unavailable, so nothing is ever kept there unencrypted, & no encrypted file is read. Every other library still works. -v names
+  the Encryption Core with the Engine's other cores & says which. Install PHP Sodium with  sudo php <ENTRY_POINT> --setup --install-depends,
+  or restore Resources/Engine/Cores/encryptionCore.php from the release. -fp raises it too, & makes no data key.
+  See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53001, <SESSION_IDENTIFIER>: The data key is <FINDING>, so no encrypted file can be written or read. Run -fp as root, which makes it or says what is wrong with it.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. An upload or a copy into a library at the install level, or a download, a copy or --storage --encrypt
+  of an encrypted file, needed the installation's data key, & it could not be read. <FINDING> is one of these.
+    missing      There is no key in Secrets. -fp makes one, unless a library records one that is not here.
+    untrusted    The key is not a plain file with one name that root alone may change & only the web server account's group may
+                 read, so it is never used, because another account could have written it.
+    unreadable   The key could not be read, usually because Secrets is not root's, the web server account's group & 0750.
+    damaged      The key is not in the format -fp writes, or its identifier is not the one its key makes.
+  What asked is answered unavailable, & nothing is written unencrypted. Run  sudo php <ENTRY_POINT> -fp  & read its Data key line,
+  & -v's. A key that is there is never replaced, so restore a damaged one from a backup. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53002, <SESSION_IDENTIFIER>: No data key was made, because the library <LIBRARY> records that its files need the data key <KEY>, which is not in <FOLDER>. Restore <PATH> from the backup that holds it, & run -fp again.
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. -fp makes the data key where there is none, & first asks the web server account which keys the libraries
+  record. A library records a key that is not here, which means its files were encrypted with a key this installation no longer
+  has, usually because the libraries were restored without Secrets. A new key could never read them, & files two keys encrypted
+  could never be read from one, so none is made. Restore the key file from the backup that holds the key the message names, & run
+  -fp again, which keeps it & gives it back its group & mode. Where that key is lost for good, so is what it encrypted, & taking each
+  library's Encryption record away by hand lets -fp make a new key. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53003, <SESSION_IDENTIFIER>: The data key at <PATH> is <FINDING>, & it is never replaced, because it may be the only copy of the key. Restore it from a backup, or take it away where no library needs it, & run -fp again.
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. A data key file is there & cannot be used, because it is untrusted, unreadable or damaged, as 53001 says of
+  each. -fp never replaces it, because replacing a damaged key loses every file it encrypted for good, where restoring it from a
+  backup loses nothing. Where no library has ever been at the install level, nothing needs it, & taking it away lets -fp make one.
+  See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53004, <SESSION_IDENTIFIER>: The data key could not be written in <FOLDER>. <REASON>
+
+FILE
+  Resources/Engine/engine.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. -fp tried to make the data key & could not. <REASON> says why, & is one of these, or the kernel's own reason
+  for a file it could not write.
+    <FOLDER> is <STATE>, & the data key is made only once it is root's, its group the web server account's & 0750.
+                   Secrets does not have its role yet. Read what -fp said of the managed locations above it.
+    Only root makes the data key, with PHP's sodium extension, in Secrets.
+    No random key could be made.
+    A new copy could not be made beside <PATH>. <REASON>
+    The mode of a new copy beside <PATH> could not be set.
+    A new copy beside <PATH> was made wider than 0640, as a default access control list makes it.
+    A new copy beside <PATH> could not be filled. <REASON>
+    The new key could not be given the name <PATH>, & nothing that had it was replaced.
+  A copy whose group could not be given to the web server account is never put in place, because that account could not read it,
+  & the reason is the kernel's, which names the folder & what to do. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53005, <SESSION_IDENTIFIER>: The library <LIBRARY> could not record that its files need the data key <KEY>, so nothing was written to it. The web server account must be able to write <FOLDER>.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. A library records which data keys its files need, in Encryption in its own folder at its top, before
+  anything a key encrypts is put in place, so every encrypted file it holds names a key it records. The record could not be
+  written, usually because the web server account cannot write the library's own folder, or the record is a link or is damaged,
+  so the upload or the copy is answered unavailable & nothing is kept. Give the folder to the web server account. A damaged record
+  is left as it is, & says which keys the library's files need, so read it before taking it away. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53006, <SESSION_IDENTIFIER>: A file set aside to be encrypted could not be put back, & is at <PATH>. Move it back by hand. Nothing takes it away, & the next --storage --encrypt or sweep tries again to put it back.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.2. --storage --encrypt sets a file aside for a moment, in a folder made for it in its space's incoming folder
+  whose name ends .encrypting, while its encrypted copy takes its place, & puts it back where the copy could not be placed or something
+  changed the file. A run that stopped, or was stopped, leaves it there, & the next run or a sweep puts it back from the record
+  Record.json beside it. It could not be put back where it was, beside it under a numbered name, or at the top of its space, which
+  happens only where the disk refuses a new name, or the record beside it could not be read. It keeps its own times, & the folder it
+  is in is given the time it was found. Nothing of it was lost, & nothing takes it away, because the sweep never takes a folder whose
+  name ends .encrypting. Move the file into its space by hand, & take the folder away after it. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR NUMBER RESERVATION
+  53000 through 53019 are reserved for the Encryption Core, from HRCloud3 v1.0.2. 53000 through 53006 are raised, & are documented
+  above. 53007 through 53019 are currently unused.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT ENCRYPTION
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from HRCloud3 v1.0.2. Documentation/ABOUT_ENCRYPTION.txt says how a library is kept encrypted.
+  The Storage Core raises these, from Resources/Engine/Cores/storageCore.php.
+    WARNING!!! An upload to the library <LIBRARY> could not be encrypted into <PATH>, so it was not kept.
+      The upload arrived whole & could not be encrypted into the space's incoming folder, usually because the disk is full or the
+      web server account cannot write the folder. Nothing was kept, & the user is told the upload did not finish.
+    WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it could not be read.
+    WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it was not copied.
+      The file's library records a key that is not the data key here, which encrypted it. The data key was replaced, or the library
+      was restored from another installation. Nothing of it is read until that key is in Secrets. -fp names every library that
+      records a key that is not the one here.
+    WARNING!!! The file <PATH> is damaged, so it could not be read.
+    WARNING!!! The file <PATH> is damaged, so it was not copied.
+    WARNING!!! The file <PATH> is damaged part of the way through, so it was not copied.
+      The file names a key its library records, & is not the size it says, or its header or a chunk of it does not open, so it
+      was changed or cut short on the disk. Nothing of it that does not open is ever handed on. Restore it from a backup.
+    WARNING!!! The file <PATH> is damaged part of the way through, so only what came before the damage was sent.
+      A download had begun, because the chunk it began in opened, when a later chunk did not open. Its status had already been
+      sent, so the browser was handed what came before the damage, which was whole, & the download stops short of its length.
+    WARNING!!! The record of the data keys the files of the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was read.
+      The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which
+      of the library's files are encrypted, & none is downloaded or copied out of it until it is put right. A listing still works.
+    WARNING!!! A file was put back beside where it was as <PATH>, encrypted, because something took its name while it was encrypted.
+      --storage --encrypt set the file aside while its encrypted copy took its place, & a page put something under its name in that
+      moment. Nothing was replaced, & the encrypted file is beside it under a numbered name.
+    WARNING!!! The file <PATH> was not encrypted, because where it is could not be recorded in <PATH>, which it would be set aside in.
+      --storage --encrypt records where a file is before it sets the file aside, so a run that stops can never leave the file nowhere
+      to go back to. The record could not be written, usually because the disk is full, so the file was left exactly as it was.
+    WARNING!!! A file a run of --storage --encrypt left set aside was put back at <PATH>.
+      A run stopped, or was stopped, while a file was set aside, or could not put one back, which was error 53006, & the next run or
+      a sweep put the file back from the record beside it, where it was, beside it under a numbered name, or at the top of its space
+      where its folder is gone. It is plain, as it was, & the next run encrypts it.
+    WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put in that trash as an entry of its own, named <NAME>, because the folder was put back or deleted forever while the file was set aside.
+    WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put back at <PATH>, because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.
+      The trash entry that held the folder went while the file was set aside. A folder put back & a folder deleted forever leave the
+      same thing behind, so the file is never let go, in case the folder was put back without it. It is put in the trash, which a
+      page can put it back from, & at the top of its library where it could not be.
+    WARNING!!! --storage --encrypt left something in the libraries as it was. What it printed says what & why, & running it again tries each again.
+      A file had a second name, changed while it was read, or is a damaged encrypted file, a folder was on another disk, a library's
+      own folder could not be written, or the disk would have kept less than --Storage Reserve--. Each was left exactly as it was.
+  The Encryption Core raises this, from Resources/Engine/Cores/encryptionCore.php.
+    WARNING!!! The staged copy of the data key at <PATH> could not be removed. <REASON>
+      -fp makes the data key under a name of its own beside it, & takes that name away once the key has its own. It could not be
+      taken away. It is root's & no other account reads it, & the kernel's reason says why. Take it away by hand.
+  The Engine raises these, from Resources/Engine/engine.php.
+    WARNING!!! No data key was made, because which data keys the libraries need could not be read. Run  php <ENTRY_POINT> --storage --keys  as root to see why.
+      -fp asks the web server account which keys the libraries record before it makes one, & a record could not be read, or the
+      account could not be asked. No key is made where a library might need another.
+    WARNING!!! <REASON> The web server account cannot read the data key until it is.
+      The data key is there & its group or its mode is not root:<web server account> 0640, & -fp could not give them back. The
+      kernel's reason says why. Nothing encrypted can be read or written until it is put right.
+    WARNING!!! The library <LIBRARY> records that some of its files need the data key <KEY>, which is not the one in <FOLDER>, so those files cannot be read.
+      A library holds files another key encrypted, as well as, or instead of, the one here. Secrets holds one data key, so they
+      cannot be read until that key is restored, which would leave the files the key here encrypted unread.
+    WARNING!!! A storage command was refused for an unauthorized user.
+      --storage is root's & the web server account's, because every library is that account's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

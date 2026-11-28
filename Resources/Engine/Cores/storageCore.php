@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.0.0ur.
 // / The Storage Core, one of the Engine's cores, from v5.0.0.
 // / It keeps what signed in users store, in libraries an administrator names, & is the only part of the Engine that reaches them.
 // / A library is a folder an administrator lists, personal or shared. A personal library holds a space of its own for each user,
@@ -18,7 +18,12 @@
 // / is never half there. The trash is emptied after the number of days the administrator sets.
 // / A name is kept exactly as its user wrote it. Every folder a request names is walked a name at a time, & a link is never followed.
 // / A file leaves only through this core, read as it is sent & never copied where the web server serves it, so nothing stored is
-// / ever served as a page, & a later layer can decrypt it as it is sent.
+// / ever served as a page, & it is decrypted as it is sent.
+// / From HRCloud3 v1.0.2, a library an administrator puts at the install level keeps every file it is given encrypted, by the
+// / Encryption Core, with the installation's data key. An upload is encrypted as it is taken from where PHP kept it, a copy is
+// / encrypted or decrypted as it goes from one library to another, & --storage --encrypt encrypts what a library already holds.
+// / Each library records which data keys its files need, in Encryption in its own folder, & a file that names a key no library
+// / records is read as exactly what was stored. See Documentation/ABOUT_ENCRYPTION.txt.
 // / Every write into a personal space is held to --User Storage Quota-- here, whether or not the listener runs, & every write is held
 // / to --Storage Reserve--, on the disk the library is on.
 // / The application pins it exactly via $RequiredStorageCoreVersion, & offers it with $EngineEnableStorage in its contract.
@@ -41,7 +46,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$StorageCoreVersion = 'v5.0.0';
+$StorageCoreVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -145,6 +150,8 @@ function libraryLocationProblem($libraryLocation) {
 // / Returns the reason & the library as this core keeps it, in that order.
 // / Kind is personal or shared. Location is empty, which keeps the library in Libraries in the data location, or an absolute path.
 // / Writers says who may write a shared library, & is admins, everyone or none. A personal library is written only by its owner.
+// / Encryption is none, which keeps every file as it is given, or install, from HRCloud3 v1.0.2, which keeps every file encrypted
+// / with the installation's data key, & is none where it is not set. It is the record's Level.
 // / Two libraries never overlap, so a folder is never in two libraries at once.
 function readLibrarySettings($libraryName, $librarySettings, $librariesFolder, $acceptedRoots) {
   // / Set variables.
@@ -152,23 +159,26 @@ function readLibrarySettings($libraryName, $librarySettings, $librariesFolder, $
   $LibraryProblem = '';
   $LibraryRecord = array();
   $libraryKind = $libraryLocation = $libraryWriters = $libraryRoot = $acceptedName = $acceptedRoot = '';
+  $libraryLevel = 'none';
   if (is_array($librarySettings)) {
     $libraryKind = (isset($librarySettings['Kind']) && is_string($librarySettings['Kind'])) ? $librarySettings['Kind'] : '';
     $libraryLocation = (isset($librarySettings['Location']) && is_string($librarySettings['Location'])) ? rtrim($librarySettings['Location'], DIRECTORY_SEPARATOR) : '';
-    $libraryWriters = (isset($librarySettings['Writers']) && is_string($librarySettings['Writers'])) ? $librarySettings['Writers'] : 'admins'; }
+    $libraryWriters = (isset($librarySettings['Writers']) && is_string($librarySettings['Writers'])) ? $librarySettings['Writers'] : 'admins';
+    $libraryLevel = isset($librarySettings['Encryption']) ? $librarySettings['Encryption'] : 'none'; }
   if (!libraryNameIsUsable($libraryName)) $LibraryProblem = 'its name is not 1 to 32 letters, digits, dashes & underscores beginning with a letter or a digit';
   else if (!is_array($librarySettings)) $LibraryProblem = 'it is not a list of settings';
   else if ($libraryKind !== 'personal' && $libraryKind !== 'shared') $LibraryProblem = 'its Kind is neither personal nor shared';
   else if ($libraryKind === 'shared' && !in_array($libraryWriters, array('admins', 'everyone', 'none'), TRUE)) $LibraryProblem = 'its Writers is not admins, everyone or none';
+  else if (!in_array($libraryLevel, array('none', 'install'), TRUE)) $LibraryProblem = 'its Encryption is neither none nor install';
   else if ($libraryLocation === '' && (string)$librariesFolder === '') $LibraryProblem = 'it has no Location, & this installation keeps no Libraries folder in its data location';
   else if ($libraryLocation !== '') $LibraryProblem = libraryLocationProblem($libraryLocation);
   if ($LibraryProblem === '') {
     $libraryRoot = ($libraryLocation === '') ? (string)$librariesFolder.DIRECTORY_SEPARATOR.$libraryName : $libraryLocation;
     foreach ($acceptedRoots as $acceptedName => $acceptedRoot) if ($LibraryProblem === '' && (pathHoldsPath($acceptedRoot, $libraryRoot) or pathHoldsPath($libraryRoot, $acceptedRoot))) $LibraryProblem = 'its location overlaps the library '.$acceptedName;
     if ($LibraryProblem === '') $LibraryRecord = array('Name' => (string)$libraryName, 'Kind' => $libraryKind, 'Root' => $libraryRoot, 'Placed' => ($libraryLocation === ''),
-      'Writers' => ($libraryKind === 'shared' ? $libraryWriters : 'owner')); }
+      'Writers' => ($libraryKind === 'shared' ? $libraryWriters : 'owner'), 'Level' => (string)$libraryLevel); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryKind, $libraryLocation, $libraryWriters, $libraryRoot, $acceptedName, $acceptedRoot, $libraryName, $librarySettings, $librariesFolder, $acceptedRoots);
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryKind, $libraryLocation, $libraryWriters, $libraryRoot, $acceptedName, $acceptedRoot, $libraryLevel, $libraryName, $librarySettings, $librariesFolder, $acceptedRoots);
   return array($LibraryProblem, $LibraryRecord); }
 // / -----------------------------------------------------------------------------------
 
@@ -291,12 +301,172 @@ function storageKeptName() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the file a library records which data keys its files need in, from HRCloud3 v1.0.2.
+// / Accepts the library's folder. Returns the path, which is Encryption in the folder storageKeptName() names at its top.
+// / It is beside the library's files, so a backup of the library carries it, & -fp reads it before it makes a data key.
+function storageKeyRecordPath($libraryRoot) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyRecordPath = '';
+  $KeyRecordPath = rtrim((string)$libraryRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.storageKeptName().DIRECTORY_SEPARATOR.'Encryption';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRoot);
+  return $KeyRecordPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read which data keys a library's files need, from the record it keeps of them, from HRCloud3 v1.0.2.
+// / Accepts the record's path. Returns whether it was read & the identifiers it names, in that order.
+// / A library that has never had a file encrypted keeps no record, which is read as naming none where the folder it would be in is not
+// / there either, or is a folder this account can look in. A record that is a link, is not a plain file with one name, or holds anything
+// / but one identifier to a line, is not read, & nor is one in a folder that cannot be entered or that is something else, so a damaged
+// / one never leads a file to be taken for plain where it is encrypted, or the other way round.
+function readStorageKeyIds($keyRecordPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecordWasRead = FALSE;
+  $KeyIds = array();
+  // / Each status is what lstat hands back, which is FALSE until the record or its folder is found.
+  $recordStatus = $folderStatus = FALSE;
+  $recordText = $readNotice = $recordLine = '';
+  $recordWasLoaded = FALSE;
+  $recordLines = array();
+  if ((string)$keyRecordPath !== '') {
+    clearstatcache(TRUE, (string)$keyRecordPath);
+    $recordStatus = @lstat((string)$keyRecordPath);
+    if (!is_array($recordStatus)) $folderStatus = @lstat(dirname((string)$keyRecordPath)); }
+  if (!is_array($recordStatus)) $RecordWasRead = (!is_array($folderStatus) or (((int)$folderStatus['mode'] & 0170000) === 0040000 && @is_executable(dirname((string)$keyRecordPath))));
+  else {
+    // / A record names 256 keys at most, of 23 bytes a line, so 8192 bytes holds the longest one whole.
+    list ($recordWasLoaded, $recordText, $readNotice) = readFileWithoutFollowing((string)$keyRecordPath, 8192);
+    if ($recordWasLoaded && preg_match('/\A(?:KeyId [a-f0-9]{16}\n){1,256}\z/', (string)$recordText) === 1) {
+      $recordLines = explode("\n", trim((string)$recordText));
+      foreach ($recordLines as $recordLine) if (!in_array(substr($recordLine, 6), $KeyIds, TRUE)) $KeyIds[] = substr($recordLine, 6);
+      $RecordWasRead = TRUE; } }
+  if (!$RecordWasRead) $KeyIds = array();
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecordWasRead & $KeyIds are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordStatus, $folderStatus, $recordText, $readNotice, $recordLine, $recordWasLoaded, $recordLines, $keyRecordPath);
+  return array($RecordWasRead, $KeyIds); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to record that a library holds files a data key encrypted, before the first of them is put in place, from HRCloud3 v1.0.2.
+// / Accepts the record's path & the key's identifier. Returns TRUE when the record names the key, which it never does past 256 keys.
+// / The folder storageKeptName() names is made at the top of a personal library the first time, as it is at the top of a shared one.
+// / A record is written whole under a name of its own & renamed over the record, so it is never half written, & a link put at its name
+// / in the moment between is replaced rather than written through. A record that cannot be read, a link at its name among them, is never
+// / written, so nothing it named is ever lost. Every identifier it named before is kept.
+function recordStorageKeyId($keyRecordPath, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyIsRecorded = FALSE;
+  $recordWasRead = $folderIsReady = $partWasWritten = FALSE;
+  $recordedIds = array();
+  $recordText = $partPath = $recordId = '';
+  $partHandle = NULL;
+  if (preg_match('/^[a-f0-9]{16}$/D', (string)$keyId) === 1 && (string)$keyRecordPath !== '') list ($recordWasRead, $recordedIds) = readStorageKeyIds($keyRecordPath);
+  if ($recordWasRead && in_array((string)$keyId, $recordedIds, TRUE)) $KeyIsRecorded = TRUE;
+  // / A record that names 256 keys already is full, because a longer one would not be read.
+  else if ($recordWasRead && count($recordedIds) < 256) {
+    $folderIsReady = makeStorageFolder(dirname((string)$keyRecordPath));
+    $recordedIds[] = (string)$keyId;
+    foreach ($recordedIds as $recordId) $recordText .= 'KeyId '.$recordId."\n";
+    $partPath = dirname((string)$keyRecordPath).DIRECTORY_SEPARATOR.'.Encryption.'.storageEntryName().'.part';
+    if ($folderIsReady) $partHandle = @fopen($partPath, 'xb');
+    if (is_resource($partHandle)) {
+      @chmod($partPath, 0600);
+      $partWasWritten = (@fwrite($partHandle, $recordText) === strlen($recordText) && @fflush($partHandle));
+      // / The record is on the disk before it takes its name, where PHP has fsync(), from 8.1, so a power cut cannot leave a library
+      // / holding files the data key encrypted & a record that names no key.
+      if ($partWasWritten && function_exists('fsync')) $partWasWritten = @fsync($partHandle);
+      if (!@fclose($partHandle)) $partWasWritten = FALSE;
+      if (!$partWasWritten or !@rename($partPath, (string)$keyRecordPath)) @unlink($partPath); }
+    list ($recordWasRead, $recordedIds) = readStorageKeyIds($keyRecordPath);
+    $KeyIsRecorded = ($recordWasRead && in_array((string)$keyId, $recordedIds, TRUE)); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordWasRead, $folderIsReady, $partWasWritten, $recordedIds, $recordText, $partPath, $recordId, $partHandle, $keyRecordPath, $keyId);
+  return $KeyIsRecorded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to load the Encryption Core where a library needs it, & say whether it can encrypt & decrypt, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns TRUE where it is loaded & PHP's sodium extension offers everything it uses.
+// / The Engine loads it, at the version the application pins, as it loads every core, & an application that pins none has none.
+function storageEncryptionIsLoaded() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $EncryptionIsLoaded = FALSE;
+  $coreIsLoaded = FALSE;
+  if (!function_exists('encryptionFormat') && function_exists('loadEncryptionCore')) list ($coreIsLoaded) = loadEncryptionCore();
+  $EncryptionIsLoaded = (function_exists('encryptionFormat') && function_exists('encryptionIsAvailable') && encryptionIsAvailable());
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $coreIsLoaded);
+  return $EncryptionIsLoaded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the installation's data key for something a library does with an encrypted file, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns whether it was read, the key & its identifier, in that order.
+// / An Encryption Core or a sodium extension that is not there is error 53000, & a key that cannot be read is error 53001. Neither
+// / halts, because a library that encrypts nothing still works, & whatever asked is answered unavailable.
+function storageDataKey() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasRead = FALSE;
+  $DataKey = $KeyId = '';
+  $keyFinding = '';
+  $keyIsJudged = FALSE;
+  if (!storageEncryptionIsLoaded()) errorEntry('A library needs the Encryption Core, & it or PHP\'s sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.', 53000, FALSE);
+  else {
+    list ($KeyWasRead, $DataKey, $KeyId, $keyFinding, $keyIsJudged) = readDataKey();
+    if (!$keyIsJudged) $KeyWasRead = FALSE;
+    if (!$KeyWasRead) errorEntry('The data key is '.($keyFinding === '' ? 'unusable' : $keyFinding).', so no encrypted file can be written or read. Run -fp as root, which makes it or says what is wrong with it.', 53001, FALSE); }
+  if (!$KeyWasRead) {
+    purgeSensitiveMemory($EnableMemoryProtection, $DataKey, $KeyId);
+    $DataKey = $KeyId = ''; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasRead, $DataKey & $KeyId are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyFinding, $keyIsJudged);
+  return array($KeyWasRead, $DataKey, $KeyId); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say how long a stored file is to the user who stored it, from HRCloud3 v1.0.2.
+// / Accepts the file's path, its size on the disk & the identifiers of the data keys its library records. Returns the length.
+// / An encrypted file is as long as what was encrypted, which its header says, & any other file is as long as it is on the disk. A
+// / library that records no key holds nothing encrypted, so its files are never opened to be measured.
+function storedFileLength($filePath, $storedBytes, $knownKeyIds) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileLength = 0;
+  $fileHandle = NULL;
+  $fileState = '';
+  $encryptionHeader = array();
+  // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
+  $fileStatus = $handleStatus = FALSE;
+  $FileLength = max(0, (int)$storedBytes);
+  if (is_array($knownKeyIds) && count($knownKeyIds) > 0 && $FileLength >= 144 && storageEncryptionIsLoaded()) {
+    $fileStatus = @lstat((string)$filePath);
+    if (is_array($fileStatus) && ((int)$fileStatus['mode'] & 0170000) === 0100000) $fileHandle = @fopen((string)$filePath, 'rb');
+    if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);
+    if (is_array($handleStatus) && (int)$handleStatus['dev'] === (int)$fileStatus['dev'] && (int)$handleStatus['ino'] === (int)$fileStatus['ino']) list ($fileState, $encryptionHeader) = classifyEncryptedFile($fileHandle, (int)$handleStatus['size'], $knownKeyIds);
+    if ($fileState === 'encrypted' && isset($encryptionHeader['Length'])) $FileLength = (int)$encryptionHeader['Length'];
+    if (is_resource($fileHandle)) fclose($fileHandle); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $fileState, $encryptionHeader, $fileStatus, $handleStatus, $filePath, $storedBytes, $knownKeyIds);
+  return $FileLength; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to find the space a signed in account works in, in one library, & to make its folders the first time they are needed.
 // / Accepts the settings, the library's name & the account, which carries its Name, Role & Folder. Returns whether the space can be
 // / used, the space & what was wrong, in that order.
 // / A personal space is the account's own folder in the library, named for its random identifier, which holds Files, Trash & Incoming.
 // / A shared space is the library's whole folder, & its trash, its incoming folder & Authors, the record of who added what, are in the
 // / folder storageKeptName() names at its top, which no user may name. Account names the account the space is opened for.
+// / Level is the library's encryption, none or install, & KeyRecord the file that records which data keys its files need, from
+// / HRCloud3 v1.0.2, which is Encryption in the folder storageKeptName() names at the top of every library, personal or shared.
 // / A library kept in the data location is made in Libraries the first time it is used, & Libraries itself is -fp's to make, which is
 // / error 52000 where it is missing. One given a location of its own must be there already, & the web server account must be able to
 // / write it for anybody to write it.
@@ -329,7 +499,8 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
       $spaceFolder = $libraryRoot.DIRECTORY_SEPARATOR.$accountFolder;
       if (makeStorageFolder($spaceFolder) && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Files') && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Trash') && makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Incoming')) {
         $StorageSpace = array('Library' => $libraryRecord['Name'], 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
-          'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => $accountFolder, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot);
+          'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => $accountFolder, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
+          'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot));
         $SpaceIsReady = TRUE; }
       else warningEntry('The space of an account in the library '.$shownName.' could not be made in '.$libraryRoot.'. The web server account must be able to write it.'); }
     else if ($rootIsReady) {
@@ -341,7 +512,8 @@ function storageSpace($storageSettings, $libraryName, $storageAccount) {
         warningEntry('The shared library '.$shownName.' at '.$libraryRoot.' cannot be written by the web server account, so it is only read.'); }
       $StorageSpace = array('Library' => $libraryRecord['Name'], 'Kind' => 'shared', 'Tree' => $libraryRoot, 'Trash' => ($mayWrite ? $systemFolder.DIRECTORY_SEPARATOR.'Trash' : ''),
         'Incoming' => ($mayWrite ? $systemFolder.DIRECTORY_SEPARATOR.'Incoming' : ''), 'Authors' => ($mayWrite ? $systemFolder.DIRECTORY_SEPARATOR.'Authors' : ''), 'Account' => $accountFolder,
-        'MayWrite' => $mayWrite, 'MayPurge' => ($mayWrite && libraryIsPurgeableBy($libraryRecord, $storageAccount)), 'Disk' => $libraryRoot);
+        'MayWrite' => $mayWrite, 'MayPurge' => ($mayWrite && libraryIsPurgeableBy($libraryRecord, $storageAccount)), 'Disk' => $libraryRoot,
+        'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot));
       $SpaceIsReady = TRUE; } }
   if ($SpaceIsReady) $SpaceFinding = '';
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -434,7 +606,8 @@ function storageItemKind($folderPath, $itemName) {
 // / Accepts the space & the folder's names. Returns whether it was listed, its entries, whether it holds more than were listed & what
 // / was wrong, in that order.
 // / Each entry is a file or a folder, with its name, its size in bytes & when it was last changed. Folders come first, then files,
-// / each in the order a person reads them, so 2 comes before 10.
+// / each in the order a person reads them, so 2 comes before 10. An encrypted file's size is the size of what was stored, from
+// / HRCloud3 v1.0.2, as storedFileLength() says.
 // / A link, a name no request could name & anything that is neither a file nor a folder is left out, because none can be acted on,
 // / & a folder of more than 10,000 entries lists its first 10,000.
 // / Returns a sanity check, because it is longer than 35 lines. The finding is empty only where the folder was listed.
@@ -444,15 +617,16 @@ function listStorageFolder($storageSpace, $pathNames) {
   $FolderWasListed = $EntriesWereCut = FALSE;
   $FolderEntries = array();
   $ListFinding = '';
-  $folderWasFound = FALSE;
+  $folderWasFound = $keyIdsWereRead = FALSE;
   $folderPath = $folderFinding = $entryName = $entryKind = $entryPath = '';
-  $folderNames = $entryStatus = array();
+  $folderNames = $entryStatus = $knownKeyIds = array();
   list ($folderWasFound, $folderPath, $folderFinding) = resolveStorageFolder($storageSpace, $pathNames);
   if (!$folderWasFound) $ListFinding = 'missing';
   else {
     $folderNames = @scandir($folderPath);
     if (!is_array($folderNames)) $ListFinding = 'unavailable';
     else {
+      list ($keyIdsWereRead, $knownKeyIds) = readStorageKeyIds((string)($storageSpace['KeyRecord'] ?? ''));
       foreach ($folderNames as $entryName) {
         if ($entryName === '.' or $entryName === '..' or !storageNameIsUsable($entryName) or storageNameIsKept($storageSpace, $pathNames, $entryName)) continue;
         if (count($FolderEntries) >= 10000) {
@@ -461,11 +635,12 @@ function listStorageFolder($storageSpace, $pathNames) {
         list ($entryKind, $entryPath) = storageItemKind($folderPath, $entryName);
         if ($entryKind !== 'file' && $entryKind !== 'folder') continue;
         redeclare($entryStatus, @lstat($entryPath));
-        if (is_array($entryStatus)) $FolderEntries[] = array('Name' => (string)$entryName, 'Kind' => $entryKind, 'Size' => ($entryKind === 'file' ? (int)$entryStatus['size'] : 0), 'Modified' => (int)$entryStatus['mtime']); }
+        if (is_array($entryStatus)) $FolderEntries[] = array('Name' => (string)$entryName, 'Kind' => $entryKind, 'Size' => ($entryKind === 'file' ? storedFileLength($entryPath, (int)$entryStatus['size'], $knownKeyIds) : 0),
+          'Modified' => (int)$entryStatus['mtime']); }
       usort($FolderEntries, 'compareStorageEntries');
       $FolderWasListed = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $folderPath, $folderFinding, $entryName, $entryKind, $entryPath, $folderNames, $entryStatus, $storageSpace, $pathNames);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $keyIdsWereRead, $folderPath, $folderFinding, $entryName, $entryKind, $entryPath, $folderNames, $entryStatus, $knownKeyIds, $storageSpace, $pathNames);
   return array($FolderWasListed, $FolderEntries, $EntriesWereCut, $ListFinding); }
 // / -----------------------------------------------------------------------------------
 
@@ -563,6 +738,21 @@ function incomingStoragePath($incomingFolder) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether a name in an incoming folder is a folder --storage --encrypt sets a file aside in, from HRCloud3 v1.0.2.
+// / Accepts the name. Returns TRUE where it is one.
+// / Each is named as storageEntryName() names an entry, with .encrypting after it, which no upload & no copy is ever named, so one is
+// / told apart from anything else waiting there by its name alone, & never by what it holds, which a copy of a user's folder could match.
+function storageEntryIsEncrypting($entryName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $EntryIsEncrypting = FALSE;
+  $EntryIsEncrypting = (is_string($entryName) && preg_match('/^[0-9]{14}-[a-f0-9]{16}\.encrypting$/D', $entryName) === 1);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $entryName);
+  return $EntryIsEncrypting; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to add up the bytes a signed in account keeps.
 // / Accepts the settings & the account. Returns whether everything was measured & the bytes, in that order.
 // / It counts the account's folder in Users & its space in every personal library, its trash included, because a trash full of
@@ -650,30 +840,121 @@ function makeStorageSubfolder($storageSpace, $pathNames, $folderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to gather what a write into a space needs in order to encrypt, from HRCloud3 v1.0.2.
+// / Accepts the space. Returns whether a write may go ahead & what it is written with, in that order.
+// / What it is written with is the space's Level &, at the install level, the data key & its identifier. The library records that
+// / its files need the key before anything it encrypts is put in place. A space at the install level whose key cannot be read, or
+// / whose record cannot be written, is never written, so nothing is ever kept in it unencrypted. Its record is error 53005.
+function storageWriteEncryption($storageSpace) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WriteMayGoAhead = FALSE;
+  $StorageEncryption = array();
+  $keyWasRead = $keyIsRecorded = FALSE;
+  $dataKey = $keyId = $keyRecord = '';
+  $keyRecord = (string)($storageSpace['KeyRecord'] ?? '');
+  $StorageEncryption = array('Level' => (string)($storageSpace['Level'] ?? 'none'), 'DataKey' => '', 'KeyId' => '', 'Known' => array());
+  if ($StorageEncryption['Level'] !== 'install') $WriteMayGoAhead = TRUE;
+  else {
+    list ($keyWasRead, $dataKey, $keyId) = storageDataKey();
+    if ($keyWasRead) $keyIsRecorded = recordStorageKeyId($keyRecord, $keyId);
+    if ($keyWasRead && !$keyIsRecorded) errorEntry('The library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not record that its files need the data key '.$keyId.', so nothing was written to it. The web server account must be able to write '.dirname($keyRecord).'.', 53005, FALSE);
+    if ($keyWasRead && $keyIsRecorded) {
+      $StorageEncryption['DataKey'] = $dataKey;
+      $StorageEncryption['KeyId'] = $keyId;
+      $WriteMayGoAhead = TRUE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WriteMayGoAhead & $StorageEncryption are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyWasRead, $keyIsRecorded, $dataKey, $keyId, $keyRecord, $storageSpace);
+  return array($WriteMayGoAhead, $StorageEncryption); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt one file a page uploaded into the space's incoming folder, from HRCloud3 v1.0.2.
+// / Accepts where PHP keeps the upload, where it is to wait & what storageWriteEncryption() gathered. Returns TRUE when it is whole there.
+// / It is encrypted straight from where PHP kept it, so what was uploaded never reaches the library's disk unencrypted, & where PHP
+// / kept it is taken away as soon as it is encrypted, rather than when the request ends. One that is not whole is taken away.
+function encryptStorageUpload($uploadPath, $incomingPath, $storageEncryption) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $UploadWasEncrypted = FALSE;
+  $uploadHandle = $incomingHandle = NULL;
+  // / The status is what fstat hands back, which is FALSE until the upload is opened.
+  $uploadStatus = FALSE;
+  $streamWasEncrypted = $streamIsJudged = $incomingWasMade = FALSE;
+  $bytesWritten = 0;
+  $uploadHandle = @fopen((string)$uploadPath, 'rb');
+  if (is_resource($uploadHandle)) $uploadStatus = @fstat($uploadHandle);
+  if (is_array($uploadStatus)) $incomingHandle = @fopen((string)$incomingPath, 'xb');
+  $incomingWasMade = is_resource($incomingHandle);
+  if ($incomingWasMade) {
+    @chmod((string)$incomingPath, 0600);
+    list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = encryptFileStream($uploadHandle, (int)$uploadStatus['size'], $incomingHandle, (string)($storageEncryption['DataKey'] ?? ''), (string)($storageEncryption['KeyId'] ?? ''));
+    if (!fclose($incomingHandle)) $streamWasEncrypted = FALSE; }
+  if (is_resource($uploadHandle)) fclose($uploadHandle);
+  @unlink((string)$uploadPath);
+  $UploadWasEncrypted = ($streamWasEncrypted && $streamIsJudged);
+  if (!$UploadWasEncrypted && $incomingWasMade) @unlink((string)$incomingPath);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $uploadHandle, $incomingHandle, $uploadStatus, $streamWasEncrypted, $streamIsJudged, $incomingWasMade, $bytesWritten, $uploadPath, $incomingPath, $storageEncryption);
+  return $UploadWasEncrypted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to keep one file a page uploaded, in a folder of a space whose writes were allowed.
 // / Accepts the space, the folder's path & names, the upload & what to do where its name is taken, which is refuse or keep, which
 // / keeps both. Returns the name it was kept under & the reason it was not, in that order. Exactly one of them is empty.
-// / It waits in the space's incoming folder until it is whole, & is then put in place, so a half written file is never seen.
-// / In a shared library, the account is recorded as the one that added it while it waits, & the record goes with it where it cannot
-// / be put in place. The reason is an outcome a page names.
+// / It gathers what a space at the install level is written with itself, from HRCloud3 v1.0.2, & storeUploadedFileAt() keeps it.
 function storeUploadedFile($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken) {
   // / Set variables.
   global $EnableMemoryProtection;
   $StoredName = $RefusedReason = '';
+  $writeMayGoAhead = $storeIsJudged = FALSE;
+  $storageEncryption = array();
+  list ($writeMayGoAhead, $storageEncryption) = storageWriteEncryption($storageSpace);
+  if ($writeMayGoAhead) list ($StoredName, $RefusedReason, $storeIsJudged) = storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
+  else $RefusedReason = 'unavailable';
+  // / A store that names both a name & a reason, or neither, is answered as one that failed.
+  if ($writeMayGoAhead && !$storeIsJudged) list ($StoredName, $RefusedReason) = array('', 'upload-failed');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $writeMayGoAhead, $storeIsJudged, $storageEncryption, $storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken);
+  return array($StoredName, $RefusedReason); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to keep one file a page uploaded, in a folder of a space whose writes were allowed, as what it is written with says.
+// / Accepts the space, the folder's path & names, the upload, what to do where its name is taken, which is refuse or keep, which
+// / keeps both, & what storageWriteEncryption() gathered. Returns the name it was kept under & the reason it was not, in that order.
+// / Exactly one of them is empty.
+// / It waits in the space's incoming folder until it is whole, & is then put in place, so a half written file is never seen. At the
+// / install level it is encrypted as it is taken from where PHP kept it, from HRCloud3 v1.0.2, & one that cannot be is never kept.
+// / In a shared library, the account is recorded as the one that added it while it waits, & the record goes with it where it cannot
+// / be put in place. The reason is an outcome a page names.
+// / Returns a sanity check, because it is longer than 35 lines. Exactly one of the name & the reason is empty.
+function storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StoredName = $RefusedReason = '';
+  $StoreIsJudged = FALSE;
   $uploadError = $authorsForgotten = 0;
   $uploadName = $incomingPath = $targetKind = $targetPath = '';
-  $authorsWereRecorded = FALSE;
+  $authorsWereRecorded = $uploadIsEncrypted = FALSE;
   $treeEntries = array();
   $uploadError = (int)($uploadedFile['Error'] ?? UPLOAD_ERR_NO_FILE);
   $uploadName = (string)($uploadedFile['Name'] ?? '');
+  $uploadIsEncrypted = ((string)($storageEncryption['Level'] ?? 'none') === 'install');
   if ($uploadError === UPLOAD_ERR_INI_SIZE or $uploadError === UPLOAD_ERR_FORM_SIZE) $RefusedReason = 'too-large';
   else if ($uploadError !== UPLOAD_ERR_OK or !is_uploaded_file((string)($uploadedFile['Path'] ?? ''))) $RefusedReason = 'upload-failed';
   else if (!storageNameIsUsable($uploadName) or storageNameIsKept($storageSpace, $pathNames, $uploadName)) $RefusedReason = 'name-invalid';
+  else if ($uploadIsEncrypted && (string)($storageEncryption['KeyId'] ?? '') === '') $RefusedReason = 'unavailable';
   else {
     $StoredName = ($whenTaken === 'keep') ? freeStorageName($folderPath, $uploadName) : $uploadName;
     $incomingPath = incomingStoragePath($storageSpace['Incoming']);
     if ($StoredName === '') $RefusedReason = 'exists';
-    else if (!@move_uploaded_file((string)$uploadedFile['Path'], $incomingPath)) $RefusedReason = 'upload-failed';
+    else if ($uploadIsEncrypted && !encryptStorageUpload((string)$uploadedFile['Path'], $incomingPath, $storageEncryption)) {
+      $RefusedReason = 'upload-failed';
+      warningEntry('An upload to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be encrypted into '.$incomingPath.', so it was not kept.'); }
+    else if (!$uploadIsEncrypted && !@move_uploaded_file((string)$uploadedFile['Path'], $incomingPath)) $RefusedReason = 'upload-failed';
     else {
       @chmod($incomingPath, 0600);
       list ($authorsWereRecorded, $treeEntries) = recordStorageAuthors($storageSpace, $incomingPath);
@@ -684,9 +965,10 @@ function storeUploadedFile($storageSpace, $folderPath, $pathNames, $uploadedFile
         $authorsForgotten = forgetStorageAuthors((string)($storageSpace['Authors'] ?? ''), $treeEntries);
         @unlink($incomingPath); } } }
   if ($RefusedReason !== '') $StoredName = '';
+  $StoreIsJudged = (($StoredName === '') !== ($RefusedReason === ''));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $uploadError, $authorsForgotten, $uploadName, $incomingPath, $targetKind, $targetPath, $authorsWereRecorded, $treeEntries, $storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken);
-  return array($StoredName, $RefusedReason); }
+  purgeSensitiveMemory($EnableMemoryProtection, $uploadError, $authorsForgotten, $uploadName, $incomingPath, $targetKind, $targetPath, $authorsWereRecorded, $uploadIsEncrypted, $treeEntries, $storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
+  return array($StoredName, $RefusedReason, $StoreIsJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -694,33 +976,39 @@ function storeUploadedFile($storageSpace, $folderPath, $pathNames, $uploadedFile
 // / Accepts the settings, the space, the account, the folder's names, the uploads & what to do where a name is taken, which is refuse
 // / or keep. Returns what happened, the names each file was kept under & the reason each other was not, in that order.
 // / Every upload is measured together against the quota & the reserve first, & nothing is kept where they would not allow all of it.
+// / At the install level each is measured as the size it takes once it is encrypted, & the data key is read once for all of them.
 // / uploaded means every file was kept, & partly-uploaded that some were. A file not kept is named with the outcome a page names.
 function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, $uploadedFiles, $whenTaken) {
   // / Set variables.
   global $EnableMemoryProtection;
   $UploadOutcome = 'unavailable';
   $StoredNames = $RefusedNames = array();
-  $folderWasFound = $writeAllowed = FALSE;
+  $folderWasFound = $writeAllowed = $writeMayGoAhead = $storeIsJudged = FALSE;
   $folderPath = $folderFinding = $writeFinding = $storedName = $refusedReason = '';
-  $uploadedFile = array();
-  $totalBytes = 0;
+  $uploadedFile = $storageEncryption = array();
+  $totalBytes = $uploadBytes = 0;
   if (empty($storageSpace['MayWrite'])) $UploadOutcome = 'read-only';
   else if (!is_array($uploadedFiles) or count($uploadedFiles) === 0) $UploadOutcome = 'upload-failed';
   else {
     list ($folderWasFound, $folderPath, $folderFinding) = resolveStorageFolder($storageSpace, $pathNames);
-    foreach ($uploadedFiles as $uploadedFile) $totalBytes += max(0, (int)($uploadedFile['Bytes'] ?? 0));
-    if ($folderWasFound) list ($writeAllowed, $writeFinding) = storageWriteAllows($storageSettings, $storageSpace, $storageAccount, $totalBytes);
+    if ($folderWasFound) list ($writeMayGoAhead, $storageEncryption) = storageWriteEncryption($storageSpace);
+    foreach ($uploadedFiles as $uploadedFile) {
+      redeclare($uploadBytes, max(0, (int)($uploadedFile['Bytes'] ?? 0)));
+      $totalBytes += ((string)($storageEncryption['Level'] ?? 'none') === 'install' && function_exists('encryptedFileBytes')) ? max($uploadBytes, encryptedFileBytes($uploadBytes)) : $uploadBytes; }
+    if ($folderWasFound && $writeMayGoAhead) list ($writeAllowed, $writeFinding) = storageWriteAllows($storageSettings, $storageSpace, $storageAccount, $totalBytes);
     if (!$folderWasFound) $UploadOutcome = 'missing';
+    else if (!$writeMayGoAhead) $UploadOutcome = 'unavailable';
     else if (!$writeAllowed) $UploadOutcome = $writeFinding;
     else foreach ($uploadedFiles as $uploadedFile) {
-      list ($storedName, $refusedReason) = storeUploadedFile($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken);
+      list ($storedName, $refusedReason, $storeIsJudged) = storeUploadedFileAt($storageSpace, $folderPath, $pathNames, $uploadedFile, $whenTaken, $storageEncryption);
+      if (!$storeIsJudged) list ($storedName, $refusedReason) = array('', 'upload-failed');
       if ($storedName !== '') $StoredNames[] = array('Name' => (string)$uploadedFile['Name'], 'StoredAs' => $storedName);
       else $RefusedNames[] = array('Name' => printableText((string)($uploadedFile['Name'] ?? ''), TRUE), 'Outcome' => $refusedReason); }
     if (count($StoredNames) > 0 && count($RefusedNames) === 0) $UploadOutcome = 'uploaded';
     else if (count($StoredNames) > 0) $UploadOutcome = 'partly-uploaded';
     else if (count($RefusedNames) > 0) $UploadOutcome = (string)$RefusedNames[0]['Outcome']; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeAllowed, $folderPath, $folderFinding, $writeFinding, $storedName, $refusedReason, $uploadedFile, $totalBytes, $storageSettings, $storageSpace, $storageAccount, $pathNames, $uploadedFiles, $whenTaken);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeAllowed, $writeMayGoAhead, $storeIsJudged, $folderPath, $folderFinding, $writeFinding, $storedName, $refusedReason, $uploadedFile, $storageEncryption, $totalBytes, $uploadBytes, $storageSettings, $storageSpace, $storageAccount, $pathNames, $uploadedFiles, $whenTaken);
   return array($UploadOutcome, $StoredNames, $RefusedNames); }
 // / -----------------------------------------------------------------------------------
 
@@ -787,24 +1075,75 @@ function releaseStorageOutput() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to make a stored file ready to be read as what its user stored, before anything of it is handed on, from HRCloud3 v1.0.2.
+// / Accepts the space, an open handle on the file, its size on the disk & its path. Returns what it is, its header, the file's key &
+// / the length its user stored, in that order. What it is is plain, encrypted or unavailable.
+// / A file is read as encrypted only where its library records the key it names. One that is damaged, or whose key is not the data key
+// / here, is unavailable, & is a warning naming it, so nothing it holds is ever handed on. A data key that cannot be read is error 53001.
+// / A record of the library's keys that cannot be read leaves every file of it unavailable, because nothing could say which of them are
+// / encrypted, & that is a warning too. So does an Encryption Core that cannot be loaded where the library records a key, which is
+// / error 53000, so a file it encrypted is never sent as though it were what was stored.
+function prepareStoredFileRead($storageSpace, $fileHandle, $storedBytes, $filePath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileState = 'plain';
+  $EncryptionHeader = array();
+  $FileKey = '';
+  $FileLength = 0;
+  $keyIdsWereRead = $keyWasRead = $fileKeyWasOpened = FALSE;
+  $knownKeyIds = array();
+  $headerState = $dataKey = $keyId = $openFinding = '';
+  $FileLength = max(0, (int)$storedBytes);
+  list ($keyIdsWereRead, $knownKeyIds) = readStorageKeyIds((string)($storageSpace['KeyRecord'] ?? ''));
+  if (!$keyIdsWereRead) {
+    $headerState = 'unreadable';
+    warningEntry('The record of the data keys the files of the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' need, at '.(string)($storageSpace['KeyRecord'] ?? '').', cannot be read, so none of its files was read.'); }
+  else if (count($knownKeyIds) > 0 && storageEncryptionIsLoaded()) list ($headerState, $EncryptionHeader) = classifyEncryptedFile($fileHandle, $FileLength, $knownKeyIds);
+  else if (count($knownKeyIds) > 0) {
+    $headerState = 'unclassified';
+    errorEntry('A library needs the Encryption Core, & it or PHP\'s sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.', 53000, FALSE); }
+  if ($headerState === 'encrypted') list ($keyWasRead, $dataKey, $keyId) = storageDataKey();
+  if ($keyWasRead) list ($fileKeyWasOpened, $FileKey, $openFinding) = openFileKey($EncryptionHeader, $dataKey, $keyId);
+  if ($headerState === 'encrypted' && $fileKeyWasOpened) {
+    $FileState = 'encrypted';
+    $FileLength = (int)$EncryptionHeader['Length']; }
+  else if ($headerState === 'unreadable' or $headerState === 'unclassified') $FileState = 'unavailable';
+  else if ($headerState === 'encrypted' or $headerState === 'damaged') {
+    $FileState = 'unavailable';
+    if ($headerState === 'damaged' or $keyWasRead) warningEntry('The file '.printableText((string)$filePath, TRUE).' '.($openFinding === 'other-key' ? 'needs the data key '.(string)($EncryptionHeader['KeyId'] ?? '').', which is not the one in Secrets' : 'is damaged').', so it could not be read.'); }
+  if ($FileState !== 'encrypted') {
+    purgeSensitiveMemory($EnableMemoryProtection, $FileKey, $EncryptionHeader);
+    $FileKey = '';
+    $EncryptionHeader = array(); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileState, $EncryptionHeader, $FileKey & $FileLength are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyIdsWereRead, $keyWasRead, $fileKeyWasOpened, $knownKeyIds, $headerState, $dataKey, $keyId, $openFinding, $storageSpace, $fileHandle, $storedBytes, $filePath);
+  return array($FileState, $EncryptionHeader, $FileKey, $FileLength); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to send a file of a space to the browser that asked for it.
 // / Accepts the space, the folder's names, the file's name & the request's Range header. Returns whether it was sent & what was
 // / wrong, in that order.
 // / The file is opened only where lstat shows a file, & what was opened is compared with it by device & inode, so a link swapped in
 // / is never followed. It is handed over as a download that a browser never shows as a page, with nothing sniffed & nothing run.
 // / A range that cannot be satisfied is answered with status 416. What was wrong is empty where it was sent.
+// / An encrypted file is sent as what its user stored, from HRCloud3 v1.0.2. A range is a range of that, & only the chunks it needs are
+// / decrypted. The chunk it begins in must open before anything is sent, & a file that cannot be read is answered unavailable. A chunk
+// / further on that does not open ends the download there, which is a warning, because the status has already been sent.
 // / Returns a sanity check, because it is longer than 35 lines.
 function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasSent = $SendIsJudged = FALSE;
   $SendFinding = 'unavailable';
-  $folderWasFound = $outputIsReleased = FALSE;
-  $folderPath = $folderFinding = $itemKind = $itemPath = $rangeKind = $sentChunk = '';
-  $fileHandle = NULL;
+  $folderWasFound = $outputIsReleased = $chunkOpens = $rangeWasDecrypted = $rangeIsJudged = FALSE;
+  $folderPath = $folderFinding = $itemKind = $itemPath = $rangeKind = $sentChunk = $fileState = $fileKey = '';
+  $fileHandle = $outputHandle = NULL;
   // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
   $itemStatus = $handleStatus = FALSE;
-  $firstByte = $lastByte = $bytesLeft = 0;
+  $encryptionHeader = $encryptionFormat = array();
+  $firstByte = $lastByte = $bytesLeft = $fileLength = $bytesDecrypted = 0;
   list ($folderWasFound, $folderPath, $folderFinding) = resolveStorageFolder($storageSpace, $pathNames);
   if ($folderWasFound && storageNameIsUsable($fileName) && !storageNameIsKept($storageSpace, $pathNames, $fileName)) list ($itemKind, $itemPath) = storageItemKind($folderPath, $fileName);
   if ($itemKind === 'file') {
@@ -813,8 +1152,14 @@ function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
   if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);
   if (!is_array($itemStatus) or !is_array($handleStatus) or (int)$itemStatus['dev'] !== (int)$handleStatus['dev'] or (int)$itemStatus['ino'] !== (int)$handleStatus['ino'] or ((int)$handleStatus['mode'] & 0170000) !== 0100000) $SendFinding = 'missing';
   else if (headers_sent()) warningEntry('A file could not be sent, because something was written before its headers.');
-  else {
-    list ($rangeKind, $firstByte, $lastByte) = storageRange($rangeHeader, (int)$handleStatus['size']);
+  else list ($fileState, $encryptionHeader, $fileKey, $fileLength) = prepareStoredFileRead($storageSpace, $fileHandle, (int)$handleStatus['size'], $itemPath);
+  if ($fileState === 'plain' or $fileState === 'encrypted') list ($rangeKind, $firstByte, $lastByte) = storageRange($rangeHeader, $fileLength);
+  if ($fileState === 'encrypted') {
+    $encryptionFormat = encryptionFormat();
+    $chunkOpens = encryptedChunkOpens($fileHandle, $encryptionHeader, $fileKey, ($rangeKind === 'part') ? intdiv($firstByte, $encryptionFormat['ChunkBytes']) : 0);
+    if (!$chunkOpens) $fileState = 'unavailable';
+    if (!$chunkOpens) warningEntry('The file '.printableText($itemPath, TRUE).' is damaged, so it could not be read.'); }
+  if ($fileState === 'plain' or $fileState === 'encrypted') {
     $outputIsReleased = releaseStorageOutput();
     if (!$outputIsReleased) $rangeKind = ($rangeKind === 'part') ? 'whole' : $rangeKind;
     header('Accept-Ranges: '.($outputIsReleased ? 'bytes' : 'none'));
@@ -823,16 +1168,20 @@ function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
     header('Content-Security-Policy: default-src \'none\'; sandbox');
     if ($rangeKind === 'unsatisfiable') {
       http_response_code(416);
-      header('Content-Range: bytes */'.(int)$handleStatus['size']); }
+      header('Content-Range: bytes */'.$fileLength); }
     else {
       http_response_code($rangeKind === 'part' ? 206 : 200);
       header('Content-Type: application/octet-stream');
       header('Content-Disposition: '.storageDisposition($fileName));
-      if ($rangeKind === 'part') header('Content-Range: bytes '.$firstByte.'-'.$lastByte.'/'.(int)$handleStatus['size']);
-      $bytesLeft = ((int)$handleStatus['size'] === 0) ? 0 : $lastByte - $firstByte + 1;
+      if ($rangeKind === 'part') header('Content-Range: bytes '.$firstByte.'-'.$lastByte.'/'.$fileLength);
+      $bytesLeft = ($fileLength === 0) ? 0 : $lastByte - $firstByte + 1;
       if ($outputIsReleased) header('Content-Length: '.$bytesLeft);
-      if ($firstByte > 0) fseek($fileHandle, $firstByte);
-      while ($bytesLeft > 0 && !feof($fileHandle) && connection_aborted() === 0) {
+      if ($fileState === 'encrypted') $outputHandle = @fopen('php://output', 'wb');
+      if (is_resource($outputHandle)) list ($rangeWasDecrypted, $bytesDecrypted, $rangeIsJudged) = decryptFileRange($fileHandle, $encryptionHeader, $fileKey, $firstByte, $lastByte, $outputHandle, TRUE);
+      if (is_resource($outputHandle)) fclose($outputHandle);
+      if ($fileState === 'encrypted' && (!$rangeWasDecrypted or !$rangeIsJudged) && connection_aborted() === 0) warningEntry('The file '.printableText($itemPath, TRUE).' is damaged part of the way through, so only what came before the damage was sent.');
+      if ($fileState === 'plain' && $firstByte > 0) fseek($fileHandle, $firstByte);
+      while ($fileState === 'plain' && $bytesLeft > 0 && !feof($fileHandle) && connection_aborted() === 0) {
         redeclare($sentChunk, (string)fread($fileHandle, (int)min(65536, $bytesLeft)));
         if ($sentChunk === '') break;
         print($sentChunk);
@@ -843,7 +1192,7 @@ function sendStorageFile($storageSpace, $pathNames, $fileName, $rangeHeader) {
   if (is_resource($fileHandle)) fclose($fileHandle);
   $SendIsJudged = ($FileWasSent xor $SendFinding !== '');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $outputIsReleased, $folderPath, $folderFinding, $itemKind, $itemPath, $rangeKind, $sentChunk, $fileHandle, $itemStatus, $handleStatus, $firstByte, $lastByte, $bytesLeft, $storageSpace, $pathNames, $fileName, $rangeHeader);
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $outputIsReleased, $chunkOpens, $rangeWasDecrypted, $rangeIsJudged, $folderPath, $folderFinding, $itemKind, $itemPath, $rangeKind, $sentChunk, $fileState, $fileKey, $fileHandle, $outputHandle, $itemStatus, $handleStatus, $encryptionHeader, $encryptionFormat, $firstByte, $lastByte, $bytesLeft, $fileLength, $bytesDecrypted, $storageSpace, $pathNames, $fileName, $rangeHeader);
   return array($FileWasSent, $SendFinding, $SendIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -928,46 +1277,123 @@ function moveStorageItem($storageSpace, $pathNames, $itemName, $destinationNames
 // / -----------------------------------------------------------------------------------
 // / A function to copy one file without following a link, keeping when it was last changed.
 // / Accepts the file & where its copy goes, which must not exist. Returns TRUE when the copy is whole.
-// / The source is opened only where lstat shows a file & is compared with what was opened by device & inode. The copy is created
-// / with x, which fails on any name that exists, a link included, & is private.
+// / It copies the bytes as they are, through copyStorageFileAt(), which a copy between libraries uses from HRCloud3 v1.0.2.
 function copyStorageFile($sourcePath, $copyPath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $FileWasCopied = FALSE;
+  $copyFinding = '';
+  $copyIsJudged = FALSE;
+  list ($FileWasCopied, $copyFinding, $copyIsJudged) = copyStorageFileAt($sourcePath, $copyPath, array('Level' => 'raw'));
+  if (!$copyIsJudged) $FileWasCopied = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $copyFinding, $copyIsJudged, $sourcePath, $copyPath);
+  return $FileWasCopied; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to copy one file without following a link, keeping when it was last changed, as what it is copied with says, from
+// / HRCloud3 v1.0.2.
+// / Accepts the file, where its copy goes, which must not exist, & what it is copied with, which is its Level, the data key, its
+// / KeyId & the keys the source's library records, as Known. Returns whether the copy is whole & what was wrong, in that order.
+// / raw copies the bytes as they are. install encrypts a plain file & copies a file the data key encrypted as it is, & none decrypts
+// / a file the data key encrypted & copies a plain file as it is. A file that is damaged, or that needs another data key, is never
+// / copied, & is a warning naming it. What was wrong is unavailable then, & is empty where the copy is whole.
+// / The source is opened only where lstat shows a file & is compared with what was opened by device & inode. The copy is created
+// / with x, which fails on any name that exists, a link included, & is private.
+// / Returns a sanity check, because it is longer than 35 lines. What was wrong is empty exactly where the copy is whole.
+function copyStorageFileAt($sourcePath, $copyPath, $copyEncryption) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileWasCopied = $CopyIsJudged = FALSE;
+  $CopyFinding = 'unavailable';
   $sourceHandle = $copyHandle = NULL;
   // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
   $sourceStatus = $handleStatus = FALSE;
-  $bytesCopied = 0;
+  $bytesCopied = $bytesCrypted = 0;
+  $copyLevel = $fileState = $fileKey = $keyFinding = '';
+  $encryptionHeader = $knownKeyIds = array();
+  $streamWasCrypted = $streamIsJudged = $keyWasOpened = $keyIsHere = FALSE;
+  $copyLevel = (string)($copyEncryption['Level'] ?? 'raw');
+  $knownKeyIds = (isset($copyEncryption['Known']) && is_array($copyEncryption['Known'])) ? $copyEncryption['Known'] : array();
+  $keyIsHere = ((string)($copyEncryption['KeyId'] ?? '') !== '');
   $sourceStatus = @lstat($sourcePath);
   if (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000) $sourceHandle = @fopen($sourcePath, 'rb');
   if (is_resource($sourceHandle)) $handleStatus = @fstat($sourceHandle);
-  if (is_array($handleStatus) && (int)$handleStatus['dev'] === (int)$sourceStatus['dev'] && (int)$handleStatus['ino'] === (int)$sourceStatus['ino']) $copyHandle = @fopen($copyPath, 'xb');
+  if (is_array($handleStatus) && (int)$handleStatus['dev'] === (int)$sourceStatus['dev'] && (int)$handleStatus['ino'] === (int)$sourceStatus['ino']) {
+    $fileState = 'plain';
+    if ($copyLevel !== 'raw' && count($knownKeyIds) > 0 && storageEncryptionIsLoaded()) list ($fileState, $encryptionHeader) = classifyEncryptedFile($sourceHandle, (int)$handleStatus['size'], $knownKeyIds);
+    // / Where the source records a key & the Encryption Core cannot be loaded, nothing could say which of its files are encrypted, & that
+    // / was error 53000 where the copy gathered what it is copied with.
+    else if ($copyLevel !== 'raw' && count($knownKeyIds) > 0) $keyFinding = 'no-key';
+    // / A data key that could not be read was error 53001 where it was read, so a file that needs it is not a warning of its own.
+    if (($fileState === 'encrypted' or ($fileState === 'plain' && $copyLevel === 'install')) && !$keyIsHere) $keyFinding = 'no-key';
+    else if ($fileState === 'encrypted' && $encryptionHeader['KeyId'] !== (string)$copyEncryption['KeyId']) $keyFinding = 'other-key';
+    else if ($fileState === 'encrypted' && $copyLevel === 'none') list ($keyWasOpened, $fileKey, $keyFinding) = openFileKey($encryptionHeader, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
+    if ($fileState === 'damaged' or $keyFinding !== '') $fileState = 'unavailable';
+    else if (@fseek($sourceHandle, 0) === 0) $copyHandle = @fopen($copyPath, 'xb'); }
+  if ($fileState === 'unavailable' && $keyFinding !== 'no-key') warningEntry('The file '.printableText((string)$sourcePath, TRUE).' '.($keyFinding === 'other-key' ? 'needs the data key '.(string)($encryptionHeader['KeyId'] ?? '').', which is not the one in Secrets' : 'is damaged').', so it was not copied.');
   if (is_resource($copyHandle)) {
-    $bytesCopied = (int)stream_copy_to_stream($sourceHandle, $copyHandle);
-    $FileWasCopied = (fclose($copyHandle) && $bytesCopied === (int)$handleStatus['size']);
     @chmod($copyPath, 0600);
+    if ($copyLevel === 'install' && $fileState === 'plain') {
+      list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = encryptFileStream($sourceHandle, (int)$handleStatus['size'], $copyHandle, (string)$copyEncryption['DataKey'], (string)$copyEncryption['KeyId']);
+      $FileWasCopied = ($streamWasCrypted && $streamIsJudged); }
+    else if ($copyLevel === 'none' && $fileState === 'encrypted') {
+      list ($streamWasCrypted, $bytesCrypted, $streamIsJudged) = decryptFileRange($sourceHandle, $encryptionHeader, $fileKey, 0, max(0, (int)$encryptionHeader['Length'] - 1), $copyHandle, FALSE);
+      $FileWasCopied = ($streamWasCrypted && $streamIsJudged);
+      if (!$FileWasCopied) warningEntry('The file '.printableText((string)$sourcePath, TRUE).' is damaged part of the way through, so it was not copied.'); }
+    else {
+      $bytesCopied = (int)stream_copy_to_stream($sourceHandle, $copyHandle);
+      $FileWasCopied = ($bytesCopied === (int)$handleStatus['size']); }
+    if (!fclose($copyHandle)) $FileWasCopied = FALSE;
     if ($FileWasCopied) @touch($copyPath, (int)$sourceStatus['mtime']); }
   if (is_resource($sourceHandle)) fclose($sourceHandle);
+  if ($FileWasCopied) $CopyFinding = '';
+  $CopyIsJudged = ($FileWasCopied === ($CopyFinding === ''));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $copyHandle, $sourceStatus, $handleStatus, $bytesCopied, $sourcePath, $copyPath);
-  return $FileWasCopied; }
+  purgeSensitiveMemory($EnableMemoryProtection, $sourceHandle, $copyHandle, $sourceStatus, $handleStatus, $bytesCopied, $bytesCrypted, $copyLevel, $fileState, $fileKey, $keyFinding, $encryptionHeader, $knownKeyIds, $streamWasCrypted, $streamIsJudged, $keyWasOpened, $keyIsHere, $sourcePath, $copyPath, $copyEncryption);
+  return array($FileWasCopied, $CopyFinding, $CopyIsJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / A function to copy a file or a folder & everything in it, without following a link.
 // / Accepts what is copied & where its copy goes, which must not exist. Returns whether the copy is whole & how many links were left
-// / out, in that order. A link is never copied & never followed, because what it leads to is not what the user stored.
-// / The tree is walked with a list rather than by calling itself, so a deep tree cannot exhaust the stack.
+// / out, in that order. It copies the bytes as they are, through copyStorageTreeAt(), which a copy between libraries uses from
+// / HRCloud3 v1.0.2.
 function copyStorageTree($sourcePath, $copyPath) {
   // / Set variables.
   global $EnableMemoryProtection;
   $TreeWasCopied = FALSE;
   $LinksLeftOut = 0;
+  $copyFinding = '';
+  $copyIsJudged = FALSE;
+  list ($TreeWasCopied, $LinksLeftOut, $copyFinding, $copyIsJudged) = copyStorageTreeAt($sourcePath, $copyPath, array('Level' => 'raw'));
+  if (!$copyIsJudged) $TreeWasCopied = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $copyFinding, $copyIsJudged, $sourcePath, $copyPath);
+  return array($TreeWasCopied, $LinksLeftOut); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to copy a file or a folder & everything in it, without following a link, as what it is copied with says, from
+// / HRCloud3 v1.0.2.
+// / Accepts what is copied, where its copy goes, which must not exist, & what copyStorageFileAt() copies each file with.
+// / Returns whether the copy is whole, how many links were left out, what was wrong & a sanity check, in that order.
+// / A link is never copied & never followed, because what it leads to is not what the user stored. The copy stops at the first file
+// / that cannot be copied, & what was wrong is what copyStorageFileAt() said of it, or unavailable.
+// / The tree is walked with a list rather than by calling itself, so a deep tree cannot exhaust the stack.
+// / Returns a sanity check, because it is longer than 35 lines. What was wrong is empty exactly where the copy is whole.
+function copyStorageTreeAt($sourcePath, $copyPath, $copyEncryption) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TreeWasCopied = $CopyIsJudged = FALSE;
+  $LinksLeftOut = 0;
+  $CopyFinding = 'unavailable';
   $folderPairs = $folderPair = $sourceStatus = $entryStatus = $folderNames = array();
-  $entryName = $entrySource = $entryCopy = '';
-  $copyFailed = FALSE;
+  $entryName = $entrySource = $entryCopy = $fileFinding = '';
+  $copyFailed = $fileWasCopied = $fileIsJudged = FALSE;
   $sourceStatus = @lstat($sourcePath);
-  if (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000) $TreeWasCopied = copyStorageFile($sourcePath, $copyPath);
+  if (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000) list ($TreeWasCopied, $fileFinding, $fileIsJudged) = copyStorageFileAt($sourcePath, $copyPath, $copyEncryption);
   else if (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0040000 && @mkdir($copyPath, 0700)) {
     $folderPairs = array(array($sourcePath, $copyPath));
     while (count($folderPairs) > 0 && !$copyFailed) {
@@ -982,12 +1408,18 @@ function copyStorageTree($sourcePath, $copyPath) {
         if (!is_array($entryStatus)) $copyFailed = TRUE;
         else if (((int)$entryStatus['mode'] & 0170000) === 0040000 && @mkdir($entryCopy, 0700)) $folderPairs[] = array($entrySource, $entryCopy);
         else if (((int)$entryStatus['mode'] & 0170000) === 0040000) $copyFailed = TRUE;
-        else if (((int)$entryStatus['mode'] & 0170000) === 0100000) $copyFailed = !copyStorageFile($entrySource, $entryCopy);
+        else if (((int)$entryStatus['mode'] & 0170000) === 0100000) {
+          list ($fileWasCopied, $fileFinding, $fileIsJudged) = copyStorageFileAt($entrySource, $entryCopy, $copyEncryption);
+          $copyFailed = (!$fileWasCopied or !$fileIsJudged); }
         else $LinksLeftOut++; } }
     $TreeWasCopied = !$copyFailed; }
+  if (is_array($sourceStatus) && ((int)$sourceStatus['mode'] & 0170000) === 0100000 && !$fileIsJudged) $TreeWasCopied = FALSE;
+  if ($TreeWasCopied) $CopyFinding = '';
+  else if ($fileFinding !== '') $CopyFinding = $fileFinding;
+  $CopyIsJudged = ($TreeWasCopied === ($CopyFinding === ''));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderPairs, $folderPair, $sourceStatus, $entryStatus, $folderNames, $entryName, $entrySource, $entryCopy, $copyFailed, $sourcePath, $copyPath);
-  return array($TreeWasCopied, $LinksLeftOut); }
+  purgeSensitiveMemory($EnableMemoryProtection, $folderPairs, $folderPair, $sourceStatus, $entryStatus, $folderNames, $entryName, $entrySource, $entryCopy, $fileFinding, $copyFailed, $fileWasCopied, $fileIsJudged, $sourcePath, $copyPath, $copyEncryption);
+  return array($TreeWasCopied, $LinksLeftOut, $CopyFinding, $CopyIsJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1065,6 +1497,80 @@ function storageItemBytes($itemPath) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $itemStatus, $managerIsLoaded, $managerVersion, $itemPath);
   return array($BytesWereMeasured, $ItemBytes); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to measure what a copy would write into a space, before it is made, from HRCloud3 v1.0.2.
+// / Accepts the path of a file or a folder & the level of the space it goes to. Returns whether it was measured & the bytes, in that order.
+// / A copy into a space at the install level is measured as though every file in it were encrypted on the way, which is the most it
+// / can take. Any other copy is measured as storageItemBytes() measures it, & decrypting only ever makes a file smaller. A link is
+// / passed over, as a copy passes it over, & a folder of more than 200,000 names is not measured, as measureFolderBytes() measures one.
+// / The tree is walked with a list rather than by calling itself, so a deep tree cannot exhaust the stack.
+function storageCopyBytes($itemPath, $copyLevel) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $BytesWereMeasured = FALSE;
+  $CopyBytes = 0;
+  $itemStatus = $entryStatus = $foldersToVisit = $folderNames = array();
+  $folderPath = $entryName = $entryPath = '';
+  $entriesCounted = 0;
+  $walkFailed = FALSE;
+  if ($copyLevel !== 'install' or !function_exists('encryptedFileBytes')) list ($BytesWereMeasured, $CopyBytes) = storageItemBytes($itemPath);
+  else {
+    clearstatcache(TRUE, (string)$itemPath);
+    $itemStatus = @lstat((string)$itemPath);
+    if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0100000) {
+      $BytesWereMeasured = TRUE;
+      $CopyBytes = max((int)$itemStatus['size'], encryptedFileBytes((int)$itemStatus['size'])); }
+    else if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0040000) {
+      $foldersToVisit = array((string)$itemPath);
+      while (count($foldersToVisit) > 0 && !$walkFailed) {
+        redeclare($folderPath, array_pop($foldersToVisit));
+        redeclare($folderNames, @scandir($folderPath));
+        if (!is_array($folderNames)) $walkFailed = TRUE;
+        else foreach ($folderNames as $entryName) {
+          if ($entryName === '.' or $entryName === '..' or $walkFailed) continue;
+          $entriesCounted++;
+          redeclare($entryPath, $folderPath.DIRECTORY_SEPARATOR.$entryName);
+          redeclare($entryStatus, @lstat($entryPath));
+          if ($entriesCounted > 200000) $walkFailed = TRUE;
+          else if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0040000) $foldersToVisit[] = $entryPath;
+          else if (is_array($entryStatus) && ((int)$entryStatus['mode'] & 0170000) === 0100000) $CopyBytes += max((int)$entryStatus['size'], encryptedFileBytes((int)$entryStatus['size'])); } }
+      $BytesWereMeasured = !$walkFailed; } }
+  if (!$BytesWereMeasured) $CopyBytes = 0;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemStatus, $entryStatus, $foldersToVisit, $folderNames, $folderPath, $entryName, $entryPath, $entriesCounted, $walkFailed, $itemPath, $copyLevel);
+  return array($BytesWereMeasured, $CopyBytes); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to gather what a copy from one space into another is copied with, from HRCloud3 v1.0.2.
+// / Accepts the space copied from & the space copied to. Returns whether the copy may go ahead & what copyStorageFileAt() copies each
+// / file with, in that order.
+// / A copy into a space at the install level is encrypted, & storageWriteEncryption() gathers what it is encrypted with. A copy into
+// / any other space decrypts what the data key encrypted, so the data key is read where the space copied from records a key, & one
+// / that cannot be read stops only the files that need it. A record of the keys copied from that cannot be read stops the copy,
+// / because nothing could say which of its files are encrypted, & is a warning.
+function storageCopyEncryption($sourceSpace, $destinationSpace) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CopyMayGoAhead = FALSE;
+  $CopyEncryption = array();
+  $keyIdsWereRead = $keyWasRead = FALSE;
+  $sourceKeyIds = array();
+  $dataKey = $keyId = '';
+  list ($keyIdsWereRead, $sourceKeyIds) = readStorageKeyIds((string)($sourceSpace['KeyRecord'] ?? ''));
+  if (!$keyIdsWereRead) warningEntry('The record of the data keys the files of the library '.printableText((string)($sourceSpace['Library'] ?? ''), TRUE).' need, at '.(string)($sourceSpace['KeyRecord'] ?? '').', cannot be read, so none of its files was read.');
+  else if ((string)($destinationSpace['Level'] ?? 'none') === 'install') list ($CopyMayGoAhead, $CopyEncryption) = storageWriteEncryption($destinationSpace);
+  else {
+    if (count($sourceKeyIds) > 0) list ($keyWasRead, $dataKey, $keyId) = storageDataKey();
+    $CopyEncryption = array('Level' => 'none', 'DataKey' => $dataKey, 'KeyId' => $keyId, 'Known' => array());
+    $CopyMayGoAhead = TRUE; }
+  if ($CopyMayGoAhead) $CopyEncryption['Known'] = $sourceKeyIds;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CopyMayGoAhead & $CopyEncryption are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyIdsWereRead, $keyWasRead, $sourceKeyIds, $dataKey, $keyId, $sourceSpace, $destinationSpace);
+  return array($CopyMayGoAhead, $CopyEncryption); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1277,6 +1783,8 @@ function takeAwayStorageTree($treePath, $authorsFolder) {
 // / what to do where the name is taken there, which is refuse or keep. Returns what happened & the copy's name, in that order.
 // / The copy is measured against the quota & the reserve of where it goes first, is written in that space's incoming folder, & is put
 // / in place only once it is whole, so a half written copy is never seen. copied means it is there. A link inside is left out.
+// / From HRCloud3 v1.0.2 each file is encrypted on the way into a library at the install level, & decrypted on the way into any other,
+// / as storageCopyEncryption() gathers. A copy that holds a file that cannot be read is never put in place, & is unavailable.
 // / In a shared library, the account is recorded as the one that added the copy & everything in it, as copies are new files.
 // / Returns a sanity check, because it is longer than 35 lines.
 function copyStorageItem($storageSettings, $storageAccount, $sourceSpace, $pathNames, $itemName, $destinationSpace, $destinationNames, $whenTaken) {
@@ -1285,10 +1793,10 @@ function copyStorageItem($storageSettings, $storageAccount, $sourceSpace, $pathN
   $CopyOutcome = 'unavailable';
   $CopiedName = '';
   $CopyIsJudged = FALSE;
-  $itemKind = $folderPath = $itemFinding = $destinationPath = $destinationFinding = $incomingPath = $writeFinding = $targetKind = $targetPath = '';
-  $destinationWasFound = $bytesWereMeasured = $writeAllowed = $treeWasCopied = $treeWasRemoved = $removalIsJudged = $authorsWereRecorded = FALSE;
+  $itemKind = $folderPath = $itemFinding = $destinationPath = $destinationFinding = $incomingPath = $writeFinding = $targetKind = $targetPath = $copyFinding = '';
+  $destinationWasFound = $bytesWereMeasured = $writeAllowed = $treeWasCopied = $treeWasRemoved = $removalIsJudged = $authorsWereRecorded = $copyMayGoAhead = $treeIsJudged = FALSE;
   $itemBytes = $linksLeftOut = $namesRemoved = $authorsForgotten = 0;
-  $treeEntries = array();
+  $treeEntries = $copyEncryption = array();
   list ($itemKind, $folderPath, $itemFinding) = findStorageItem($sourceSpace, $pathNames, $itemName);
   if ($itemFinding === '') list ($destinationWasFound, $destinationPath, $destinationFinding) = resolveStorageFolder($destinationSpace, $destinationNames);
   if (empty($destinationSpace['MayWrite'])) $CopyOutcome = 'read-only';
@@ -1297,19 +1805,22 @@ function copyStorageItem($storageSettings, $storageAccount, $sourceSpace, $pathN
   else if (storageNameIsKept($destinationSpace, $destinationNames, $itemName)) $CopyOutcome = 'name-invalid';
   else if ($itemKind === 'folder' && pathHoldsPath($folderPath.DIRECTORY_SEPARATOR.$itemName, $destinationPath)) $CopyOutcome = 'into-itself';
   else {
-    list ($bytesWereMeasured, $itemBytes) = storageItemBytes($folderPath.DIRECTORY_SEPARATOR.$itemName);
+    list ($copyMayGoAhead, $copyEncryption) = storageCopyEncryption($sourceSpace, $destinationSpace);
+    if ($copyMayGoAhead) list ($bytesWereMeasured, $itemBytes) = storageCopyBytes($folderPath.DIRECTORY_SEPARATOR.$itemName, (string)$copyEncryption['Level']);
     if ($bytesWereMeasured) list ($writeAllowed, $writeFinding) = storageWriteAllows($storageSettings, $destinationSpace, $storageAccount, $itemBytes);
     if ($bytesWereMeasured && $writeAllowed && $whenTaken === 'keep') $CopiedName = freeStorageName($destinationPath, $itemName);
     else if ($bytesWereMeasured && $writeAllowed) {
       list ($targetKind, $targetPath) = storageItemKind($destinationPath, $itemName);
       $CopiedName = ($targetKind === 'missing') ? (string)$itemName : ''; }
-    if (!$bytesWereMeasured) warningEntry('Something in the library '.printableText((string)($sourceSpace['Library'] ?? ''), TRUE).' was not copied, because it holds more than can be measured.');
-    if (!$bytesWereMeasured) $CopyOutcome = 'too-large';
+    if ($copyMayGoAhead && !$bytesWereMeasured) warningEntry('Something in the library '.printableText((string)($sourceSpace['Library'] ?? ''), TRUE).' was not copied, because it holds more than can be measured.');
+    if (!$copyMayGoAhead) $CopyOutcome = 'unavailable';
+    else if (!$bytesWereMeasured) $CopyOutcome = 'too-large';
     else if (!$writeAllowed) $CopyOutcome = $writeFinding;
     else if ($CopiedName === '') $CopyOutcome = 'exists';
     else {
       $incomingPath = incomingStoragePath($destinationSpace['Incoming']);
-      list ($treeWasCopied, $linksLeftOut) = copyStorageTree($folderPath.DIRECTORY_SEPARATOR.$itemName, $incomingPath);
+      list ($treeWasCopied, $linksLeftOut, $copyFinding, $treeIsJudged) = copyStorageTreeAt($folderPath.DIRECTORY_SEPARATOR.$itemName, $incomingPath, $copyEncryption);
+      if (!$treeIsJudged) $treeWasCopied = FALSE;
       if ($treeWasCopied) list ($authorsWereRecorded, $treeEntries) = recordStorageAuthors($destinationSpace, $incomingPath);
       if ($treeWasCopied && placeStorageItem($incomingPath, $destinationPath, $CopiedName)) $CopyOutcome = 'copied';
       else {
@@ -1324,7 +1835,7 @@ function copyStorageItem($storageSettings, $storageAccount, $sourceSpace, $pathN
   // / The arguments are purged apart from the locals below, because they are many.
   purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $storageAccount, $sourceSpace, $pathNames, $itemName, $destinationSpace, $destinationNames, $whenTaken);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $itemKind, $folderPath, $itemFinding, $destinationPath, $destinationFinding, $incomingPath, $writeFinding, $targetKind, $targetPath, $destinationWasFound, $bytesWereMeasured, $writeAllowed, $treeWasCopied, $treeWasRemoved, $removalIsJudged, $authorsWereRecorded, $itemBytes, $linksLeftOut, $namesRemoved, $authorsForgotten, $treeEntries);
+  purgeSensitiveMemory($EnableMemoryProtection, $itemKind, $folderPath, $itemFinding, $destinationPath, $destinationFinding, $incomingPath, $writeFinding, $targetKind, $targetPath, $copyFinding, $destinationWasFound, $bytesWereMeasured, $writeAllowed, $treeWasCopied, $treeWasRemoved, $removalIsJudged, $authorsWereRecorded, $copyMayGoAhead, $treeIsJudged, $itemBytes, $linksLeftOut, $namesRemoved, $authorsForgotten, $treeEntries, $copyEncryption);
   return array($CopyOutcome, $CopiedName, $CopyIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -1442,23 +1953,25 @@ function listStorageTrash($storageSpace) {
   $TrashEntries = array();
   // / The names are what scandir() hands back, which is FALSE until a trash is read, so a space without one lists nothing.
   $trashNames = FALSE;
-  $trashRecord = $itemStatus = array();
+  $trashRecord = $itemStatus = $knownKeyIds = array();
   $trashId = '';
-  $recordWasRead = FALSE;
+  $recordWasRead = $keyIdsWereRead = FALSE;
   // / An entry is named for when it was deleted, so a listing read backwards is newest first, & the newest 10,000 are listed.
   if ((string)($storageSpace['Trash'] ?? '') !== '') $trashNames = @scandir($storageSpace['Trash'], SCANDIR_SORT_DESCENDING);
   if (is_array($trashNames)) {
+    // / An encrypted file in the trash is as long as what was stored, as it is in a folder, from HRCloud3 v1.0.2.
+    list ($keyIdsWereRead, $knownKeyIds) = readStorageKeyIds((string)($storageSpace['KeyRecord'] ?? ''));
     foreach ($trashNames as $trashId) {
       if (!trashIdIsUsable($trashId) or count($TrashEntries) >= 10000) continue;
       list ($recordWasRead, $trashRecord) = readTrashRecord($storageSpace['Trash'].DIRECTORY_SEPARATOR.$trashId);
       if (!$recordWasRead) continue;
       redeclare($itemStatus, @lstat($storageSpace['Trash'].DIRECTORY_SEPARATOR.$trashId.DIRECTORY_SEPARATOR.'Item'));
       $TrashEntries[] = array('Id' => $trashId, 'Name' => $trashRecord['Name'], 'Folder' => implode('/', $trashRecord['Folder']), 'Kind' => $trashRecord['Kind'],
-        'Size' => (($trashRecord['Kind'] === 'file' && is_array($itemStatus)) ? (int)$itemStatus['size'] : 0), 'Deleted' => $trashRecord['Deleted'],
-        'Purgeable' => trashRecordIsPurgeable($storageSpace, $trashRecord)); }
+        'Size' => (($trashRecord['Kind'] === 'file' && is_array($itemStatus)) ? storedFileLength($storageSpace['Trash'].DIRECTORY_SEPARATOR.$trashId.DIRECTORY_SEPARATOR.'Item', (int)$itemStatus['size'], $knownKeyIds) : 0),
+        'Deleted' => $trashRecord['Deleted'], 'Purgeable' => trashRecordIsPurgeable($storageSpace, $trashRecord)); }
     $TrashWasListed = TRUE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $trashNames, $trashRecord, $itemStatus, $trashId, $recordWasRead, $storageSpace);
+  purgeSensitiveMemory($EnableMemoryProtection, $trashNames, $trashRecord, $itemStatus, $knownKeyIds, $trashId, $recordWasRead, $keyIdsWereRead, $storageSpace);
   return array($TrashWasListed, $TrashEntries); }
 // / -----------------------------------------------------------------------------------
 
@@ -1548,6 +2061,8 @@ function purgeStorageTrash($storageSpace, $trashId) {
 // / was left & how many entries were taken away, in that order.
 // / A trash entry is due once it was deleted longer ago than the days, judged by its record, & by its folder where the record cannot
 // / be read. Something waiting in the incoming folder for a day is an upload or a copy that never finished, & is taken away too.
+// / A folder --storage --encrypt sets a file aside in is never taken away, because the file in it may be the only copy of what a user
+// / stored. recoverEncryptingFolders() puts what one holds back instead.
 // / A shared library keeps Authors beside its trash & its incoming folder, & what is taken away from either takes its records along.
 function sweepStorageFolders($trashFolder, $incomingFolder, $trashDays) {
   // / Set variables.
@@ -1574,6 +2089,7 @@ function sweepStorageFolders($trashFolder, $incomingFolder, $trashDays) {
   if (is_array($entryNames)) foreach ($entryNames as $entryName) {
     if ($entryName === '.' or $entryName === '..') continue;
     redeclare($entryPath, $incomingFolder.DIRECTORY_SEPARATOR.$entryName);
+    if (storageEntryIsEncrypting($entryName) && is_dir($entryPath) && !is_link($entryPath)) continue;
     if ((int)@filemtime($entryPath) + 86400 > time()) continue;
     list ($treeWasRemoved, $removalIsJudged) = takeAwayStorageTree($entryPath, $authorsFolder);
     if ($treeWasRemoved) $EntriesRemoved++;
@@ -1584,32 +2100,86 @@ function sweepStorageFolders($trashFolder, $incomingFolder, $trashDays) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to describe the space of every library a sweep reaches, from HRCloud3 v1.0.2.
+// / Accepts the settings. Returns the spaces, each as storageSpace() describes one, for an account that may write it & empty its trash.
+// / A personal library holds one space for each account folder in it, & a shared library one space at its top. Nothing is made, so a
+// / space is described whether its folders are there or not, & each use of one looks first.
+function sweptStorageSpaces($storageSettings) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SweptSpaces = array();
+  $libraryRecord = $spaceNames = array();
+  $libraryName = $spaceName = $systemFolder = $spaceFolder = '';
+  foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) {
+    if (!is_dir($libraryRecord['Root']) or is_link($libraryRecord['Root'])) continue;
+    redeclare($systemFolder, $libraryRecord['Root'].DIRECTORY_SEPARATOR.storageKeptName());
+    if ($libraryRecord['Kind'] === 'shared') $SweptSpaces[] = array('Library' => (string)$libraryName, 'Kind' => 'shared', 'Tree' => (string)$libraryRecord['Root'],
+      'Trash' => $systemFolder.DIRECTORY_SEPARATOR.'Trash', 'Incoming' => $systemFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => $systemFolder.DIRECTORY_SEPARATOR.'Authors',
+      'Account' => '', 'MayWrite' => TRUE, 'MayPurge' => TRUE);
+    else {
+      redeclare($spaceNames, @scandir($libraryRecord['Root']));
+      if (is_array($spaceNames)) foreach ($spaceNames as $spaceName) if (preg_match('/^[a-f0-9]{18}$/D', (string)$spaceName) === 1) {
+        redeclare($spaceFolder, $libraryRecord['Root'].DIRECTORY_SEPARATOR.$spaceName);
+        $SweptSpaces[] = array('Library' => (string)$libraryName, 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
+          'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => (string)$spaceName, 'MayWrite' => TRUE, 'MayPurge' => TRUE); } } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $spaceNames, $libraryName, $spaceName, $systemFolder, $spaceFolder, $storageSettings);
+  return $SweptSpaces; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to put back what runs of --storage --encrypt that stopped left in the spaces a sweep reaches, from HRCloud3 v1.0.2.
+// / Accepts the settings & the spaces. Returns how many files were put back & how many could not be, in that order.
+// / Where no run holds the lock runs keep in Libraries, none is working, so each folder one left is seen to at once, & the lock is held
+// / meanwhile, so no run starts. Otherwise only a folder a day old is, which no run that is still working could be using. The lock is
+// / opened without blocking & never made here, & one that is not a plain file is not opened, so no run that might be working is ever
+// / taken for one that is not.
+function recoverSweptStorage($storageSettings, $sweptSpaces) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FilesReturned = $FilesStuck = 0;
+  $sweptSpace = $returnedPaths = $stuckPaths = array();
+  $lockPath = '';
+  $converterIsIdle = $recoveryIsJudged = FALSE;
+  $foldersRecovered = 0;
+  $lockHandle = NULL;
+  $lockPath = ((string)($storageSettings['LibraryLoc'] ?? '') !== '') ? $storageSettings['LibraryLoc'].DIRECTORY_SEPARATOR.'encrypting.lock' : '';
+  if ($lockPath !== '') clearstatcache(TRUE, $lockPath);
+  if ($lockPath !== '' && !is_link($lockPath) && is_file($lockPath)) $lockHandle = @fopen($lockPath, 'rn');
+  $converterIsIdle = (is_resource($lockHandle) && flock($lockHandle, LOCK_EX | LOCK_NB));
+  foreach ((array)$sweptSpaces as $sweptSpace) {
+    list ($returnedPaths, $stuckPaths, $foldersRecovered, $recoveryIsJudged) = recoverEncryptingFolders($sweptSpace, $converterIsIdle);
+    $FilesReturned += count($returnedPaths);
+    $FilesStuck += count($stuckPaths); }
+  if ($converterIsIdle) flock($lockHandle, LOCK_UN);
+  if (is_resource($lockHandle)) fclose($lockHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $sweptSpace, $returnedPaths, $stuckPaths, $lockPath, $converterIsIdle, $recoveryIsJudged, $foldersRecovered, $lockHandle, $storageSettings, $sweptSpaces);
+  return array($FilesReturned, $FilesStuck); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to sweep the trash & the incoming folder of every space in every library.
 // / Accepts the settings. Returns whether nothing that was due was left & how many entries were taken away, in that order.
-// / A personal library holds one space for each account folder in it, & a shared library one space at its top.
+// / From HRCloud3 v1.0.2, what a run of --storage --encrypt that stopped left in a space is put back first, & is never swept, so a file
+// / it set aside is never lost. A file that could not be put back is error 53006, & is not something the sweep left, because it never
+// / sweeps one.
 function sweepStorage($storageSettings) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SweepCompleted = TRUE;
   $EntriesRemoved = 0;
-  $libraryRecord = $spaceNames = $sweptFolders = $sweptFolder = array();
-  $libraryName = $spaceName = $systemFolder = '';
+  $sweptSpaces = $sweptSpace = array();
   $foldersWereSwept = FALSE;
-  $entriesSwept = 0;
-  foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) {
-    if (!is_dir($libraryRecord['Root']) or is_link($libraryRecord['Root'])) continue;
-    redeclare($systemFolder, $libraryRecord['Root'].DIRECTORY_SEPARATOR.storageKeptName());
-    if ($libraryRecord['Kind'] === 'shared') $sweptFolders[] = array($systemFolder.DIRECTORY_SEPARATOR.'Trash', $systemFolder.DIRECTORY_SEPARATOR.'Incoming');
-    else {
-      redeclare($spaceNames, @scandir($libraryRecord['Root']));
-      if (is_array($spaceNames)) foreach ($spaceNames as $spaceName) if (preg_match('/^[a-f0-9]{18}$/D', (string)$spaceName) === 1)
-        $sweptFolders[] = array($libraryRecord['Root'].DIRECTORY_SEPARATOR.$spaceName.DIRECTORY_SEPARATOR.'Trash', $libraryRecord['Root'].DIRECTORY_SEPARATOR.$spaceName.DIRECTORY_SEPARATOR.'Incoming'); } }
-  foreach ($sweptFolders as $sweptFolder) {
-    list ($foldersWereSwept, $entriesSwept) = sweepStorageFolders($sweptFolder[0], $sweptFolder[1], $storageSettings['TrashDays']);
+  $entriesSwept = $filesReturned = $filesStuck = 0;
+  $sweptSpaces = sweptStorageSpaces($storageSettings);
+  list ($filesReturned, $filesStuck) = recoverSweptStorage($storageSettings, $sweptSpaces);
+  foreach ($sweptSpaces as $sweptSpace) {
+    list ($foldersWereSwept, $entriesSwept) = sweepStorageFolders($sweptSpace['Trash'], $sweptSpace['Incoming'], $storageSettings['TrashDays']);
     $EntriesRemoved += $entriesSwept;
     if (!$foldersWereSwept) $SweepCompleted = FALSE; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $libraryRecord, $spaceNames, $sweptFolders, $sweptFolder, $libraryName, $spaceName, $systemFolder, $foldersWereSwept, $entriesSwept, $storageSettings);
+  purgeSensitiveMemory($EnableMemoryProtection, $sweptSpaces, $sweptSpace, $foldersWereSwept, $entriesSwept, $filesReturned, $filesStuck, $storageSettings);
   return array($SweepCompleted, $EntriesRemoved); }
 // / -----------------------------------------------------------------------------------
 
@@ -1921,34 +2491,696 @@ function answerStorageRequest() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to put a file that was set aside back in a folder of a space, from HRCloud3 v1.0.2.
+// / Accepts the space, what was set aside, the folder & the name it had, & whether it was what a trash entry holds. Returns the path it
+// / was put back at, or an empty string where it was not.
+// / It goes back under its own name, or beside it where something has taken the name since, & to the top of the space where its
+// / folder is gone, so nothing is ever replaced. A file a trash entry held as Item is let go where the entry is gone, because a restore
+// / answers missing for an entry whose Item is set aside, so only deleting it forever, the sweep or taking its account away can have
+// / taken the entry away. A file from inside a folder a trash entry held goes to the trash as an entry of its own where that folder is
+// / gone, because the folder may have been put back as well as deleted forever, & the two cannot be told apart, so it is never lost & never
+// / shown where it was deleted from. Where it is put in the trash, the trash's folder is the path returned, which is empty exactly where
+// / the file is still set aside or was let go.
+function returnStoredFile($storageSpace, $heldPath, $folderPath, $itemName, $heldFromTrash) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReturnedPath = '';
+  $returnName = $returnFolder = $trashOutcome = '';
+  $folderIsThere = $entryIsGone = $trashIsJudged = FALSE;
+  clearstatcache(TRUE, (string)$folderPath);
+  $folderIsThere = ((string)$folderPath !== '' && is_dir((string)$folderPath) && !is_link((string)$folderPath));
+  $entryIsGone = ($heldFromTrash === TRUE && !$folderIsThere);
+  if ($entryIsGone && dirname((string)$folderPath) === rtrim((string)($storageSpace['Trash'] ?? ''), DIRECTORY_SEPARATOR)) @unlink((string)$heldPath);
+  else {
+    $returnFolder = $folderIsThere ? (string)$folderPath : (string)($storageSpace['Tree'] ?? '');
+    if ($returnFolder !== '' && placeStorageItem((string)$heldPath, $returnFolder, (string)$itemName)) $returnName = (string)$itemName;
+    else if ($returnFolder !== '') {
+      $returnName = freeStorageName($returnFolder, (string)$itemName);
+      if ($returnName !== '' && !placeStorageItem((string)$heldPath, $returnFolder, $returnName)) $returnName = ''; }
+    if ($returnName !== '') $ReturnedPath = $returnFolder.DIRECTORY_SEPARATOR.$returnName; }
+  if ($entryIsGone && $ReturnedPath !== '') {
+    list ($trashOutcome, $trashIsJudged) = trashStorageItem($storageSpace, array(), $returnName);
+    if ($trashOutcome === 'trashed' && $trashIsJudged) $ReturnedPath = rtrim((string)$storageSpace['Trash'], DIRECTORY_SEPARATOR);
+    if ($trashOutcome === 'trashed' && $trashIsJudged) warningEntry('A file set aside to be encrypted from a folder in the trash of the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' was put in that trash as an entry of its own, named '.printableText($returnName, TRUE).', because the folder was put back or deleted forever while the file was set aside.');
+    else warningEntry('A file set aside to be encrypted from a folder in the trash of the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' was put back at '.printableText($ReturnedPath, TRUE).', because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.'); }
+  // / A file left where it was set aside keeps its own times, & the folder it was set aside in is given the time it was found. It is never
+  // / swept, & the record beside it lets the next run or sweep try again to put it back.
+  if ($ReturnedPath === '' && file_exists((string)$heldPath)) @touch(dirname((string)$heldPath));
+  if ($ReturnedPath === '' && file_exists((string)$heldPath)) errorEntry('A file set aside to be encrypted could not be put back, & is at '.(string)$heldPath.'. Move it back by hand. Nothing takes it away, & the next --storage --encrypt or sweep tries again to put it back.', 53006, FALSE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $returnName, $returnFolder, $trashOutcome, $folderIsThere, $entryIsGone, $trashIsJudged, $storageSpace, $heldPath, $folderPath, $itemName, $heldFromTrash);
+  return $ReturnedPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a string is a name a disk could give a file or a folder, for the record --storage --encrypt keeps of where
+// / a file it sets aside is, from HRCloud3 v1.0.2.
+// / Accepts the name. Returns TRUE where it is 1 to 255 bytes, holds neither a slash nor a NUL, & is neither a dot nor two.
+// / It is looser than storageNameIsUsable(), because --storage --encrypt sets aside files another program named too, & a record that
+// / could not hold a name would leave such a file nowhere to go back to.
+function encryptingNameIsWhole($itemName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameIsWhole = FALSE;
+  $NameIsWhole = (is_string($itemName) && $itemName !== '' && strlen($itemName) <= 255 && strpos($itemName, '/') === FALSE && strpos($itemName, "\0") === FALSE
+    && $itemName !== '.' && $itemName !== '..');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemName);
+  return $NameIsWhole; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to record where a file --storage --encrypt is about to set aside is, beside its encrypted copy, from HRCloud3 v1.0.2.
+// / Accepts the space, the folder made for the file in the space's incoming folder, the folder the file is in, its name & whether it is
+// / what a trash entry holds. Returns TRUE where the record is written whole.
+// / The record is Record.json, & names where the file goes back to, as the tree or a trash entry & the names of the folders beneath, &
+// / which file the copy is, by device & inode, so whatever moment a run stops at, the power going included, the next run or a sweep can
+// / put the file back, or see that its copy had taken its place. Each name is kept as hexadecimal, so a name another program gave a file
+// / is kept whole. Where PHP has fsync(), from 8.1, the record is on the disk before the file is set aside.
+function recordEncryptingOrigin($storageSpace, $workFolder, $folderPath, $itemName, $heldFromTrash) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecordWasWritten = FALSE;
+  $placeRoot = $placeEntry = $relativeText = $folderName = $recordText = $recordPath = '';
+  $folderNames = $hexNames = $recordFields = array();
+  $copyStatus = $namesAreWhole = $textWasWritten = FALSE;
+  $recordHandle = NULL;
+  $placeRoot = rtrim((string)(($heldFromTrash === TRUE) ? ($storageSpace['Trash'] ?? '') : ($storageSpace['Tree'] ?? '')), DIRECTORY_SEPARATOR);
+  if ($placeRoot !== '' && strpos((string)$folderPath.DIRECTORY_SEPARATOR, $placeRoot.DIRECTORY_SEPARATOR) === 0) $relativeText = (string)substr((string)$folderPath, strlen($placeRoot) + 1);
+  else $placeRoot = '';
+  $folderNames = ($relativeText === '') ? array() : explode(DIRECTORY_SEPARATOR, $relativeText);
+  if ($heldFromTrash === TRUE) $placeEntry = (string)array_shift($folderNames);
+  $namesAreWhole = ($placeRoot !== '' && encryptingNameIsWhole($itemName) && ($heldFromTrash !== TRUE or trashIdIsUsable($placeEntry)));
+  foreach ($folderNames as $folderName) {
+    if (!encryptingNameIsWhole($folderName)) $namesAreWhole = FALSE;
+    $hexNames[] = bin2hex((string)$folderName); }
+  clearstatcache(TRUE, (string)$workFolder.DIRECTORY_SEPARATOR.'Copy');
+  $copyStatus = @lstat((string)$workFolder.DIRECTORY_SEPARATOR.'Copy');
+  if ($namesAreWhole && is_array($copyStatus) && ((int)$copyStatus['mode'] & 0170000) === 0100000) {
+    $recordFields = array('Place' => ($heldFromTrash === TRUE) ? 'trash' : 'tree', 'Entry' => $placeEntry, 'Folder' => $hexNames, 'Name' => bin2hex((string)$itemName),
+      'Device' => (int)$copyStatus['dev'], 'Copy' => (int)$copyStatus['ino']);
+    $recordText = (string)json_encode($recordFields, JSON_UNESCAPED_SLASHES);
+    $recordPath = (string)$workFolder.DIRECTORY_SEPARATOR.'Record.json';
+    if ($recordText !== '' && strlen($recordText) <= 65536) $recordHandle = @fopen($recordPath, 'xb'); }
+  if (is_resource($recordHandle)) {
+    @chmod($recordPath, 0600);
+    $textWasWritten = (@fwrite($recordHandle, $recordText) === strlen($recordText) && @fflush($recordHandle));
+    if ($textWasWritten && function_exists('fsync')) $textWasWritten = @fsync($recordHandle);
+    if (!@fclose($recordHandle)) $textWasWritten = FALSE;
+    if (!$textWasWritten) @unlink($recordPath);
+    $RecordWasWritten = $textWasWritten; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $placeRoot, $placeEntry, $relativeText, $folderName, $recordText, $recordPath, $folderNames, $hexNames, $recordFields, $copyStatus, $namesAreWhole, $textWasWritten, $recordHandle, $storageSpace, $workFolder, $folderPath, $itemName, $heldFromTrash);
+  return $RecordWasWritten; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read where a file --storage --encrypt set aside goes back to, from the record beside it, from HRCloud3 v1.0.2.
+// / Accepts the space & the folder the file was set aside in. Returns whether the record was read, the folder the file goes back to, its
+// / name, whether a trash entry held it, the device & the inode of its encrypted copy & a sanity check, in that order.
+// / A record that is not whole, names anything but a place in its own space, or names the folder a shared library keeps for itself, is
+// / not read. The folder is found a name at a time without following a link, & is empty where it is not there, so the file goes back to
+// / the top of its space, except that a trash entry that is gone is named as it was, so a file it held as Item is let go, as a run that
+// / had not stopped would have let it go.
+// / Returns a sanity check, because it is longer than 35 lines.
+function readEncryptingRecord($storageSpace, $workFolder) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecordWasRead = $HeldFromTrash = $RecordIsJudged = FALSE;
+  $FolderPath = $ItemName = '';
+  $CopyDevice = $CopyInode = -1;
+  $recordText = $readNotice = $hexName = $placeBase = $folderFinding = '';
+  $recordFields = $folderNames = array();
+  $textWasRead = $namesAreWhole = $folderWasFound = FALSE;
+  list ($textWasRead, $recordText, $readNotice) = readFileWithoutFollowing((string)$workFolder.DIRECTORY_SEPARATOR.'Record.json', 65536);
+  if ($textWasRead) $recordFields = json_decode((string)$recordText, TRUE);
+  if (is_array($recordFields) && array_keys($recordFields) === array('Place', 'Entry', 'Folder', 'Name', 'Device', 'Copy') && in_array($recordFields['Place'], array('tree', 'trash'), TRUE)
+    && is_string($recordFields['Entry']) && is_array($recordFields['Folder']) && is_string($recordFields['Name']) && is_int($recordFields['Device']) && is_int($recordFields['Copy'])) {
+    $HeldFromTrash = ($recordFields['Place'] === 'trash');
+    $namesAreWhole = ($HeldFromTrash ? trashIdIsUsable($recordFields['Entry']) : ($recordFields['Entry'] === ''));
+    foreach ($recordFields['Folder'] as $hexName) {
+      if (is_string($hexName) && preg_match('/^(?:[a-f0-9]{2})+$/D', $hexName) === 1 && encryptingNameIsWhole((string)hex2bin($hexName))) $folderNames[] = (string)hex2bin($hexName);
+      else $namesAreWhole = FALSE; }
+    if (preg_match('/^(?:[a-f0-9]{2})+$/D', $recordFields['Name']) === 1) $ItemName = (string)hex2bin($recordFields['Name']);
+    // / A trash entry holds a file as Item, or a folder as Item with the file somewhere in it, & the tree of a shared library never holds the
+    // / folder it keeps for itself.
+    if (!encryptingNameIsWhole($ItemName) or ($HeldFromTrash && count($folderNames) === 0 && $ItemName !== 'Item') or ($HeldFromTrash && count($folderNames) > 0 && $folderNames[0] !== 'Item')
+      or (!$HeldFromTrash && storageNameIsKept($storageSpace, array(), (count($folderNames) > 0) ? $folderNames[0] : $ItemName))) $namesAreWhole = FALSE; }
+  if ($namesAreWhole) {
+    $placeBase = $HeldFromTrash ? rtrim((string)($storageSpace['Trash'] ?? ''), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$recordFields['Entry'] : (string)($storageSpace['Tree'] ?? '');
+    list ($folderWasFound, $FolderPath, $folderFinding) = resolveStorageFolder($HeldFromTrash ? array('Tree' => $placeBase, 'Kind' => 'trash') : $storageSpace, $folderNames);
+    if (!$folderWasFound) $FolderPath = ($HeldFromTrash && count($folderNames) === 0) ? $placeBase : '';
+    $CopyDevice = (int)$recordFields['Device'];
+    $CopyInode = (int)$recordFields['Copy'];
+    $RecordWasRead = TRUE; }
+  if (!$RecordWasRead) {
+    $ItemName = $FolderPath = '';
+    $HeldFromTrash = FALSE; }
+  $RecordIsJudged = ($RecordWasRead === ($ItemName !== ''));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordText, $readNotice, $hexName, $placeBase, $folderFinding, $recordFields, $folderNames, $textWasRead, $namesAreWhole, $folderWasFound, $storageSpace, $workFolder);
+  return array($RecordWasRead, $FolderPath, $ItemName, $HeldFromTrash, $CopyDevice, $CopyInode, $RecordIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to see to one folder a run of --storage --encrypt that stopped left in an incoming folder, from HRCloud3 v1.0.2.
+// / Accepts the space & the folder. Returns what was done, the path it concerns & a sanity check, in that order. What was done is cleared,
+// / where nothing was set aside, finished, where the encrypted copy had taken the file's place, returned, where the file was put back,
+// / let-go, where the trash entry that held it was deleted forever meanwhile, or stuck, where it is still there.
+// / A run can stop at any moment, the power going included, so what was done is decided by what is there, never by what was meant to be.
+// / A file set aside goes back, as returnStoredFile() puts one back, unless its copy is under its name, by device & inode, which means the
+// / run had put the copy in place, so the file it took the place of is let go, as the run would have let it go. A file is never let go
+// / otherwise, & one with no record that can be read stays where it is, as error 53006.
+// / Returns a sanity check, because it is longer than 35 lines.
+function recoverEncryptingFolder($storageSpace, $workFolder) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecoveryOutcome = 'stuck';
+  $RecoveredPath = '';
+  $RecoveryIsJudged = FALSE;
+  $heldPath = $folderPath = $itemName = $itemAuthor = '';
+  $heldStatus = $placedStatus = FALSE;
+  $placedEntries = $heldEntries = $authorSpace = array();
+  $recordWasRead = $heldFromTrash = $recordIsJudged = $authorIsJudged = $placedAreWhole = $heldAreWhole = $authorsWereWritten = $folderWasTaken = $removalIsJudged = FALSE;
+  $copyDevice = $copyInode = -1;
+  $authorsWritten = $authorsForgotten = 0;
+  $heldPath = (string)$workFolder.DIRECTORY_SEPARATOR.'Held';
+  clearstatcache(TRUE, $heldPath);
+  $heldStatus = @lstat($heldPath);
+  if (is_array($heldStatus) && ((int)$heldStatus['mode'] & 0170000) === 0100000) list ($recordWasRead, $folderPath, $itemName, $heldFromTrash, $copyDevice, $copyInode, $recordIsJudged) = readEncryptingRecord($storageSpace, $workFolder);
+  if ($recordWasRead && $recordIsJudged && $folderPath !== '') $placedStatus = @lstat($folderPath.DIRECTORY_SEPARATOR.$itemName);
+  if (!is_array($heldStatus)) $RecoveryOutcome = 'cleared';
+  else if (is_array($placedStatus) && ((int)$placedStatus['mode'] & 0170000) === 0100000 && (int)$placedStatus['dev'] === $copyDevice && (int)$placedStatus['ino'] === $copyInode) {
+    $RecoveredPath = $folderPath.DIRECTORY_SEPARATOR.$itemName;
+    // / In a shared library, who added the file is recorded for its copy, as the run would have recorded it, unless it was already.
+    if ((string)($storageSpace['Authors'] ?? '') !== '') {
+      list ($itemAuthor, $authorIsJudged) = readStorageAuthor($storageSpace, $heldPath);
+      $authorSpace = $storageSpace;
+      $authorSpace['Account'] = ($authorIsJudged) ? $itemAuthor : '';
+      list ($placedAreWhole, $placedEntries) = storageTreeEntries($RecoveredPath);
+      if ($authorSpace['Account'] !== '') list ($authorsWereWritten, $authorsWritten) = writeStorageAuthors($authorSpace, $placedEntries);
+      list ($heldAreWhole, $heldEntries) = storageTreeEntries($heldPath);
+      $authorsForgotten = forgetStorageAuthors((string)$storageSpace['Authors'], $heldEntries); }
+    $RecoveryOutcome = 'finished'; }
+  else if ($recordWasRead && $recordIsJudged) {
+    $RecoveredPath = returnStoredFile($storageSpace, $heldPath, $folderPath, $itemName, $heldFromTrash);
+    clearstatcache(TRUE, $heldPath);
+    if ($RecoveredPath !== '') $RecoveryOutcome = 'returned';
+    else if (!file_exists($heldPath)) $RecoveryOutcome = 'let-go'; }
+  else {
+    @touch((string)$workFolder);
+    errorEntry('A file set aside to be encrypted could not be put back, & is at '.$heldPath.'. Move it back by hand. Nothing takes it away, & the next --storage --encrypt or sweep tries again to put it back.', 53006, FALSE); }
+  // / Once nothing is set aside, what is left is a copy no file needs & a record of nothing. A copy that took a file's place keeps its name.
+  if ($RecoveryOutcome !== 'stuck') list ($folderWasTaken, $removalIsJudged) = takeAwayStorageTree((string)$workFolder, '');
+  else @unlink((string)$workFolder.DIRECTORY_SEPARATOR.'Copy');
+  if ($RecoveryOutcome === 'returned') warningEntry('A file a run of --storage --encrypt left set aside was put back at '.printableText($RecoveredPath, TRUE).'.');
+  else if ($RecoveryOutcome === 'finished') logEntry('A run of --storage --encrypt had put the encrypted copy of '.printableText($RecoveredPath, TRUE).' in place, so the file it took the place of was let go.');
+  else if ($RecoveryOutcome === 'let-go') logEntry('A file a run of --storage --encrypt left set aside was let go, because the trash entry that held it was deleted forever meanwhile.');
+  else if ($RecoveryOutcome === 'cleared') logEntry('Took away what a run of --storage --encrypt left in '.(string)$workFolder.', which held no file set aside.');
+  clearstatcache(TRUE, $heldPath);
+  $RecoveryIsJudged = (($RecoveryOutcome === 'stuck') === is_array(@lstat($heldPath)));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $heldPath, $folderPath, $itemName, $itemAuthor, $heldStatus, $placedStatus, $placedEntries, $heldEntries, $authorSpace, $recordWasRead, $heldFromTrash, $recordIsJudged, $authorIsJudged, $placedAreWhole, $heldAreWhole, $authorsWereWritten, $folderWasTaken, $removalIsJudged, $copyDevice, $copyInode, $authorsWritten, $authorsForgotten, $storageSpace, $workFolder);
+  return array($RecoveryOutcome, $RecoveredPath, $RecoveryIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to see to every folder runs of --storage --encrypt that stopped left in one space's incoming folder, from HRCloud3 v1.0.2.
+// / Accepts the space & whether no run is working, which only holding the lock runs keep says. Returns the paths files were put back at,
+// / the paths of the files that could not be, how many folders were seen to & a sanity check, in that order.
+// / Where a run may be working, only a folder unchanged for a day is seen to, which no run that is still working could be using.
+// / Returns a sanity check, because recoverEncryptingFolder() returns one for each folder.
+function recoverEncryptingFolders($storageSpace, $everyFolder) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReturnedPaths = $StuckPaths = array();
+  $FoldersRecovered = 0;
+  $RecoveriesAreJudged = TRUE;
+  $incomingFolder = $entryName = $workFolder = $recoveryOutcome = $recoveredPath = '';
+  $entryNames = $entryStatus = array();
+  $recoveryIsJudged = FALSE;
+  $incomingFolder = (string)($storageSpace['Incoming'] ?? '');
+  if ($incomingFolder !== '' && is_dir($incomingFolder) && !is_link($incomingFolder)) $entryNames = @scandir($incomingFolder);
+  if (is_array($entryNames)) foreach ($entryNames as $entryName) {
+    if (!storageEntryIsEncrypting($entryName)) continue;
+    redeclare($workFolder, $incomingFolder.DIRECTORY_SEPARATOR.$entryName);
+    clearstatcache(TRUE, $workFolder);
+    redeclare($entryStatus, @lstat($workFolder));
+    if (!is_array($entryStatus) or ((int)$entryStatus['mode'] & 0170000) !== 0040000 or ($everyFolder !== TRUE && (int)$entryStatus['mtime'] + 86400 > time())) continue;
+    list ($recoveryOutcome, $recoveredPath, $recoveryIsJudged) = recoverEncryptingFolder($storageSpace, $workFolder);
+    $FoldersRecovered++;
+    if (!$recoveryIsJudged) $RecoveriesAreJudged = FALSE;
+    if ($recoveryOutcome === 'returned') $ReturnedPaths[] = $recoveredPath;
+    else if ($recoveryOutcome === 'stuck') $StuckPaths[] = $workFolder.DIRECTORY_SEPARATOR.'Held'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $incomingFolder, $entryName, $workFolder, $recoveryOutcome, $recoveredPath, $entryNames, $entryStatus, $recoveryIsJudged, $storageSpace, $everyFolder);
+  return array($ReturnedPaths, $StuckPaths, $FoldersRecovered, $RecoveriesAreJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to put an encrypted copy of a file in the file's place, without a lock, from HRCloud3 v1.0.2.
+// / Accepts the space, the folder, the file's name, the encrypted copy waiting in the incoming folder, what lstat said of the file as it
+// / was read & whether it is what a trash entry holds. Returns what happened, the name the copy was given & where the file it took the
+// / place of was set aside, in that order. What happened is placed, changed or failed.
+// / The file is renamed into the folder its copy was made in, in the incoming folder, which is one step, & compared there with what was
+// / read, by device, inode, size & the time it was last changed. The sweep judges what an incoming folder holds by the time each of its
+// / own entries last changed, & that folder's changed as the file was set aside in it, so neither the file nor its copy, which is given
+// / the file's time, is ever taken for something left there a day. One that differs is something put at the name since, & goes back, & the copy is let go. The copy is then
+// / given the file's name, or a name beside it where a page took the name in the moment between, so nothing is ever replaced, & the
+// / time the file was last changed. A copy that cannot be put in place is let go, & the file goes back.
+// / Returns a sanity check, because it is longer than 35 lines. A name is given exactly where the copy was placed.
+function placeEncryptedStoredFile($storageSpace, $folderPath, $itemName, $incomingPath, $itemStatus, $heldFromTrash) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PlaceOutcome = 'failed';
+  $PlacedName = $HeldPath = '';
+  $PlaceIsJudged = FALSE;
+  $itemPath = $returnedPath = '';
+  // / The status is what lstat hands back, which is FALSE until what was set aside is found.
+  $heldStatus = FALSE;
+  $itemPath = (string)$folderPath.DIRECTORY_SEPARATOR.(string)$itemName;
+  $HeldPath = dirname((string)$incomingPath).DIRECTORY_SEPARATOR.'Held';
+  if (!is_array($itemStatus) or !@rename($itemPath, $HeldPath)) {
+    $PlaceOutcome = 'changed';
+    $HeldPath = ''; }
+  else {
+    clearstatcache(TRUE, $HeldPath);
+    $heldStatus = @lstat($HeldPath);
+    if (!is_array($heldStatus) or (int)$heldStatus['dev'] !== (int)$itemStatus['dev'] or (int)$heldStatus['ino'] !== (int)$itemStatus['ino'] or (int)$heldStatus['size'] !== (int)$itemStatus['size']
+      or (int)$heldStatus['mtime'] !== (int)$itemStatus['mtime'] or (int)$heldStatus['nlink'] !== 1) {
+      $returnedPath = returnStoredFile($storageSpace, $HeldPath, $folderPath, $itemName, $heldFromTrash);
+      $PlaceOutcome = 'changed';
+      $HeldPath = ''; }
+    else {
+      @touch((string)$incomingPath, (int)$itemStatus['mtime']);
+      if (placeStorageItem((string)$incomingPath, (string)$folderPath, (string)$itemName)) $PlacedName = (string)$itemName;
+      else if ($heldFromTrash !== TRUE) {
+        $PlacedName = freeStorageName((string)$folderPath, (string)$itemName);
+        if ($PlacedName === '' or !placeStorageItem((string)$incomingPath, (string)$folderPath, $PlacedName)) $PlacedName = ''; }
+      if ($PlacedName !== '') $PlaceOutcome = 'placed';
+      else {
+        // / A folder that is gone was moved, deleted or emptied from the trash while the file was encrypted.
+        clearstatcache(TRUE, (string)$folderPath);
+        if (!is_dir((string)$folderPath)) $PlaceOutcome = 'changed';
+        $returnedPath = returnStoredFile($storageSpace, $HeldPath, $folderPath, $itemName, $heldFromTrash);
+        $HeldPath = ''; } } }
+  if ($PlaceOutcome !== 'placed') {
+    @unlink((string)$incomingPath);
+    $PlacedName = ''; }
+  $PlaceIsJudged = (($PlaceOutcome === 'placed') === ($PlacedName !== '' && $HeldPath !== ''));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemPath, $returnedPath, $heldStatus, $storageSpace, $folderPath, $itemName, $incomingPath, $itemStatus, $heldFromTrash);
+  return array($PlaceOutcome, $PlacedName, $HeldPath, $PlaceIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt one file a library already holds, where it stands, from HRCloud3 v1.0.2.
+// / Accepts the space it is in, the folder it is in, its name, whether it is what a trash entry holds, what it is encrypted with & the
+// / bytes the disk must keep free. Returns what happened, which is encrypted, kept, linked, changed, damaged, disk-full or failed.
+// / kept means the data key encrypted it already, linked that it has a second name, which encrypting one would leave as it was,
+// / changed that something changed it while it was read, damaged that it is a file the data key encrypted that is not whole, &
+// / disk-full that the disk would keep less than it must. It is encrypted into a folder of its own in the space's incoming folder, from
+// / a handle compared with the name by device & inode, & read again once it is encrypted, so a file that grew, shrank or was changed is never taken for the
+// / one encrypted. placeEncryptedStoredFile() puts the copy in its place. No lock is held, so a page may ask for the file at any
+// / moment, & finds it or not. In a shared library, the account that added it is recorded again for the copy, which is a file of its
+// / own, so who may delete it forever is as it was.
+// / A run may stop at any moment, so before the file is set aside, its copy is on the disk & recordEncryptingOrigin() has recorded beside
+// / it where the file goes back to, & the folder's name ends .encrypting, which the sweep never takes away. A file that could not be put
+// / back keeps that record, so the next run or a sweep tries again. Where PHP has no fsync(), before 8.1, the copy & the record are
+// / handed to the disk as it chooses.
+// / Returns a sanity check, because it is longer than 35 lines.
+function encryptStoredFile($storageSpace, $folderPath, $itemName, $heldFromTrash, $storageEncryption, $reserveBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileOutcome = 'failed';
+  $OutcomeIsJudged = FALSE;
+  $itemPath = $incomingPath = $heldPath = $itemAuthor = $fileState = $placedName = $placeOutcome = $workFolder = '';
+  // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
+  $itemStatus = $handleStatus = $readStatus = $freeBytes = $leftStatus = FALSE;
+  $sourceHandle = $incomingHandle = NULL;
+  $encryptionHeader = $placedEntries = $heldEntries = $authorSpace = array();
+  $streamWasEncrypted = $streamIsJudged = $authorIsJudged = $placeIsJudged = $placedAreWhole = $heldAreWhole = $authorsWereWritten = $folderWasMade = $copyWasMade = $recordWasWritten = FALSE;
+  $bytesWritten = $authorsWritten = $authorsForgotten = 0;
+  $itemPath = (string)$folderPath.DIRECTORY_SEPARATOR.(string)$itemName;
+  clearstatcache(TRUE, $itemPath);
+  $itemStatus = @lstat($itemPath);
+  if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0100000 && (int)$itemStatus['nlink'] === 1) $sourceHandle = @fopen($itemPath, 'rb');
+  if (is_resource($sourceHandle)) $handleStatus = @fstat($sourceHandle);
+  if (is_array($itemStatus) && ((int)$itemStatus['mode'] & 0170000) === 0100000 && (int)$itemStatus['nlink'] !== 1) $FileOutcome = 'linked';
+  else if (!is_array($handleStatus) or (int)$handleStatus['dev'] !== (int)$itemStatus['dev'] or (int)$handleStatus['ino'] !== (int)$itemStatus['ino']) $FileOutcome = 'changed';
+  else {
+    list ($fileState, $encryptionHeader) = classifyEncryptedFile($sourceHandle, (int)$handleStatus['size'], (array)($storageEncryption['Known'] ?? array()));
+    $freeBytes = @disk_free_space((string)($storageSpace['Disk'] ?? ''));
+    if ($fileState === 'encrypted') $FileOutcome = 'kept';
+    else if ($fileState === 'damaged') $FileOutcome = 'damaged';
+    else if ($freeBytes !== FALSE && (float)$freeBytes - encryptedFileBytes((int)$handleStatus['size']) < (float)$reserveBytes) $FileOutcome = 'disk-full';
+    else {
+      // / The copy is made in a folder of its own, which the file is set aside in too, so nothing the sweep judges by its time is old.
+      $workFolder = incomingStoragePath((string)($storageSpace['Incoming'] ?? '')).'.encrypting';
+      $folderWasMade = @mkdir($workFolder, 0700);
+      if ($folderWasMade) $incomingHandle = @fopen($workFolder.DIRECTORY_SEPARATOR.'Copy', 'xb');
+      $copyWasMade = is_resource($incomingHandle);
+      if ($copyWasMade) $incomingPath = $workFolder.DIRECTORY_SEPARATOR.'Copy';
+      if ($copyWasMade && @fseek($sourceHandle, 0) === 0) {
+        @chmod($incomingPath, 0600);
+        list ($streamWasEncrypted, $bytesWritten, $streamIsJudged) = encryptFileStream($sourceHandle, (int)$handleStatus['size'], $incomingHandle, (string)$storageEncryption['DataKey'], (string)$storageEncryption['KeyId']); }
+      // / The copy is on the disk before the file it takes the place of is let go, so a power cut a moment later cannot take both.
+      if ($streamWasEncrypted && function_exists('fsync') && !@fsync($incomingHandle)) $streamWasEncrypted = FALSE;
+      if (is_resource($incomingHandle) && !fclose($incomingHandle)) $streamWasEncrypted = FALSE;
+      $readStatus = @fstat($sourceHandle);
+      if (!is_array($readStatus) or (int)$readStatus['size'] !== (int)$itemStatus['size'] or (int)$readStatus['mtime'] !== (int)$itemStatus['mtime']) $FileOutcome = 'changed';
+      else if ($streamWasEncrypted && $streamIsJudged) {
+        $recordWasWritten = recordEncryptingOrigin($storageSpace, $workFolder, $folderPath, $itemName, $heldFromTrash);
+        if (!$recordWasWritten) warningEntry('The file '.printableText($itemPath, TRUE).' was not encrypted, because where it is could not be recorded in '.$workFolder.', which it would be set aside in.'); }
+      if ($recordWasWritten) {
+        if ((string)($storageSpace['Authors'] ?? '') !== '') list ($itemAuthor, $authorIsJudged) = readStorageAuthor($storageSpace, $itemPath);
+        list ($placeOutcome, $placedName, $heldPath, $placeIsJudged) = placeEncryptedStoredFile($storageSpace, $folderPath, $itemName, $incomingPath, $itemStatus, $heldFromTrash);
+        $FileOutcome = ($placeOutcome === 'placed' && $placeIsJudged) ? 'encrypted' : $placeOutcome;
+        $incomingPath = ''; }
+      if ($incomingPath !== '') @unlink($incomingPath); } }
+  if (is_resource($sourceHandle)) fclose($sourceHandle);
+  if ($FileOutcome === 'encrypted' && $placedName !== (string)$itemName) warningEntry('A file was put back beside where it was as '.printableText((string)$folderPath.DIRECTORY_SEPARATOR.$placedName, TRUE).', encrypted, because something took its name while it was encrypted.');
+  // / The copy is a file of its own, so the account that added the file is recorded for it, & the record of the file is let go with it.
+  if ($FileOutcome === 'encrypted' && (string)($storageSpace['Authors'] ?? '') !== '') {
+    $authorSpace = $storageSpace;
+    $authorSpace['Account'] = ($authorIsJudged) ? $itemAuthor : '';
+    list ($placedAreWhole, $placedEntries) = storageTreeEntries((string)$folderPath.DIRECTORY_SEPARATOR.$placedName);
+    if ($authorSpace['Account'] !== '') list ($authorsWereWritten, $authorsWritten) = writeStorageAuthors($authorSpace, $placedEntries);
+    list ($heldAreWhole, $heldEntries) = storageTreeEntries($heldPath);
+    $authorsForgotten = forgetStorageAuthors((string)$storageSpace['Authors'], $heldEntries); }
+  if ($FileOutcome === 'encrypted') @unlink($heldPath);
+  // / The record goes once nothing is set aside, & the folder once nothing is left in it. One that still holds a file that could not be
+  // / put back keeps both, as error 53006 says, so the next run or a sweep can put it back.
+  if ($workFolder !== '') clearstatcache(TRUE, $workFolder.DIRECTORY_SEPARATOR.'Held');
+  if ($workFolder !== '') $leftStatus = @lstat($workFolder.DIRECTORY_SEPARATOR.'Held');
+  if ($recordWasWritten && !is_array($leftStatus)) @unlink($workFolder.DIRECTORY_SEPARATOR.'Record.json');
+  if ($folderWasMade) @rmdir($workFolder);
+  $OutcomeIsJudged = in_array($FileOutcome, array('encrypted', 'kept', 'linked', 'changed', 'damaged', 'disk-full', 'failed'), TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $itemPath, $incomingPath, $heldPath, $itemAuthor, $fileState, $placedName, $placeOutcome, $workFolder, $folderWasMade, $copyWasMade, $recordWasWritten, $itemStatus, $handleStatus, $readStatus, $freeBytes, $leftStatus, $sourceHandle, $incomingHandle, $encryptionHeader, $placedEntries, $heldEntries, $authorSpace, $streamWasEncrypted, $streamIsJudged, $authorIsJudged, $placeIsJudged, $placedAreWhole, $heldAreWhole, $authorsWereWritten, $bytesWritten, $authorsWritten, $authorsForgotten, $storageSpace, $folderPath, $itemName, $heldFromTrash, $storageEncryption, $reserveBytes);
+  return array($FileOutcome, $OutcomeIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt every file in a folder of a space & everything in it, from HRCloud3 v1.0.2.
+// / Accepts the space, the folder, whether what it holds is held by trash entries, what each file is encrypted with & the bytes the
+// / disk must keep free. Returns how many files were encrypted, how many already were, the paths of those passed over, each with why,
+// / how many failed & whether it stopped because the disk was full, in that order.
+// / A link is never followed, a folder on another disk is passed over, as storageTreeEntries() passes one over, & the folder
+// / storageKeptName() names at the top of a shared library is never walked. The tree is walked with a list rather than by calling
+// / itself, so a deep tree cannot exhaust the stack.
+// / Returns a sanity check, because it is longer than 35 lines.
+function encryptStorageFolder($storageSpace, $treePath, $heldFromTrash, $storageEncryption, $reserveBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FilesEncrypted = $FilesKept = $FilesFailed = 0;
+  $FilesPassedOver = array();
+  $DiskIsFull = $FolderIsJudged = FALSE;
+  $foldersToVisit = $folderNames = $entryStatus = $treeStatus = array();
+  $folderPath = $entryName = $entryPath = $fileOutcome = '';
+  $outcomeIsJudged = FALSE;
+  $treeDevice = -1;
+  clearstatcache(TRUE, (string)$treePath);
+  $treeStatus = @lstat((string)$treePath);
+  if (is_array($treeStatus) && ((int)$treeStatus['mode'] & 0170000) === 0040000) {
+    $treeDevice = (int)$treeStatus['dev'];
+    $foldersToVisit = array((string)$treePath); }
+  while (count($foldersToVisit) > 0 && !$DiskIsFull) {
+    redeclare($folderPath, array_pop($foldersToVisit));
+    redeclare($folderNames, @scandir($folderPath));
+    if (!is_array($folderNames)) $FilesFailed++;
+    else foreach ($folderNames as $entryName) {
+      if ($entryName === '.' or $entryName === '..' or $DiskIsFull) continue;
+      if ($folderPath === (string)$treePath && $heldFromTrash !== TRUE && storageNameIsKept($storageSpace, array(), $entryName)) continue;
+      redeclare($entryPath, $folderPath.DIRECTORY_SEPARATOR.$entryName);
+      redeclare($entryStatus, @lstat($entryPath));
+      if (!is_array($entryStatus)) continue;
+      else if (((int)$entryStatus['mode'] & 0170000) === 0040000 && (int)$entryStatus['dev'] === $treeDevice) $foldersToVisit[] = $entryPath;
+      else if (((int)$entryStatus['mode'] & 0170000) === 0040000) $FilesPassedOver[] = array('Path' => $entryPath, 'Why' => 'another-disk');
+      else if (((int)$entryStatus['mode'] & 0170000) === 0100000) {
+        list ($fileOutcome, $outcomeIsJudged) = encryptStoredFile($storageSpace, $folderPath, $entryName, $heldFromTrash, $storageEncryption, $reserveBytes);
+        if (!$outcomeIsJudged) $FilesFailed++;
+        else if ($fileOutcome === 'encrypted') $FilesEncrypted++;
+        else if ($fileOutcome === 'kept') $FilesKept++;
+        else if ($fileOutcome === 'disk-full') $DiskIsFull = TRUE;
+        else if ($fileOutcome === 'failed') $FilesFailed++;
+        else $FilesPassedOver[] = array('Path' => $entryPath, 'Why' => $fileOutcome); } } }
+  // / A walk that did not stop for want of room went through every folder it found.
+  $FolderIsJudged = ($DiskIsFull or count($foldersToVisit) === 0);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $foldersToVisit, $folderNames, $entryStatus, $treeStatus, $folderPath, $entryName, $entryPath, $fileOutcome, $outcomeIsJudged, $treeDevice, $storageSpace, $treePath, $heldFromTrash, $storageEncryption, $reserveBytes);
+  return array($FilesEncrypted, $FilesKept, $FilesPassedOver, $FilesFailed, $DiskIsFull, $FolderIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe the spaces a library holds, for --storage --encrypt, from HRCloud3 v1.0.2.
+// / Accepts the library as the Storage Core keeps it. Returns whether its folders could be made & its spaces, in that order.
+// / A personal library holds a space for each account folder in it, & a shared library one space, its whole folder, as storageSpace()
+// / describes them. Each space is described as the web server account sees it, with nobody signed in. An incoming folder that is
+// / missing is made, because a file is encrypted there before it takes the place of the one it encrypts.
+function storageLibrarySpaces($libraryRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FoldersAreReady = TRUE;
+  $LibrarySpaces = array();
+  $libraryRoot = $systemFolder = $spaceName = $spaceFolder = '';
+  $spaceNames = array();
+  $libraryRoot = (string)($libraryRecord['Root'] ?? '');
+  if ($libraryRoot === '' or !is_dir($libraryRoot) or is_link($libraryRoot)) $FoldersAreReady = TRUE;
+  else if (($libraryRecord['Kind'] ?? '') === 'shared') {
+    $systemFolder = $libraryRoot.DIRECTORY_SEPARATOR.storageKeptName();
+    $FoldersAreReady = (makeStorageFolder($systemFolder) && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Trash') && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Incoming') && makeStorageFolder($systemFolder.DIRECTORY_SEPARATOR.'Authors'));
+    if ($FoldersAreReady) $LibrarySpaces[] = array('Library' => (string)$libraryRecord['Name'], 'Kind' => 'shared', 'Tree' => $libraryRoot, 'Trash' => $systemFolder.DIRECTORY_SEPARATOR.'Trash',
+      'Incoming' => $systemFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => $systemFolder.DIRECTORY_SEPARATOR.'Authors', 'Account' => '', 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
+      'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot)); }
+  else {
+    $spaceNames = @scandir($libraryRoot);
+    if (!is_array($spaceNames)) $FoldersAreReady = FALSE;
+    else foreach ($spaceNames as $spaceName) {
+      if (preg_match('/^[a-f0-9]{18}$/D', (string)$spaceName) !== 1) continue;
+      redeclare($spaceFolder, $libraryRoot.DIRECTORY_SEPARATOR.$spaceName);
+      if (!is_dir($spaceFolder) or is_link($spaceFolder) or !is_dir($spaceFolder.DIRECTORY_SEPARATOR.'Files') or is_link($spaceFolder.DIRECTORY_SEPARATOR.'Files')) continue;
+      if (!makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Trash') or !makeStorageFolder($spaceFolder.DIRECTORY_SEPARATOR.'Incoming')) $FoldersAreReady = FALSE;
+      else $LibrarySpaces[] = array('Library' => (string)$libraryRecord['Name'], 'Kind' => 'personal', 'Tree' => $spaceFolder.DIRECTORY_SEPARATOR.'Files', 'Trash' => $spaceFolder.DIRECTORY_SEPARATOR.'Trash',
+        'Incoming' => $spaceFolder.DIRECTORY_SEPARATOR.'Incoming', 'Authors' => '', 'Account' => (string)$spaceName, 'MayWrite' => TRUE, 'MayPurge' => TRUE, 'Disk' => $libraryRoot,
+        'Level' => (string)($libraryRecord['Level'] ?? 'none'), 'KeyRecord' => storageKeyRecordPath($libraryRoot)); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryRoot, $systemFolder, $spaceName, $spaceFolder, $spaceNames, $libraryRecord);
+  return array($FoldersAreReady, $LibrarySpaces); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt every file one space of a library holds, its trash included, from HRCloud3 v1.0.2.
+// / Accepts the space, what each file is encrypted with & the bytes the disk must keep free. Returns what encryptStorageFolder()
+// / returns, for the whole space.
+// / Its tree is encrypted, & then what each entry of its trash holds, which a page can still put back.
+function encryptStorageSpace($storageSpace, $storageEncryption, $reserveBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FilesEncrypted = $FilesKept = $FilesFailed = 0;
+  $FilesPassedOver = array();
+  $DiskIsFull = $SpaceIsJudged = FALSE;
+  $trashNames = $passedOver = array();
+  $trashId = $entryFolder = $itemKind = $itemPath = $fileOutcome = '';
+  $filesEncrypted = $filesKept = $filesFailed = 0;
+  $diskIsFull = $folderIsJudged = $outcomeIsJudged = FALSE;
+  list ($FilesEncrypted, $FilesKept, $FilesPassedOver, $FilesFailed, $DiskIsFull, $folderIsJudged) = encryptStorageFolder($storageSpace, (string)$storageSpace['Tree'], FALSE, $storageEncryption, $reserveBytes);
+  if (!$folderIsJudged) $FilesFailed++;
+  $trashNames = ((string)($storageSpace['Trash'] ?? '') !== '' && !$DiskIsFull) ? @scandir((string)$storageSpace['Trash']) : array();
+  if (is_array($trashNames)) foreach ($trashNames as $trashId) {
+    if (!trashIdIsUsable($trashId) or $DiskIsFull) continue;
+    redeclare($entryFolder, (string)$storageSpace['Trash'].DIRECTORY_SEPARATOR.$trashId);
+    list ($itemKind, $itemPath) = storageItemKind($entryFolder, 'Item');
+    if ($itemKind === 'file') {
+      list ($fileOutcome, $outcomeIsJudged) = encryptStoredFile($storageSpace, $entryFolder, 'Item', TRUE, $storageEncryption, $reserveBytes);
+      if (!$outcomeIsJudged or $fileOutcome === 'failed') $FilesFailed++;
+      else if ($fileOutcome === 'encrypted') $FilesEncrypted++;
+      else if ($fileOutcome === 'kept') $FilesKept++;
+      else if ($fileOutcome === 'disk-full') $DiskIsFull = TRUE;
+      else $FilesPassedOver[] = array('Path' => $itemPath, 'Why' => $fileOutcome); }
+    else if ($itemKind === 'folder') {
+      list ($filesEncrypted, $filesKept, $passedOver, $filesFailed, $diskIsFull, $folderIsJudged) = encryptStorageFolder($storageSpace, $itemPath, TRUE, $storageEncryption, $reserveBytes);
+      $FilesEncrypted += $filesEncrypted;
+      $FilesKept += $filesKept;
+      $FilesFailed += $filesFailed + ($folderIsJudged ? 0 : 1);
+      $FilesPassedOver = array_merge($FilesPassedOver, $passedOver);
+      if ($diskIsFull) $DiskIsFull = TRUE; } }
+  // / A space whose trash could not be read was not walked whole, unless the walk stopped for want of room first.
+  $SpaceIsJudged = ($DiskIsFull or is_array($trashNames));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $trashNames, $passedOver, $trashId, $entryFolder, $itemKind, $itemPath, $fileOutcome, $filesEncrypted, $filesKept, $filesFailed, $diskIsFull, $folderIsJudged, $outcomeIsJudged, $storageSpace, $storageEncryption, $reserveBytes);
+  return array($FilesEncrypted, $FilesKept, $FilesPassedOver, $FilesFailed, $DiskIsFull, $SpaceIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to encrypt every file the libraries at the install level hold, or one of them, for --storage --encrypt, from HRCloud3 v1.0.2.
+// / Accepts the library's name, or an empty string for every library at the install level. Returns the exit status, which is 0 where
+// / every file is encrypted & nothing was passed over.
+// / Only the web server account runs it, because the libraries are that account's, & root hands it over. One runs at a time, because
+// / it holds a lock in Libraries. Each library records that its files need the data key before any is encrypted, & what each was
+// / done to is printed, with every file passed over & why. A file passed over is left as it was, & a later run tries it again, so a run
+// / that was stopped, or that stopped for want of room, is finished by running it again. What a run that stopped left set aside in a
+// / space is put back before the space is walked, & each file put back, or not, is printed.
+// / Returns a sanity check, because it is longer than 35 lines.
+function encryptStorageLibraries($libraryName) {
+  // / Set variables.
+  global $Lol, $EnableMemoryProtection;
+  $CommandStatus = 1;
+  $storageSettings = $libraryRecord = $librarySpaces = $storageSpace = $storageEncryption = $passedOver = $passedFile = $knownKeyIds = $returnedPaths = $stuckPaths = array();
+  $settingsAreWhole = $keyWasRead = $keyIsRecorded = $foldersAreReady = $diskIsFull = $spaceIsJudged = $runFailed = $keyIdsWereRead = $recoveryIsJudged = FALSE;
+  $dataKey = $keyId = $recordedName = $lockPath = $returnedPath = $stuckPath = '';
+  $lockHandle = NULL;
+  $filesEncrypted = $filesKept = $filesFailed = $libraryEncrypted = $libraryKept = $libraryFailed = $librariesAtInstall = $foldersRecovered = 0;
+  $passedWhy = array('linked' => 'it has a second name, & encrypting one would leave the other as it was', 'changed' => 'it changed while it was read, & is tried again next time',
+    'damaged' => 'it is a file the data key encrypted, & it is not whole', 'another-disk' => 'it is a folder on another disk, which is never walked');
+  list ($storageSettings, $settingsAreWhole) = storageSettings(TRUE);
+  // / The lock's name holds a dot, which no library's name may, so it is never taken for one.
+  $lockPath = ((string)$storageSettings['LibraryLoc'] !== '') ? $storageSettings['LibraryLoc'].DIRECTORY_SEPARATOR.'encrypting.lock' : '';
+  if ($lockPath !== '' && is_dir((string)$storageSettings['LibraryLoc']) && !is_link($lockPath)) $lockHandle = @fopen($lockPath, 'c');
+  if ($libraryName !== '' && !isset($storageSettings['Libraries'][$libraryName])) print($Lol.'There is no library named '.printableText((string)$libraryName, TRUE).' that can be used. Run -v to see each library.'.$Lol);
+  else if ($libraryName !== '' && (string)($storageSettings['Libraries'][$libraryName]['Level'] ?? 'none') !== 'install') print($Lol.'The library '.$libraryName.' is not at the install level, so nothing in it is encrypted. Set its Encryption to install first.'.$Lol);
+  else if (is_resource($lockHandle) && !flock($lockHandle, LOCK_EX | LOCK_NB)) print($Lol.'The libraries are being encrypted already. Wait for that to finish.'.$Lol);
+  else {
+    list ($keyWasRead, $dataKey, $keyId) = storageDataKey();
+    if (!$keyWasRead) print($Lol.'The data key cannot be read, so nothing was encrypted. Run -fp as root, which makes it or says what is wrong with it.'.$Lol);
+    else {
+      print($Lol.'Encrypting with the data key '.$keyId.$Lol);
+      foreach ($storageSettings['Libraries'] as $recordedName => $libraryRecord) {
+        if (($libraryName !== '' && $recordedName !== $libraryName) or (string)($libraryRecord['Level'] ?? 'none') !== 'install') continue;
+        $librariesAtInstall++;
+        redeclare($libraryEncrypted, 0);
+        redeclare($libraryKept, 0);
+        redeclare($libraryFailed, 0);
+        redeclare($keyIsRecorded, FALSE);
+        redeclare($keyIdsWereRead, FALSE);
+        redeclare($knownKeyIds, array());
+        list ($foldersAreReady, $librarySpaces) = storageLibrarySpaces($libraryRecord);
+        if (is_dir((string)$libraryRecord['Root'])) $keyIsRecorded = recordStorageKeyId(storageKeyRecordPath((string)$libraryRecord['Root']), $keyId);
+        if ($keyIsRecorded) list ($keyIdsWereRead, $knownKeyIds) = readStorageKeyIds(storageKeyRecordPath((string)$libraryRecord['Root']));
+        if (!is_dir((string)$libraryRecord['Root'])) print('  '.str_pad($recordedName, 28).'NOTHING TO ENCRYPT, it is made on first use'.$Lol);
+        else if (!$foldersAreReady or !$keyIsRecorded or !$keyIdsWereRead) {
+          $runFailed = TRUE;
+          print('  '.str_pad($recordedName, 28).'FAILED, the web server account cannot write its own folder in '.(string)$libraryRecord['Root'].', so nothing in it was encrypted'.$Lol); }
+        else {
+          $storageEncryption = array('Level' => 'install', 'DataKey' => $dataKey, 'KeyId' => $keyId, 'Known' => $knownKeyIds);
+          foreach ($librarySpaces as $storageSpace) {
+            // / Where this run holds the lock, nothing else is working, so every folder a run left is seen to, & otherwise one a day old.
+            list ($returnedPaths, $stuckPaths, $foldersRecovered, $recoveryIsJudged) = recoverEncryptingFolders($storageSpace, is_resource($lockHandle));
+            foreach ($returnedPaths as $returnedPath) print('  PUT BACK '.printableText((string)$returnedPath, TRUE).', which a run had left set aside'.$Lol);
+            foreach ($stuckPaths as $stuckPath) print('  NOT PUT BACK '.printableText((string)$stuckPath, TRUE).', which a run had left set aside. See error 53006'.$Lol);
+            if (count($stuckPaths) > 0 or !$recoveryIsJudged) $runFailed = TRUE;
+            if ($diskIsFull) continue;
+            list ($filesEncrypted, $filesKept, $passedOver, $filesFailed, $diskIsFull, $spaceIsJudged) = encryptStorageSpace($storageSpace, $storageEncryption, (int)$storageSettings['ReserveBytes']);
+            $libraryEncrypted += $filesEncrypted;
+            $libraryKept += $filesKept;
+            $libraryFailed += $filesFailed + ($spaceIsJudged ? 0 : 1);
+            foreach ($passedOver as $passedFile) print('  PASSED OVER '.printableText((string)$passedFile['Path'], TRUE).', because '.(string)($passedWhy[$passedFile['Why']] ?? $passedFile['Why']).$Lol);
+            if (count($passedOver) > 0) $runFailed = TRUE; }
+          if ($libraryFailed > 0 or $diskIsFull) $runFailed = TRUE;
+          print('  '.str_pad($recordedName, 28).$libraryEncrypted.' file(s) encrypted, '.$libraryKept.' already were, '.$libraryFailed.' failed'.($diskIsFull ? '. STOPPED, the disk would keep less than --Storage Reserve--' : '').$Lol); } }
+      if ($librariesAtInstall === 0) print('  No library is at the install level. Set a library\'s Encryption to install in config.php first.'.$Lol);
+      if (!$runFailed && $librariesAtInstall > 0) $CommandStatus = 0; } }
+  if (is_resource($lockHandle)) {
+    flock($lockHandle, LOCK_UN);
+    fclose($lockHandle); }
+  if ($CommandStatus !== 0 && $keyWasRead && $librariesAtInstall > 0) warningEntry('--storage --encrypt left something in the libraries as it was. What it printed says what & why, & running it again tries each again.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $librarySpaces, $storageSpace, $storageEncryption, $passedOver, $passedFile, $knownKeyIds, $returnedPaths, $stuckPaths, $settingsAreWhole, $keyWasRead, $keyIsRecorded, $foldersAreReady, $diskIsFull, $spaceIsJudged, $runFailed, $keyIdsWereRead, $recoveryIsJudged, $dataKey, $keyId, $recordedName, $lockPath, $returnedPath, $stuckPath, $lockHandle, $filesEncrypted, $filesKept, $filesFailed, $libraryEncrypted, $libraryKept, $libraryFailed, $librariesAtInstall, $foldersRecovered, $passedWhy, $libraryName);
+  return $CommandStatus; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to print which data keys each library records its files need, for -fp, which has the web server account run it, from
+// / HRCloud3 v1.0.2.
+// / Accepts nothing. Returns the exit status, which is 0 where every record could be read.
+// / Each key a library records is a line, KeyId, the identifier & the library, & the last line says whether every record could be read,
+// / because root makes no data key where a library needs one it cannot see. Root reads nothing inside a library itself, because each is
+// / the web server account's.
+function printStorageKeyRecords() {
+  // / Set variables.
+  global $Lol, $EnableMemoryProtection;
+  $CommandStatus = 1;
+  $storageSettings = $libraryRecord = $keyIds = array();
+  $settingsAreWhole = $recordWasRead = $recordsWereRead = FALSE;
+  $libraryName = $keyId = '';
+  list ($storageSettings, $settingsAreWhole) = storageSettings(FALSE);
+  $recordsWereRead = TRUE;
+  foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) {
+    list ($recordWasRead, $keyIds) = readStorageKeyIds(storageKeyRecordPath((string)$libraryRecord['Root']));
+    if (!$recordWasRead) $recordsWereRead = FALSE;
+    foreach ($keyIds as $keyId) print('KeyId '.$keyId.' '.$libraryName.$Lol); }
+  print('Records '.($recordsWereRead ? 'read' : 'unreadable').$Lol);
+  if ($recordsWereRead) $CommandStatus = 0;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $keyIds, $settingsAreWhole, $recordWasRead, $recordsWereRead, $libraryName, $keyId);
+  return $CommandStatus; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe one library an administrator listed, for the report -v prints.
+// / Accepts the settings, the library as this core keeps it, the web server account's number, the disk Secrets is on & whether the
+// / Encryption Core can encrypt. Returns the row's text.
+// / A library is OK where its folder is there & is the web server account's, & is named as made on first use where it is kept in
+// / the data location & no account has used it yet. A shared library nobody writes need only be there. From HRCloud3 v1.0.2 a library
+// / at the install level says it is encrypted, & says so where it is on the disk its data key is on, because a copy of that disk carries
+// / both, & one whose Encryption Core cannot encrypt fails.
+function describeStorageLibrary($storageSettings, $libraryRecord, $webNumber, $secretDevice, $encryptionIsLoaded) {
+  // / Set variables.
+  global $ApacheUser, $EnableMemoryProtection;
+  $RowText = '';
+  $levelText = $diskPath = '';
+  $ownerNumber = $libraryDevice = -1;
+  // / The status is what lstat hands back, which is FALSE until a folder is found.
+  $diskStatus = FALSE;
+  $ownerNumber = (is_dir($libraryRecord['Root']) && !is_link($libraryRecord['Root'])) ? (int)@fileowner($libraryRecord['Root']) : -1;
+  $diskPath = ($ownerNumber !== -1) ? $libraryRecord['Root'] : ($libraryRecord['Placed'] ? (string)$storageSettings['LibraryLoc'] : '');
+  if ($diskPath !== '') $diskStatus = @lstat($diskPath);
+  $libraryDevice = is_array($diskStatus) ? (int)$diskStatus['dev'] : -2;
+  $levelText = ((string)($libraryRecord['Level'] ?? 'none') === 'install') ? ', encrypted' : '';
+  if ($levelText !== '' && $encryptionIsLoaded !== TRUE) $RowText = 'FAILED, it is at the install level, & the Encryption Core or PHP\'s sodium extension is unavailable, so nothing can be written to it';
+  else if ($libraryRecord['Placed'] && ($storageSettings['LibraryLoc'] === '' or !is_dir($storageSettings['LibraryLoc']))) $RowText = 'FAILED, '.$storageSettings['LibraryLoc'].' is missing. Run -fp as root';
+  else if ($libraryRecord['Placed'] && $ownerNumber === -1) $RowText = 'OK, '.$libraryRecord['Kind'].$levelText.', made on first use at '.$libraryRecord['Root'];
+  else if ($ownerNumber === -1) $RowText = 'FAILED, '.$libraryRecord['Root'].' is missing';
+  else if ($webNumber !== -1 && $ownerNumber !== $webNumber && $libraryRecord['Writers'] !== 'none') $RowText = 'FAILED, '.$libraryRecord['Root'].' is not '.$ApacheUser.'\'s, & must be for it to be written';
+  else $RowText = 'OK, '.$libraryRecord['Kind'].$levelText.($libraryRecord['Kind'] === 'shared' ? ', '.($libraryRecord['Writers'] === 'none' ? 'nobody writes' : $libraryRecord['Writers'].' write') : '').', '.$libraryRecord['Root'];
+  if (strpos($RowText, 'OK') === 0 && $levelText !== '' && $libraryDevice === (int)$secretDevice) $RowText .= ', on the disk its data key is on';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $levelText, $diskPath, $ownerNumber, $libraryDevice, $diskStatus, $storageSettings, $libraryRecord, $webNumber, $secretDevice, $encryptionIsLoaded);
+  return $RowText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to describe every library an administrator listed, for the report -v prints.
 // / Accepts nothing. Returns the report's sections, each a list of rows with a label, a text & whether the row failed.
-// / A library is OK where its folder is there & is the web server account's, & is named as made on first use where it is kept in
-// / the data location & no account has used it yet. A shared library nobody writes need only be there.
+// / describeStorageLibrary() describes each library. From HRCloud3 v1.0.2 the data key has a row of its own, which fails where it is
+// / missing & a library is at the install level.
 // / A library that cannot be used says why. Nothing is made, changed or logged, because -v changes nothing.
 function storageReportSections() {
   // / Set variables.
-  global $ApacheUser, $EnableMemoryProtection;
+  global $ApacheUser, $SecretLoc, $EnableMemoryProtection;
   $ReportSections = array('Libraries' => array());
   $storageSettings = $libraryRecord = $webRecord = array();
-  $settingsAreWhole = FALSE;
-  $libraryName = $rowText = $problemText = '';
-  $ownerNumber = $webNumber = -1;
+  $settingsAreWhole = $encryptionIsLoaded = $keyIsNeeded = $keyRowFailed = FALSE;
+  $libraryName = $rowText = $problemText = $keyRowText = '';
+  $webNumber = $secretDevice = -1;
+  // / The status is what lstat hands back, which is FALSE until Secrets is found.
+  $secretStatus = FALSE;
   list ($storageSettings, $settingsAreWhole) = storageSettings(FALSE);
   if (function_exists('posix_getpwnam')) $webRecord = @posix_getpwnam((string)$ApacheUser);
   $webNumber = is_array($webRecord) ? (int)$webRecord['uid'] : -1;
+  $encryptionIsLoaded = storageEncryptionIsLoaded();
+  if (isset($SecretLoc) && (string)$SecretLoc !== '') $secretStatus = @lstat((string)$SecretLoc);
+  $secretDevice = is_array($secretStatus) ? (int)$secretStatus['dev'] : -1;
   foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) {
-    redeclare($ownerNumber, (is_dir($libraryRecord['Root']) && !is_link($libraryRecord['Root'])) ? (int)@fileowner($libraryRecord['Root']) : -1);
-    if ($libraryRecord['Placed'] && ($storageSettings['LibraryLoc'] === '' or !is_dir($storageSettings['LibraryLoc']))) $rowText = 'FAILED, '.$storageSettings['LibraryLoc'].' is missing. Run -fp as root';
-    else if ($libraryRecord['Placed'] && $ownerNumber === -1) $rowText = 'OK, '.$libraryRecord['Kind'].', made on first use at '.$libraryRecord['Root'];
-    else if ($ownerNumber === -1) $rowText = 'FAILED, '.$libraryRecord['Root'].' is missing';
-    else if ($webNumber !== -1 && $ownerNumber !== $webNumber && $libraryRecord['Writers'] !== 'none') $rowText = 'FAILED, '.$libraryRecord['Root'].' is not '.$ApacheUser.'\'s, & must be for it to be written';
-    else $rowText = 'OK, '.$libraryRecord['Kind'].($libraryRecord['Kind'] === 'shared' ? ', '.($libraryRecord['Writers'] === 'none' ? 'nobody writes' : $libraryRecord['Writers'].' write') : '').', '.$libraryRecord['Root'];
+    redeclare($rowText, describeStorageLibrary($storageSettings, $libraryRecord, $webNumber, $secretDevice, $encryptionIsLoaded));
+    if ((string)($libraryRecord['Level'] ?? 'none') === 'install') $keyIsNeeded = TRUE;
     $ReportSections['Libraries'][] = array('Label' => (string)$libraryName, 'Text' => $rowText, 'Failed' => (strpos($rowText, 'FAILED') === 0)); }
   foreach ($storageSettings['Refused'] as $libraryName => $problemText) $ReportSections['Libraries'][] = array('Label' => (string)$libraryName, 'Text' => 'FAILED, '.$problemText, 'Failed' => TRUE);
+  if (function_exists('describeDataKey')) list ($keyRowText, $keyRowFailed) = describeDataKey($keyIsNeeded);
+  if ($keyRowText !== '') $ReportSections['Libraries'][] = array('Label' => 'Data key', 'Text' => $keyRowText, 'Failed' => $keyRowFailed);
   $ReportSections['Libraries'][] = array('Label' => 'Trash', 'Text' => ((int)$storageSettings['TrashDays'] === 0 ? 'Kept until it is emptied' : 'Emptied after '.(int)$storageSettings['TrashDays'].' day(s)'), 'Failed' => !$settingsAreWhole);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $webRecord, $settingsAreWhole, $libraryName, $rowText, $problemText, $ownerNumber, $webNumber);
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $webRecord, $settingsAreWhole, $encryptionIsLoaded, $keyIsNeeded, $keyRowFailed, $libraryName, $rowText, $problemText, $keyRowText, $webNumber, $secretDevice, $secretStatus);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 ?>

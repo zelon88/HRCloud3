@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.0.0ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.0.0';
+$EngineVersion = 'v5.0.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -507,7 +507,7 @@ function printReportSections($reportSections) {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion;
   $VersionInfoDisplayed = FALSE;
   $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
@@ -598,6 +598,8 @@ function showVersionReport() {
   if ($pageCoreIsPinned) $componentChecks['Page Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'pageCore.php', 'PageCoreVersion'), $RequiredPageCoreVersion);
   // / The Storage Core is reported only where the application offers libraries, from v5.0.0.
   if ($storageIsOffered) $componentChecks['Storage Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'storageCore.php', 'StorageCoreVersion'), $RequiredStorageCoreVersion);
+  // / The Encryption Core is reported only where the application pins it as well, from HRCloud3 v1.0.2.
+  if (encryptionIsOffered()) $componentChecks['Encryption Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'encryptionCore.php', 'EncryptionCoreVersion'), $RequiredEncryptionCoreVersion);
   foreach ($componentChecks as $componentName => $componentPair) {
     if (ltrim((string)$componentPair[0], 'vV') === ltrim((string)$componentPair[1], 'vV')) print('  '.str_pad($componentName, 28).'OK, '.ltrim((string)$componentPair[0], 'vV').$Lol);
     else {
@@ -1141,7 +1143,7 @@ function getAcceptedEngineManifest() {
   global $EnableMemoryProtection;
   $AcceptedManifest = array();
   $AcceptedManifest = array(
-    'depends.php' => 'v5.0.0');
+    'depends.php' => 'v5.0.0ur');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManifest is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -2334,6 +2336,37 @@ function loadStorageCore($loadWhenOff) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $storageCoreVersion, $loadWhenOff);
   return array($StorageCoreActive); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this application can keep what its libraries hold encrypted, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns TRUE where it offers libraries & pins an Encryption Core.
+// / An application that pins none offers no encryption, & a library its administrator puts at the install level is never written.
+function encryptionIsOffered() {
+  // / Set variables.
+  global $RequiredEncryptionCoreVersion;
+  $EncryptionIsOffered = (storageIsOffered() && isset($RequiredEncryptionCoreVersion) && is_string($RequiredEncryptionCoreVersion) && trim($RequiredEncryptionCoreVersion) !== '');
+  return $EncryptionIsOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to load the Encryption Core, which encrypts what a library at the install level keeps, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns whether it is loaded. It is loaded once, at the version the application pins, as every Engine core is,
+// / & verifyCoreComponent() names what was refused & why. The Storage Core asks for it where a library needs it, & -fp & -v ask for it.
+// / It is tried once in a process, because the Storage Core asks for it for every file it lists or sends, & a core that was refused
+// / once is refused every time, so a listing would otherwise log the same warning for each of its files.
+function loadEncryptionCore() {
+  // / Set variables.
+  global $RequiredEncryptionCoreVersion, $EncryptionCoreActive, $EncryptionCoreTried, $EnableMemoryProtection;
+  $encryptionCoreVersion = '';
+  if (!isset($EncryptionCoreActive) or !is_bool($EncryptionCoreActive)) $EncryptionCoreActive = FALSE;
+  if (!isset($EncryptionCoreTried) or !is_bool($EncryptionCoreTried)) $EncryptionCoreTried = FALSE;
+  if (!$EncryptionCoreActive && !$EncryptionCoreTried && encryptionIsOffered()) {
+    $EncryptionCoreTried = TRUE;
+    list ($EncryptionCoreActive, $encryptionCoreVersion) = verifyCoreComponent('Encryption Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'encryptionCore.php', 'EncryptionCoreVersion', (string)$RequiredEncryptionCoreVersion); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionCoreVersion);
+  return array($EncryptionCoreActive); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -5564,7 +5597,8 @@ function promptOperator($operatorQuestion) {
 function repairInstallation() {
   // / Set variables.
   global $ApacheUser, $Lol, $RunningAsRoot, $EnablePerConversionLimits, $RequiredSetupCoreVersion, $EnableMemoryProtection, $DirSep, $DeleteBuildEnvironment, $DeleteDevelopmentDocumentation, $InstLoc, $EngineRepairIsUnattended, $EnvironmentManagerMayRewriteConfigs, $HostedLoc, $ApplicationLoc, $ConvertTemp, $SecretFile, $SecretKey, $SecretLoc, $EnginePolicyChecks, $EngineRepairProvider;
-  $buildEnvCleaned = $buildEnvDeleted = $devDocsDeleted = $codeIsTrustedNow = $repairIsUnattended = $configsMayChange = $scriptIsValid = $secretIsReady = FALSE;
+  $buildEnvCleaned = $buildEnvDeleted = $devDocsDeleted = $codeIsTrustedNow = $repairIsUnattended = $configsMayChange = $scriptIsValid = $secretIsReady = $dataKeyIsReady = FALSE;
+  $dataKeyIsJudged = TRUE;
   $placedSecretKey = '';
   $codeTrustNotice = $scriptStatus = $scriptDisplayStatus = $scriptDetail = $hostedStatus = $hostedDetail = '';
   $hostedWritten = $hostedRemoved = 0;
@@ -5625,6 +5659,10 @@ function repairInstallation() {
       if ($secretIsReady) $SecretKey = $placedSecretKey;
       if ($secretIsReady && is_file($SecretFile)) print('  Install secret in '.$SecretLoc.'. Group '.$ApacheUser.' may read it.'.$Lol);
       else print('  Install secret NOT in '.$SecretLoc.' yet. See the lines above & root\'s log.'.$Lol); }
+    // / The data key the Encryption Core encrypts with is settled beside it, from HRCloud3 v1.0.2, once Secrets has its role.
+    // / It is never the install secret, so a rotation or a replaced secret leaves every encrypted file readable.
+    if ($setupIsAvailable && encryptionIsOffered()) list ($dataKeyIsReady, $dataKeyIsJudged) = settleDataKeyForRepair();
+    if (!$dataKeyIsJudged) $dataKeyIsReady = FALSE;
     // / Whether root may run the installation now, read exactly as every command run as root reads it before anything is loaded.
     // / A tree that still fails is named here, once.
     // / -fp gives every name root's owner & mode, & leaves a link or a file with more than one name where it is, so what fails now is something to remove.
@@ -5784,7 +5822,7 @@ function repairInstallation() {
     $PermissionsWereFixed = ($codeIsTrustedNow && $applicationRepaired);
     logEntry('Permissions were corrected on '.$PathsCorrected.' managed path(s).'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $secretIsReady, $placedSecretKey, $hostedStatus, $hostedDetail, $hostedWritten, $hostedRemoved, $buildEnvCleaned, $buildEnvDeleted, $devDocsDeleted, $codeIsTrustedNow, $repairIsUnattended, $configsMayChange, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $codeTrustNotice, $pathCorrectionRan, $pathsRefused, $provisioningReady, $sessionsMoved, $limitsWereEnabled, $limitSteps, $policyIsValid, $policyStatus, $exposureStatus, $setupIsAvailable, $setupVersion, $environmentIsReady, $environmentFindings, $kernelIsReady, $kernelFindings, $phpConfigIsValid, $phpConfigsWritten, $apacheConfigIsValid, $apacheConfigsWritten, $policyLines, $policyChecks, $policyRecord, $policyName, $policyLine, $policyFunction, $repairFunction, $policiesOk, $policiesTotal, $applicationCorrected, $applicationRepaired, $applicationTimersAreCurrent, $applicationTimerStatuses);
+  purgeSensitiveMemory($EnableMemoryProtection, $secretIsReady, $dataKeyIsReady, $dataKeyIsJudged, $placedSecretKey, $hostedStatus, $hostedDetail, $hostedWritten, $hostedRemoved, $buildEnvCleaned, $buildEnvDeleted, $devDocsDeleted, $codeIsTrustedNow, $repairIsUnattended, $configsMayChange, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $codeTrustNotice, $pathCorrectionRan, $pathsRefused, $provisioningReady, $sessionsMoved, $limitsWereEnabled, $limitSteps, $policyIsValid, $policyStatus, $exposureStatus, $setupIsAvailable, $setupVersion, $environmentIsReady, $environmentFindings, $kernelIsReady, $kernelFindings, $phpConfigIsValid, $phpConfigsWritten, $apacheConfigIsValid, $apacheConfigsWritten, $policyLines, $policyChecks, $policyRecord, $policyName, $policyLine, $policyFunction, $repairFunction, $policiesOk, $policiesTotal, $applicationCorrected, $applicationRepaired, $applicationTimersAreCurrent, $applicationTimerStatuses);
   return array($PermissionsWereFixed, $PathsCorrected); }
 // / -----------------------------------------------------------------------------------
 
@@ -6680,6 +6718,12 @@ function showHelpInfo() {
   print('  --workflow --discard-staged=ID'.$Lol);
   print('                              Discard a staged workflow. Root hands it to the web server account.'.$Lol);
   print('  --workflow --remove=ID      Remove an installed workflow. Root only.'.$Lol);
+  // / The storage commands are listed only where the application keeps its libraries encrypted, from HRCloud3 v1.0.2.
+  if (encryptionIsOffered()) {
+    print('  --storage --encrypt         Encrypt what the libraries at the install level hold.'.$Lol);
+    print('                              Asks first. -y answers in advance. Root hands it to the web server account.'.$Lol);
+    print('  --storage --encrypt NAME    Encrypt what one library at the install level holds.'.$Lol);
+    print('  --storage --keys            Print which data keys the libraries need. -fp runs it.'.$Lol); }
   print('  --build --pins              Check every version pin against what ships.'.$Lol);
   print('  --build --pins --write      Rewrite every pin that differs. A developer step.'.$Lol);
   foreach ((array)$applicationHelp['Arguments'] as $sectionLine) print((string)$sectionLine.$Lol);
@@ -6804,7 +6848,9 @@ function engineSubOptionOwners() {
     '--list' => '--pipeline', '--describe' => '--pipeline', '--verify' => '--pipeline',
     '--check-depends' => '--pipeline',
     // / --workflow reads, checks, exports & installs workflows, the way --pipeline reads pipelines.
-    '--check' => '--workflow', '--export' => '--workflow', '--install' => '--workflow', '--install-staged' => '--workflow', '--discard-staged' => '--workflow', '--remove' => '--workflow');
+    '--check' => '--workflow', '--export' => '--workflow', '--install' => '--workflow', '--install-staged' => '--workflow', '--discard-staged' => '--workflow', '--remove' => '--workflow',
+    // / --storage encrypts what the libraries hold, & tells -fp which data keys they need, from HRCloud3 v1.0.2.
+    '--encrypt' => '--storage', '--keys' => '--storage');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection);
   return $SubOptionOwners; }
@@ -6864,6 +6910,125 @@ function runEngineAccountCommand($cliArguments, $cliTarget, $cliConfirmed) {
     else $CommandStatus = runAccountCommand($cliArguments, $cliTarget, $cliConfirmed); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $actionIsConfirmed, $authenticationIsLoaded, $emailIsLoaded, $managerIsLoaded, $handedCommand, $handedArgument, $managerVersion, $accountUsername, $accountOutput, $accountExit, $cliArguments, $cliTarget, $cliConfirmed);
+  return $CommandStatus; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to ask the web server account which data keys the libraries record their files need, for -fp, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns whether every record was read & the identifiers, each with the libraries that record it, in that order.
+// / Root never reads inside a library, because each is the web server account's, so it hands --storage --keys to that account, as it
+// / hands --account over, & reads what it prints. A command that does not end by saying every record was read counts as one that
+// / could not read them, so a data key is never made where a library might need another.
+function recordedStorageKeyIds() {
+  // / Set variables.
+  global $RunningAsRoot, $ApacheUser, $InstLoc, $EnableMemoryProtection;
+  $RecordsWereRead = FALSE;
+  $RecordedKeyIds = array();
+  $commandOutput = $lineMatch = array();
+  $commandExit = 1;
+  $outputLine = $handedCommand = '';
+  if ($RunningAsRoot) {
+    $handedCommand = 'php '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' --storage --keys 2>&1';
+    list ($commandOutput, $commandExit) = runAsAccount($handedCommand, (string)$ApacheUser);
+    foreach ((array)$commandOutput as $outputLine) {
+      if (preg_match('/^KeyId ([a-f0-9]{16}) ([A-Za-z0-9][A-Za-z0-9_-]{0,31})$/D', (string)$outputLine, $lineMatch) === 1) $RecordedKeyIds[$lineMatch[1]][] = $lineMatch[2];
+      else if ((string)$outputLine === 'Records read' && $commandExit === 0) $RecordsWereRead = TRUE; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecordsWereRead & $RecordedKeyIds are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $commandOutput, $lineMatch, $commandExit, $outputLine, $handedCommand);
+  return array($RecordsWereRead, $RecordedKeyIds); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to settle the data key the Encryption Core encrypts with, for -fp, & say what it did, from HRCloud3 v1.0.2.
+// / Accepts nothing. Returns whether a key is there that the web server account reads & a sanity check, in that order.
+// / The key is made beside the install secret in Secrets, by settleDataKeyAsRoot(), & is never the install secret. One a library
+// / records & that is not here is error 53002, & no key is made, because a new key could never stand in for it. One that is there &
+// / cannot be used is error 53003, & is never replaced, because it may be the only copy. One that cannot be written is error 53004.
+// / A library that records a key that is not the one here is a warning, because the files that key encrypted cannot be read.
+// / Returns a sanity check, because it is longer than 35 lines. What happened is one of the outcomes settleDataKeyAsRoot() names.
+function settleDataKeyForRepair() {
+  // / Set variables.
+  global $SecretLoc, $ApacheUser, $Lol, $EnableMemoryProtection;
+  $DataKeyIsReady = $SettleIsJudged = FALSE;
+  $coreIsLoaded = $recordsWereRead = $outcomeIsJudged = FALSE;
+  $recordedKeyIds = $libraryNames = array();
+  $keyOutcome = $keyId = $keyNotice = $libraryList = $recordedId = '';
+  list ($coreIsLoaded) = loadEncryptionCore();
+  if (!$coreIsLoaded or !function_exists('settleDataKeyAsRoot') or !encryptionIsAvailable()) {
+    errorEntry('A library needs the Encryption Core, & it or PHP\'s sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.', 53000, FALSE);
+    print('  Data key NOT settled. The Encryption Core or PHP\'s sodium extension is unavailable. Run -v.'.$Lol); }
+  else {
+    list ($recordsWereRead, $recordedKeyIds) = recordedStorageKeyIds();
+    list ($keyOutcome, $keyId, $keyNotice, $outcomeIsJudged) = settleDataKeyAsRoot(array_keys($recordedKeyIds), $recordsWereRead);
+    if (!$outcomeIsJudged) $keyOutcome = 'failed';
+    $libraryList = ($keyId !== '' && isset($recordedKeyIds[$keyId])) ? implode(' & ', $recordedKeyIds[$keyId]) : '';
+    if ($keyOutcome === 'made') print('  Data key made in '.$SecretLoc.', key '.$keyId.'. Group '.$ApacheUser.' may read it. Back it up with the libraries.'.$Lol);
+    else if ($keyOutcome === 'kept' or $keyOutcome === 'repaired') print('  Data key in '.$SecretLoc.', key '.$keyId.($keyOutcome === 'repaired' ? ', given back group '.$ApacheUser.' & mode 0640' : '').'. Group '.$ApacheUser.' may read it.'.$Lol);
+    else if ($keyOutcome === 'recorded') {
+      errorEntry('No data key was made, because the library '.$libraryList.' records that its files need the data key '.$keyId.', which is not in '.$SecretLoc.'. Restore '.dataKeyPath().' from the backup that holds it, & run -fp again.', 53002, FALSE);
+      print('  Data key NOT made. The library '.$libraryList.' needs the key '.$keyId.'. Restore it from the backup that holds it.'.$Lol); }
+    else if ($keyOutcome === 'unknown') {
+      warningEntry('No data key was made, because which data keys the libraries need could not be read. Run  php '.engineApplicationEntryPoint().' --storage --keys  as root to see why.');
+      print('  Data key NOT made. Which keys the libraries need could not be read. See root\'s log.'.$Lol); }
+    else if (in_array($keyOutcome, array('untrusted', 'unreadable', 'damaged'), TRUE)) {
+      errorEntry('The data key at '.dataKeyPath().' is '.$keyOutcome.', & it is never replaced, because it may be the only copy of the key. Restore it from a backup, or take it away where no library needs it, & run -fp again.', 53003, FALSE);
+      print('  Data key at '.dataKeyPath().' is '.$keyOutcome.', & it is never replaced. See root\'s log.'.$Lol); }
+    else {
+      errorEntry('The data key could not be written in '.$SecretLoc.'. '.$keyNotice, 53004, FALSE);
+      print('  Data key NOT made in '.$SecretLoc.'. See root\'s log.'.$Lol); }
+    if ($keyOutcome === 'kept' && $keyNotice !== '') warningEntry($keyNotice.' The web server account cannot read the data key until it is.');
+    foreach ($recordedKeyIds as $recordedId => $libraryNames) if (in_array($keyOutcome, array('made', 'kept', 'repaired'), TRUE) && (string)$recordedId !== $keyId) warningEntry('The library '.implode(' & ', (array)$libraryNames).' records that some of its files need the data key '.(string)$recordedId.', which is not the one in '.$SecretLoc.', so those files cannot be read.');
+    $DataKeyIsReady = (in_array($keyOutcome, array('made', 'kept', 'repaired'), TRUE) && $keyNotice === ''); }
+  $SettleIsJudged = (!$coreIsLoaded or in_array($keyOutcome, array('made', 'kept', 'repaired', 'recorded', 'unknown', 'untrusted', 'unreadable', 'damaged', 'failed'), TRUE));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $coreIsLoaded, $recordsWereRead, $outcomeIsJudged, $recordedKeyIds, $libraryNames, $keyOutcome, $keyId, $keyNotice, $libraryList, $recordedId);
+  return array($DataKeyIsReady, $SettleIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to run --storage, the administrator's command for what the libraries hold, from HRCloud3 v1.0.2.
+// / Accepts the argument list, the option & whether the operator confirmed in advance, in that order. Returns the exit status.
+// / --encrypt encrypts what every library at the install level holds, or what the one named holds, & --keys prints which data keys
+// / the libraries record their files need, which -fp reads. Every library is the web server account's, & root never works inside a
+// / folder that account can change, so root asks before --encrypt, because an administrator is at the terminal, & hands either to that
+// / account with the answer given, as it hands --account over. The library is read as it was typed, because parseArgumentVector
+// / lowercases a target, & a library's name keeps its case.
+function runEngineStorageCommand($cliArguments, $cliTarget, $cliConfirmed) {
+  // / Set variables.
+  global $RunningAsRoot, $ApacheUser, $InstLoc, $Lol, $EnableMemoryProtection;
+  $CommandStatus = 1;
+  $actionIsConfirmed = $storageIsLoaded = FALSE;
+  $libraryName = $handedCommand = $actionText = '';
+  $storageOutput = array();
+  $storageExit = 1;
+  $argumentIndex = 2;
+  // / An option written as --storage=--encrypt puts the library one place sooner.
+  $argumentIndex = (is_array($cliArguments) && isset($cliArguments[0]) && strpos((string)$cliArguments[0], '=') !== FALSE) ? 1 : 2;
+  $libraryName = (is_array($cliArguments) && isset($cliArguments[$argumentIndex]) && is_string($cliArguments[$argumentIndex])) ? trim($cliArguments[$argumentIndex]) : '';
+  if (in_array(strtolower($libraryName), array('-y', '--yes'), TRUE)) $libraryName = '';
+  $actionText = 'This encrypts every file '.($libraryName === '' ? 'the libraries at the install level hold' : 'the library '.$libraryName.' holds').' with the data key in Secrets. A file it encrypts can be read only with that key, so keep a copy of the key with every backup of the libraries.';
+  if ($libraryName !== '' && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/D', $libraryName) !== 1) print($Lol.'A library\'s name is 1 to 32 letters, digits, dashes & underscores beginning with a letter or a digit.'.$Lol.$Lol);
+  else if ($cliTarget !== '--encrypt' && $cliTarget !== '--keys') print($Lol.'--storage takes --encrypt, with the name of one library or without one, or --keys.'.$Lol.$Lol);
+  else if (!encryptionIsOffered()) print($Lol.'This application keeps no library encrypted, so --storage has nothing to do.'.$Lol.$Lol);
+  else if ($RunningAsRoot) {
+    $actionIsConfirmed = ($cliTarget === '--keys') ? TRUE : confirmDestructiveAction($actionText, $cliConfirmed);
+    if ($actionIsConfirmed) {
+      logEntry('Command line invocation. Handing --storage '.$cliTarget.' to '.$ApacheUser.'.');
+      $handedCommand = 'php '.escapeshellarg($InstLoc.DIRECTORY_SEPARATOR.engineApplicationEntryPoint()).' --storage '.escapeshellarg($cliTarget).($libraryName === '' ? '' : ' '.escapeshellarg($libraryName)).($cliTarget === '--encrypt' ? ' -y' : '').' 2>&1';
+      list ($storageOutput, $storageExit) = runAsAccount($handedCommand, (string)$ApacheUser);
+      print(implode($Lol, $storageOutput).$Lol);
+      if ($storageExit === 0) $CommandStatus = 0; } }
+  else {
+    $actionIsConfirmed = ($cliTarget === '--keys') ? TRUE : confirmDestructiveAction($actionText, $cliConfirmed);
+    if ($actionIsConfirmed) list ($storageIsLoaded) = loadStorageCore(TRUE);
+    if ($actionIsConfirmed && (!$storageIsLoaded or !function_exists('encryptStorageLibraries'))) print($Lol.'The Storage Core is unavailable. Run  php '.engineApplicationEntryPoint().' -v  to see why.'.$Lol.$Lol);
+    else if ($actionIsConfirmed && $cliTarget === '--keys') $CommandStatus = printStorageKeyRecords();
+    else if ($actionIsConfirmed) {
+      logEntry('Command line invocation. Encrypting what the libraries at the install level hold.');
+      $CommandStatus = encryptStorageLibraries($libraryName); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $actionIsConfirmed, $storageIsLoaded, $libraryName, $handedCommand, $actionText, $storageOutput, $storageExit, $argumentIndex, $cliArguments, $cliTarget, $cliConfirmed);
   return $CommandStatus; }
 // / -----------------------------------------------------------------------------------
 
@@ -7645,7 +7810,7 @@ function listEnginePins() {
   $engineSources = $pinSources = $pinMatches = $pinMatch = array();
   $entryPath = $entryContents = $enginePath = $contractFile = $pinKey = $pinVersion = '';
   $engineSources = array('KernelVersion' => 'Resources/Kernel/kernel.php', 'EngineVersion' => 'Resources/Engine/engine.php', 'SetupCoreVersion' => 'Resources/Engine/Cores/setupCore.php',
-    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
+    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCoreVersion' => 'Resources/Engine/Cores/encryptionCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
   $pinSources = array_merge((isset($EnginePinSources) && is_array($EnginePinSources)) ? $EnginePinSources : array(), $engineSources);
   $entryPath = $InstLoc.$DirSep.engineApplicationEntryPoint();
   $enginePath = $InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'engine.php';
@@ -7907,6 +8072,9 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   // / Accounts are the web server account's, so --account is that account's & root's, & root hands it to that account.
   else if ($cliCommand === '--account' && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'An account command was refused for an unauthorized user.');
   else if ($cliCommand === '--account') $CommandStatus = runEngineAccountCommand($cliArguments, $cliTarget, $cliConfirmed);
+  // / What the libraries hold is the web server account's, so --storage is that account's & root's, & root hands it to that account, from HRCloud3 v1.0.2.
+  else if ($cliCommand === '--storage' && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A storage command was refused for an unauthorized user.');
+  else if ($cliCommand === '--storage') $CommandStatus = runEngineStorageCommand($cliArguments, $cliTarget, $cliConfirmed);
   else if ($cliCommand === '--rotate-secret' && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
   else if ($cliCommand === '--rotate-secret') {
     warningEntry('Command line invocation. Rotating the install secret.');

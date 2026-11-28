@@ -8,7 +8,7 @@
 # / https://www.gnu.org/licenses/gpl-3.0.html
 # /
 # / FILE INFORMATION ...
-# / v4.3.4.
+# / v4.3.4ur.
 # / This file writes the two documents that ship beside every pipeline. The dependency
 # / approval record, & the README that introduces the pipeline & lists what it depends on.
 # /
@@ -50,7 +50,7 @@ import re
 import sys
 import datetime
 
-TOOL_VERSION = 'v4.3.4'
+TOOL_VERSION = 'v4.3.4ur'
 # / The rule every document in Documentation is drawn with.
 RULE = '-' * 160
 UNANSWERED = 'NOT YET ANSWERED'
@@ -117,7 +117,8 @@ NO_EXPIRY = 'NOT APPLICABLE'
 
 # / A subsystem that belongs to the application rather than to any single pipeline. These are
 # / recorded once in Documentation rather than repeated in every pipeline folder.
-APPLICATION_SUBSYSTEMS = ('Core', 'Updates', 'Resource Awareness', 'Sandbox')
+# / Encryption is the Engine's, from HRCloud3 v1.0.2, whose Encryption Core needs PHP's sodium extension whatever pipeline runs.
+APPLICATION_SUBSYSTEMS = ('Core', 'Updates', 'Resource Awareness', 'Sandbox', 'Encryption')
 
 # / Bubblewrap is the exception to the rule above. It is a Sandbox dependency, & every
 # / pipeline that isolates a command genuinely cannot run without it, so it is recorded with

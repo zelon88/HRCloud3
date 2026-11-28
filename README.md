@@ -8,7 +8,15 @@ No cookies. No databases. No third party connections. No analytics.
 
 ## Where The Rebuild Stands
 
-v1.0.1 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files. It carries the Engine exactly as it is released, with ScanCore v2.0.0 in the ScanCore pipeline's folder.
+v1.0.2 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to. It changes the Engine to add a new core, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.0.2 added:
+- Encryption at rest, per library, at the install level, kept by a new Engine core, the Encryption Core. Set a library's `Encryption` to `install` & every file it is given is encrypted before it reaches the disk, & decrypted as it is downloaded.
+- A data key of its own beside the install secret, which `-fp` makes & never replaces. Back it up with the libraries.
+- `--storage --encrypt`, which encrypts what a library already holds. It locks nothing, so pages keep working, & a run that is stopped, or loses its power, loses nothing: the next run or a sweep puts back whatever it had set aside.
+
+What v1.0.1 added:
+- The HRProprietary Engine v5.0.1, exactly as it is released, with ScanCore v2.0.0 in the ScanCore pipeline's folder.
 
 What v1.0.0 added:
 - Libraries, kept by a new Engine core, the Storage Core. A personal library gives every user a space of their own. A shared library is read by every signed in user & written by admins, everyone or nobody, as you set. It records who added what, so an admin or whoever added something can delete it forever.
@@ -29,7 +37,7 @@ What the Engine already gives it:
 - An installer, a repair command, self updating, a dependency manifest, sandboxing & logging.
 
 What is planned, roughly in this order:
-- Encryption at rest, per library, at an install level & at a user level the administrator cannot read.
+- Encryption at rest at a user level the administrator cannot read, with recovery.
 - Compression with a dictionary of each user's own.
 - The rest of the web interface: administration.
 - An App Launcher for sandboxed apps, & first party apps such as Notes & HRAI.
@@ -57,6 +65,14 @@ sudo php cloudCore.php --account --list
 
 Libraries are listed in `Resources/config.php` under `--Libraries--`. By default there is a personal library, Drive, & a shared one, Shared, both kept in the data location. `-v` names each library & whether it can be used.
 
+To keep a library encrypted, set its `Encryption` to `install`, & encrypt what it already holds:
+
+```
+sudo php cloudCore.php --storage --encrypt
+```
+
+`-fp` makes the data key in `/DATA/HRCloud3/Secrets`. Nothing an encrypted library holds can be read without it, so back it up with the libraries & keep the copy apart from them. A library kept in the data location shares a disk with the key, & `-v` says so. `Documentation/ABOUT_ENCRYPTION.txt` says what encryption at the install level protects, & what it does not.
+
 To upgrade an installation, unpack the new release into its application folder, `/DATA/HRCloud3/Application`. A release holds no `config.php`, so yours is kept. Then:
 
 ```
@@ -73,6 +89,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 - `Documentation/CREATING_INTERFACES.txt` describes HRCloud3's interfaces & how to make one.
 - `Documentation/ABOUT_PAGES.txt` describes how the Engine's Page Core builds a page.
 - `Documentation/ABOUT_STORAGE.txt` describes libraries, the Files page & the trash.
+- `Documentation/ABOUT_ENCRYPTION.txt` describes encrypted libraries, the data key & what they protect.
 - `Documentation/ABOUT_ENGINE_CONTRACT.txt` describes what HRCloud3 supplies to the Engine.
 - `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records every change HRCloud3 makes to its copy of the Engine.
 - `Documentation/ERROR_DESCRIPTIONS.txt` describes every warning & numbered error.

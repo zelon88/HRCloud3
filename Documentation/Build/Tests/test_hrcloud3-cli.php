@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.0.1. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.0.2. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -14,11 +14,14 @@
 // markers & a base interface of the wrong version. From v1.0.0 it asks the libraries every action a page's script asks, as an
 // administrator & as a user who is not, through multipart forms & ranges as Apache would hand them over. It removes the accounts, with
 // their spaces, & runs the installed copy in strict contract mode with its contract whole & with two values left out. From v1.0.1 it
-// gives the installed copy the folder v1.0.0 kept ScanCore in, for -fp to take away, & sweeps every session with -c now.
+// gives the installed copy the folder v1.0.0 kept ScanCore in, for -fp to take away, & sweeps every session with -c now. From v1.0.2 it
+// checks the data key -fp makes, keeps a library encrypted at the install level, uploads to it, downloads & copies from it whole & by
+// range, damages a file in it, has root encrypt what it already held with --storage --encrypt, & sets the key aside to see -fp refuse to
+// make another while a library needs it.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
-// copy in memory, & each is put back as it was. --account --remove removes the accounts the suite made, -fp the folder it gave the
+// copy in memory, & each is put back as it was. The data key is set aside on the same filesystem & put back. --account --remove removes the accounts the suite made, -fp the folder it gave the
 // installed copy & -c now every session, which is what each command is for, & the Storage Core removes what the suite asks it to, in the
 // libraries in memory.
 
@@ -50,7 +53,8 @@ $componentVersions = array();
 foreach (array('Kernel' => 'Resources/Kernel/kernel.php', 'Engine' => 'Resources/Engine/engine.php', 'SetupCore' => 'Resources/Engine/Cores/setupCore.php',
   'DependencyCore' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCore' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCore' => 'Resources/Engine/Cores/workflowCore.php',
   'AuthenticationCore' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCore' => 'Resources/Engine/Cores/emailCore.php', 'PageCore' => 'Resources/Engine/Cores/pageCore.php',
-  'StorageCore' => 'Resources/Engine/Cores/storageCore.php', 'EventCore' => 'Resources/Engine/Cores/eventCore.php') as $componentName => $componentFile) {
+  'StorageCore' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCore' => 'Resources/Engine/Cores/encryptionCore.php', 'EventCore' => 'Resources/Engine/Cores/eventCore.php')
+  as $componentName => $componentFile) {
   $componentVersions[$componentName] = $declaredIn($componentFile, $componentName.'Version');
   if ($componentVersions[$componentName] === '' or $declaredIn('cloudCore.php', 'Required'.$componentName.'Version') !== $componentVersions[$componentName])
     testStop('cloudCore.php pins '.$componentFile.' at '.$declaredIn('cloudCore.php', 'Required'.$componentName.'Version').', & it declares '.$componentVersions[$componentName].'.'); }
@@ -199,8 +203,11 @@ $coreRows = array("  Setup Core                  OK, ".$componentVersions['Setup
   "  Pipeline Core               OK, ".$componentVersions['PipelineCore']."\n", "  Workflow Core               OK, ".$componentVersions['WorkflowCore']."\n",
   "  Authentication Core         OK, ".$componentVersions['AuthenticationCore']."\n", "  Email Core                  OK, ".$componentVersions['EmailCore']."\n",
   "  Page Core                   OK, ".$componentVersions['PageCore']."\n", "  Storage Core                OK, ".$componentVersions['StorageCore']."\n",
+  '  '.str_pad('Encryption Core', 28).'OK, '.$componentVersions['EncryptionCore']."\n",
   "  Event Core                  OK, ".$componentVersions['EventCore']."\n");
 $noPipelines = "  Pipelines                   NONE, this application accepts none\n";
+// Counts what -v says failed, which it says only where something did.
+$failedIn = function ($said) { return (preg_match('/([0-9]+) check\(s\) failed\./', $said, $failedMatch) === 1) ? (int)$failedMatch[1] : 0; };
 $interfaceRows = array("Installed interfaces\n  Default                     OK, ".$interfaceVersion.", the base\n", "Language packs\n  Default                     1 of 1 OK\n");
 
 list ($madeStatus, $madeSaid) = runCommand(array('mkdir', '-p', $hosted));
@@ -234,6 +241,8 @@ check('-v judges the Default interface & its English pack', allIn($interfaceRows
 check('HRCloud3 accepts no pipeline, & nothing about that is a warning, an error or a failure', strpos($said, $noPipelines) !== FALSE
   && strpos($said, '34001') === FALSE && preg_match('/^(WARNING|ERROR)!!! .*accepts no pipeline/m', $said) === 0, $said);
 check('-v says nothing of the kit\'s examples, & PHP raised nothing', !namesAnExample($said) && !phpComplained($said), $said);
+check('there is no data key yet, & that fails nothing, because no library is at the install level', strpos($said, '  '.str_pad('Data key', 28).'NOT PRESENT, -fp makes it'."\n") !== FALSE,
+  $said);
 
 
 // Part 3. -h, which the Engine prints & HRCloud3 adds to.
@@ -244,7 +253,9 @@ check('-h describes HRCloud3, names cloudCore.php & its repository', $status ===
 check('-h lists the Engine\'s commands, the account commands among them, & no command of HRCloud3\'s own', strpos($said, '  -fp, --fix-permissions') !== FALSE
   && strpos($said, '--account') !== FALSE && strpos($said, '  --app-') === FALSE, $said);
 check('-h lists HRCloud3\'s documents', strpos($said, 'Documentation/CHANGELOG.txt') !== FALSE && strpos($said, 'Documentation/ABOUT_AUTHENTICATION.txt') !== FALSE
-  && strpos($said, 'Documentation/ABOUT_PAGES.txt') !== FALSE && strpos($said, 'Documentation/CREATING_INTERFACES.txt') !== FALSE, $said);
+  && strpos($said, 'Documentation/ABOUT_PAGES.txt') !== FALSE && strpos($said, 'Documentation/CREATING_INTERFACES.txt') !== FALSE
+  && strpos($said, 'Documentation/ABOUT_ENCRYPTION.txt') !== FALSE, $said);
+check('-h lists --storage, because HRCloud3 keeps libraries it can encrypt', strpos($said, '  --storage --encrypt ') !== FALSE && strpos($said, '  --storage --keys ') !== FALSE, $said);
 check('-h says nothing of the kit\'s examples, & PHP raised nothing', !namesAnExample($said) && !phpComplained($said), $said);
 
 
@@ -272,6 +283,17 @@ check('Accounts & Users are made, the web server account\'s & 0700', is_array($w
   && fileowner('/DATA/HRCloud3/Accounts') === $webAccount['uid'] && fileowner('/DATA/HRCloud3/Users') === $webAccount['uid']
   && (fileperms('/DATA/HRCloud3/Accounts') & 0777) === 0700 && (fileperms('/DATA/HRCloud3/Users') & 0777) === 0700, implode(' ', namesIn('/DATA/HRCloud3')));
 check('-fp says nothing of the kit\'s examples', !namesAnExample($said), $said);
+$dataKeyPath = '/DATA/HRCloud3/Secrets/hrcloud3-data-key.php';
+$dataKeyText = (string)@file_get_contents($dataKeyPath);
+$dataKeyId = (preg_match('/^KeyId ([a-f0-9]{16})$/m', $dataKeyText, $keyIdMatch) === 1) ? $keyIdMatch[1] : '';
+$dataKeyStatus = @lstat($dataKeyPath);
+$webGroup = posix_getgrnam('www-data');
+// The install secret is named for the name an administrator gives the installation, & the data key for HRCloud3's identity, which never moves.
+check('-fp makes the data key beside the install secret in Secrets, root\'s, the web server account\'s group & 0640, with one name, & names it', $dataKeyId !== ''
+  && strpos($said, '  Data key made in /DATA/HRCloud3/Secrets, key '.$dataKeyId.'. Group www-data may read it. Back it up with the libraries.'."\n") !== FALSE
+  && preg_match('/\A<\?php die\(\); \?>\nHRProprietary data key 1\nKeyId [a-f0-9]{16}\nKey [a-f0-9]{64}\n\z/', $dataKeyText) === 1 && is_array($dataKeyStatus)
+  && $dataKeyStatus['uid'] === 0 && is_array($webGroup) && $dataKeyStatus['gid'] === $webGroup['gid'] && ($dataKeyStatus['mode'] & 07777) === 0640 && $dataKeyStatus['nlink'] === 1
+  && namesIn('/DATA/HRCloud3/Secrets') === array('HRCloud3-secret.php', 'hrcloud3-data-key.php'), $said.implode(' ', namesIn('/DATA/HRCloud3/Secrets')));
 // From v1.0.1, an installation a v1.0.0 release left ScanCore in, beside the Kernel & the Engine. No release ships that folder now.
 $retiredScanCore = mustBeInstallFolder($installed.'/Resources/ScanCore');
 if (!mkdir(mustBeInstallFolder($retiredScanCore.'/Logs'), 0755, TRUE)) testStop($retiredScanCore.' could not be made.');
@@ -282,6 +304,8 @@ clearstatcache();
 check('-fp takes away the folder v1.0.0 kept ScanCore in, & leaves ScanCore in the ScanCore pipeline\'s folder', $status === 0
   && strpos($said, '  REMOVED     '.$retiredScanCore.', which no release of HRCloud3 ships.'."\n") !== FALSE && !file_exists($retiredScanCore)
   && is_file($installed.'/Resources/Pipelines/ScanCore/ScanCore/ScanCore.php') && !phpComplained($said), $said);
+check('& a second -fp keeps the data key exactly as it was', strpos($said, '  Data key in /DATA/HRCloud3/Secrets, key '.$dataKeyId.'. Group www-data may read it.'."\n") !== FALSE
+  && (string)file_get_contents($dataKeyPath) === $dataKeyText && is_array(@lstat($dataKeyPath)) && lstat($dataKeyPath)['ino'] === $dataKeyStatus['ino'], $said);
 
 
 // Part 6. The installed copy, & the loader that runs it.
@@ -434,7 +458,8 @@ check('the web requests above made no library, & left only the time of their las
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('-v names each library, where it is made, & how long the trash keeps what it holds', allIn(array("  Storage Core                OK, ".$componentVersions['StorageCore']."\n",
   "Libraries\n  Drive                       OK, personal, made on first use at /DATA/HRCloud3/Libraries/Drive\n",
-  "  Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared\n", "  Trash                       Emptied after 30 day(s)\n"), $said)
+  "  Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared\n", "  Trash                       Emptied after 30 day(s)\n",
+  '  '.str_pad('Data key', 28).'OK, key '.$dataKeyId.', root:www-data 0640. Back it up with the libraries'."\n"), $said)
   && !phpComplained($said), $said);
 $failedBefore = (preg_match('/([0-9]+) check\(s\) failed\./', $said, $failedMatch) === 1) ? (int)$failedMatch[1] : 0;
 
@@ -653,8 +678,8 @@ check('bob reads what alice wrote there, & never sees or enters .hrcloud3', entr
   $page.$getPage.$keptPage);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('alice', array('StorageAction' => 'folder', 'StorageLibrary' => 'Shared', 'StorageNewName' => '.hrcloud3'));
 check('nobody may name anything .hrcloud3 at the top of a shared library', field($reply, 'Outcome') === 'name-invalid', $page);
-if (substr_count($shippedConfig, "'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins')") !== 1) testStop('The installed config.php does not list Shared as HRCloud3 ships it.');
-rewriteInstalled($configPath, str_replace("'Writers' => 'admins')", "'Writers' => 'everyone')", $shippedConfig));
+if (substr_count($shippedConfig, "'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none')") !== 1) testStop('The installed config.php does not list Shared as HRCloud3 ships it.');
+rewriteInstalled($configPath, str_replace("'Writers' => 'admins', 'Encryption' => 'none')", "'Writers' => 'everyone', 'Encryption' => 'none')", $shippedConfig));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'delete', 'StorageLibrary' => 'Shared', 'StorageFolder' => 'Team', 'StorageName' => 'plan.txt'));
 list ($ownStatus, $ownHeaders, $ownPage, $ownComplaint, $ownReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Shared', 'StorageFolder' => 'Team'), array(array('bobs.txt', 'by bob')));
 storageAsk('bob', array('StorageAction' => 'delete', 'StorageLibrary' => 'Shared', 'StorageFolder' => 'Team', 'StorageName' => 'bobs.txt'));
@@ -694,8 +719,8 @@ check('the session sweep never reaches a library, even where -c now sweeps every
   && is_file($bobSpace.'/Files/hello world.txt') === FALSE && is_dir($librariesFolder.'/Shared/Team') && count(namesIn($bobSpace.'/Trash')) === 1
   && !phpComplained($said), $said.' '.implode(' ', namesBeneath($bobSpace)));
 
-if (substr_count($shippedConfig, "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => ''),\n") !== 1) testStop('The installed config.php does not list Drive as HRCloud3 ships it.');
-rewriteInstalled($configPath, str_replace("\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => ''),\n", "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => ''),\n"
+if (substr_count($shippedConfig, "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n") !== 1) testStop('The installed config.php does not list Drive as HRCloud3 ships it.');
+rewriteInstalled($configPath, str_replace("\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n", "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n"
   ."  'System' => array('Kind' => 'shared', 'Location' => '/etc/hrcloud3'),\n  'Inside' => array('Kind' => 'shared', 'Location' => '/DATA/HRCloud3/Libraries/Drive'),\n"
   ."  'Bad Name' => array('Kind' => 'personal', 'Location' => ''),\n", $shippedConfig));
 list ($status, $said) = hrcloud3($installed, array('-v'));
@@ -719,7 +744,7 @@ check('a config.php from v0.9.9 is refused, because it lacks the libraries & the
 list ($status, $said) = hrcloud3($installed, array('--config', '--repair', '-y'));
 $repairedConfig = (string)file_get_contents($configPath);
 check('& --config --repair adds both, at their defaults, under a Storage Information header it adds, & raises its version', $status === 0 && strpos($repairedConfig, "\$TrashLifetime = 30;") !== FALSE
-  && strpos($repairedConfig, "'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins')") !== FALSE && substr_count($repairedConfig, "// / ---Storage Information---") === 1
+  && strpos($repairedConfig, "'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none')") !== FALSE && substr_count($repairedConfig, "// / ---Storage Information---") === 1
   && strpos($repairedConfig, "\$ConfigVersion = 'v".$configVersion."';") !== FALSE && !phpComplained($said), $said.$repairedConfig);
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('& the repaired file runs, & offers the same libraries', $status === 0 && strpos($said, "  Drive                       OK, personal") !== FALSE && strpos($said, "  Shared                      OK, shared") !== FALSE, $said);
@@ -730,18 +755,137 @@ check('alice has a space of her own in Drive, which bob never reaches', field($r
 check('no request to a library made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 10. The accounts are removed, with the folder signing in made for each & the space each kept in every personal library.
+// Part 10. A library kept encrypted at the install level, from v1.0.2. Vault is added to config.php in the copy in memory, & taken out again
+// once the accounts are removed. Every file a page stores there is encrypted before it reaches the disk & decrypted as it is sent.
+$vaultFolder = $librariesFolder.'/Vault';
+$bobVault = $vaultFolder.'/'.$bobFolder;
+$shippedLibraries = "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n";
+if (substr_count($shippedConfig, $shippedLibraries) !== 1) testStop('The installed config.php does not list Drive as HRCloud3 ships it.');
+$vaultConfig = str_replace($shippedLibraries, $shippedLibraries."  'Vault' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),\n", $shippedConfig);
+rewriteInstalled($configPath, $vaultConfig);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says Vault is encrypted & made on first use, on the disk its data key is on, & that the key is there, by its identifier',
+  strpos($said, '  '.str_pad('Vault', 28).'OK, personal, encrypted, made on first use at /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on'."\n") !== FALSE
+  && strpos($said, '  '.str_pad('Data key', 28).'OK, key '.$dataKeyId.', root:www-data 0640. Back it up with the libraries'."\n") !== FALSE
+  && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
+$bigFile = random_bytes(200000);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Vault', 'StorageWhenTaken' => 'keep'),
+  array(array('big.bin', $bigFile), array('hello.txt', $hello), array('empty.txt', '')));
+$storedBig = (string)@file_get_contents($bobVault.'/Files/big.bin');
+check('files uploaded to Vault are kept encrypted, each the size the format says, & nothing of what was uploaded is on the disk', field($reply, 'Outcome') === 'uploaded'
+  && strlen($storedBig) === 200192 && substr($storedBig, 0, 8) === 'HRPCRYPT' && strpos($storedBig, substr($bigFile, 5000, 32)) === FALSE
+  && strpos((string)@file_get_contents($bobVault.'/Files/hello.txt'), 'Hello') === FALSE && filesize($bobVault.'/Files/hello.txt') === 128 + strlen($hello) + 16
+  && filesize($bobVault.'/Files/empty.txt') === 144 && webOwns($bobVault.'/Files/big.bin', 0600) && namesIn($bobVault.'/Incoming') === array(), $page);
+check('Vault records the key its files need, in .hrcloud3 at its top, beside the space of each account', (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n"
+  && webOwns($vaultFolder.'/.hrcloud3/Encryption', 0600) && webOwns($vaultFolder.'/.hrcloud3', 0700) && namesIn($vaultFolder) === array('.hrcloud3', $bobFolder), implode(' ', namesIn($vaultFolder)));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Vault'));
+$vaultSizes = array();
+foreach ((array)field($reply, 'Entries') as $vaultEntry) $vaultSizes[(string)field($vaultEntry, 'Name')] = field($vaultEntry, 'Size');
+check('a listing gives each the size that was uploaded', $vaultSizes === array('big.bin' => 200000, 'empty.txt' => 0, 'hello.txt' => strlen($hello)), $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'));
+check('a download is decrypted as it is sent, whole, with the length that was uploaded', $status === 200 && $page === $bigFile && strpos($headers, 'Content-Length: 200000') !== FALSE
+  && strpos($headers, 'Accept-Ranges: bytes') !== FALSE && stripos($headers, 'Content-Type: application/octet-stream') !== FALSE && $complaint === '', $headers);
+$rangeAnswers = array();
+foreach (array(array('bytes=65530-65545', 65530, 16), array('bytes=0-0', 0, 1), array('bytes=-7', 199993, 7), array('bytes=199990-', 199990, 10), array('bytes=131070-196610', 131070, 65541)) as $rangeCase) {
+  list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE='.$rangeCase[0]));
+  if ($status !== 206 or $page !== substr($bigFile, $rangeCase[1], $rangeCase[2]) or strpos($headers, 'Content-Range: bytes '.$rangeCase[1].'-'.($rangeCase[1] + $rangeCase[2] - 1).'/200000') === FALSE
+    or strpos($headers, 'Content-Length: '.$rangeCase[2]) === FALSE) $rangeAnswers[] = $rangeCase[0].' '.$status.' '.strlen($page); }
+check('a range is a range of what was uploaded, within a chunk, across the end of one & of the last, & is sent with status 206', $rangeAnswers === array(), implode(', ', $rangeAnswers));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE=bytes=200000-'));
+check('a range past the end of what was uploaded is answered 416, & sends nothing', $status === 416 && $page === '' && strpos($headers, 'Content-Range: bytes */200000') !== FALSE, $headers.$page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'empty.txt'));
+list ($helloStatus, $helloHeaders, $helloPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'),
+  array(), array('HTTP_ACCEPT_ENCODING=gzip', 'HTTP_RANGE=bytes=7-'), array('zlib.output_compression=On'));
+check('an empty file is sent empty, & where PHP compresses its output, a range of an encrypted file is the part it names', $status === 200 && $page === ''
+  && strpos($headers, 'Content-Length: 0') !== FALSE && $helloStatus === 206 && $helloPage === substr($hello, 7) && stripos($helloHeaders, 'Content-Encoding') === FALSE, $headers.$helloHeaders);
+
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin', 'StorageDestinationLibrary' => 'Drive',
+  'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
+check('a file copied out of Vault into Drive is decrypted on the way', field($reply, 'Outcome') === 'copied' && (string)@file_get_contents($bobSpace.'/Files/big.bin') === $bigFile, $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Drive', 'StorageName' => 'Photos', 'StorageDestinationLibrary' => 'Vault',
+  'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageFolder' => 'Photos', 'StorageName' => 'greeting.txt'));
+check('& a folder copied into Vault is encrypted file by file, & sent decrypted', field($reply, 'Outcome') === 'copied'
+  && substr((string)@file_get_contents($bobVault.'/Files/Photos/greeting.txt'), 0, 8) === 'HRPCRYPT' && $getPage === $hello, $page.$getPage);
+
+$storedBigPath = mustBeInstallFolder($bobVault.'/Files/big.bin');
+rewriteInstalled($storedBigPath, substr_replace($storedBig, chr(ord($storedBig[128 + 65552 + 50]) ^ 1), 128 + 65552 + 50, 1));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'));
+check('a file damaged in its second chunk is sent no further than its first, & the log says so', $status === 200 && $page === substr($bigFile, 0, 65536)
+  && webLogSays(array('is damaged part of the way through, so only what came before the damage was sent.')), strlen($page).' '.webLogLinesWith('damaged'));
+list ($firstStatus, $firstHeaders, $firstPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE=bytes=10-20'));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE=bytes=70000-70010'));
+check('a range in the chunk before the damage is sent, & one that begins in it is answered unavailable before anything is sent', $firstStatus === 206 && $firstPage === substr($bigFile, 10, 11)
+  && field($reply, 'Outcome') === 'unavailable' && webLogSays(array('/Files/big.bin is damaged, so it could not be read.')), $firstPage.' '.$page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin', 'StorageDestinationLibrary' => 'Drive',
+  'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
+check('& it is never copied', field($reply, 'Outcome') === 'unavailable' && !file_exists($bobSpace.'/Files/big (2).bin') && namesIn($bobSpace.'/Incoming') === array(), $page);
+rewriteInstalled($storedBigPath, $storedBig);
+
+$beforeVault = mustBeInstallFolder($bobVault.'/Files/before.txt');
+rewriteInstalled($beforeVault, 'kept here before Vault was encrypted');
+chown($beforeVault, 'www-data');
+chmod($beforeVault, 0600);
+touch($beforeVault, 1500000000);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'before.txt'));
+check('a file Vault held before it was at the install level is sent as it is', $status === 200 && $page === 'kept here before Vault was encrypted', $headers.$page);
+list ($status, $said) = hrcloud3($installed, array('--storage', '--encrypt'));
+check('--storage --encrypt asks first, & encrypts nothing where nobody answers', $status === 1 && strpos($said, 'Type YES to continue.') !== FALSE && strpos($said, 'Cancelled.') !== FALSE
+  && (string)file_get_contents($beforeVault) === 'kept here before Vault was encrypted' && !phpComplained($said), $said);
+list ($status, $said) = hrcloud3($installed, array('--storage', '--encrypt', '-y'));
+clearstatcache();
+check('with -y, root hands it to the web server account, which encrypts the file, keeps when it was last changed, & says so', $status === 0
+  && strpos($said, 'Encrypting with the data key '.$dataKeyId."\n") !== FALSE && preg_match('/^  Vault {23}1 file\(s\) encrypted, [1-9][0-9]* already were, 0 failed$/m', $said) === 1
+  && substr((string)file_get_contents($beforeVault), 0, 8) === 'HRPCRYPT' && filemtime($beforeVault) === 1500000000 && webOwns($beforeVault, 0600) && namesIn($bobVault.'/Incoming') === array()
+  && !phpComplained($said), $said);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'before.txt'));
+check('& it is sent as it was stored', $status === 200 && $page === 'kept here before Vault was encrypted', $headers.$page);
+$lockStatus = @lstat($librariesFolder.'/encrypting.lock');
+check('the lock it held is a file of the web server account\'s in Libraries, whose name no library can have', is_array($lockStatus) && ($lockStatus['mode'] & 0170000) === 0100000
+  && $lockStatus['uid'] === $webAccount['uid'] && ($lockStatus['mode'] & 0022) === 0, implode(' ', namesIn($librariesFolder)));
+list ($status, $said) = hrcloud3($installed, array('--storage', '--keys'));
+list ($driveStatus, $driveSaid) = hrcloud3($installed, array('--storage', '--encrypt', 'Drive', '-y'));
+check('--storage --keys prints the key Vault records, & encrypting Drive is refused, because it is not at the install level', $status === 0
+  && strpos($said, 'KeyId '.$dataKeyId." Vault\n") !== FALSE && strpos($said, "Records read\n") !== FALSE && $driveStatus === 1
+  && strpos($driveSaid, 'The library Drive is not at the install level, so nothing in it is encrypted.') !== FALSE, $said.$driveSaid);
+
+$keyAside = mustBeInstallFolder('/DATA/HRCloud3/data-key-aside');
+if (!rename($dataKeyPath, $keyAside)) testStop('The data key could not be set aside.');
+list ($status, $said) = hrcloud3($installed, array('-fp'));
+check('-fp makes no new key where a library records one that is not there, & names the library & the key, with error 53002',
+  strpos($said, '  Data key NOT made. The library Vault needs the key '.$dataKeyId.'. Restore it from the backup that holds it.'."\n") !== FALSE && !file_exists($dataKeyPath)
+  && engineLogSays(array('HRCloud3-53002, ', 'No data key was made, because the library Vault records that its files need the data key '.$dataKeyId)) && !phpComplained($said), $said);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says the key is missing & a library needs it, & counts it as failed', strpos($said, '  '.str_pad('Data key', 28)
+  .'FAILED, missing, & a library is at the install level. Run -fp as root, which makes it or names the backup to restore'."\n") !== FALSE
+  && $failedIn($said) === $failedBefore + 1, $said);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
+list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Vault'), array(array('while-missing.txt', 'no key')));
+check('without it nothing in Vault is sent & nothing is kept, & the log says why, with error 53001', field($reply, 'Outcome') === 'unavailable' && field($upReply, 'Outcome') === 'unavailable'
+  && !file_exists($bobVault.'/Files/while-missing.txt') && webLogSays(array('HRCloud3-53001, ', 'The data key is missing, so no encrypted file can be written or read.')), $page.$upPage);
+if (!rename($keyAside, $dataKeyPath)) testStop('The data key could not be put back.');
+list ($status, $said) = hrcloud3($installed, array('-fp'));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
+check('put back, the key is kept as it was, & Vault is read again', strpos($said, '  Data key in /DATA/HRCloud3/Secrets, key '.$dataKeyId.'. Group www-data may read it.'."\n") !== FALSE
+  && (string)file_get_contents($dataKeyPath) === $dataKeyText && $getPage === $hello, $said.$getPage);
+check('no request to an encrypted library made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 11. The accounts are removed, with the folder signing in made for each & the space each kept in every personal library, Vault among them.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
   && !file_exists($bobSpace) && !is_link($bobSpace) && count(namesIn($librariesFolder.'/Drive')) === 1 && is_dir('/etc') && is_file('/etc/passwd') && !phpComplained($said), $said);
+check('& his space in Vault, & leaves the record of the keys Vault needs, which is the library\'s', !file_exists($bobVault) && namesIn($vaultFolder) === array('.hrcloud3')
+  && (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n", implode(' ', namesIn($vaultFolder)));
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'alice', '-y'));
 list ($listStatus, $listSaid) = hrcloud3($installed, array('--account', '--list'));
 check('--account --remove -y removes alice, & Users & Drive are left empty, & Shared keeps what she wrote there, because a shared library is nobody\'s', $status === 0
   && strpos($listSaid, 'alice') === FALSE && namesIn('/DATA/HRCloud3/Users') === array() && namesIn($librariesFolder.'/Drive') === array() && is_dir($librariesFolder.'/Shared/Team')
   && !phpComplained($said), $said.$listSaid);
+rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 11. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 12. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);

@@ -1,0 +1,585 @@
+<?php
+// HRProprietary Engine v5.0.0ur. The unit suite of the Encryption Core, held to every rule ABOUT_ENCRYPTION.txt says it has, from
+// HRCloud3 v1.0.2.
+//
+//   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_encryption-cli.php
+// Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
+//
+// It lifts every function of the tree's own Resources/Engine/Cores/encryptionCore.php, & the functions they call out of the tree's kernel
+// & Environment Core. Nothing of any is copied into this file. Those that remove or rename are lifted with unlink, rename &
+// removeFileWithoutFollowing named as calls this suite expects, & every path they are handed is beneath the scratch folder.
+// It encrypts, decrypts, damages & classifies files of every length that matters, & opens each file the core wrote again with an opener of
+// its own, written from what ABOUT_ENCRYPTION.txt says of the format & nothing of the core's, so a fault the core's two halves share is
+// still caught. It makes a data location & a Secrets in the scratch folder, as -fp makes them, & has the core make, keep, repair & refuse
+// a data key there, & lifts the two functions that make one into namespaces, where a stand-in makes the moment another command takes
+// the name, or a group cannot be given, happen exactly when it must.
+// It removes nothing itself. What the core removes is what it made, beneath the scratch folder.
+
+if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
+
+if (!is_file('Documentation/Build/Tests/testlib-cli.php')) { fwrite(STDERR, 'Run this from the root of the application it tests. See Documentation/Build/Tests/README.txt.'.PHP_EOL); exit(64); }
+require 'Documentation/Build/Tests/testlib-cli.php';
+
+$tree = testTree(isset($argv[1]) ? $argv[1] : (string)getcwd());
+requireContainment();
+$encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
+if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core. This suite tests Resources/Engine/Cores/encryptionCore.php, from HRCloud3 v1.0.2.');
+if (!extension_loaded('sodium')) testStop('PHP\'s sodium extension is not loaded here, & the Encryption Core is made of it.');
+if (!is_array(posix_getgrnam('www-data'))) testStop('This host has no www-data group, which Secrets is given here as -fp gives it to the web server account.');
+
+// What the kernel, the Engine & the application would have set before the Encryption Core was loaded.
+$EnableMemoryProtection = TRUE;
+$Verbose = TRUE;
+$LogFile = '';
+$CoreLoaded = TRUE;
+$EngineApplicationName = 'TestApp';
+$ApacheUser = 'www-data';
+$RunningAsRoot = TRUE;
+$CurrentUser = 'root';
+$base = makeFolder(scratchPath('encryption'), 0755);
+$DataRootLoc = makeFolder($base.'/DATA', 0755);
+$SecretLoc = $DataRootLoc.'/Secrets';
+$keyPath = $SecretLoc.'/testapp-data-key.php';
+
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'findAccountDatabaseEntry', 'identifyRunningAccount', 'pathIsTrustedByRoot',
+  'folderIsHeldForRoot', 'webServerAccountNumbers', 'secretFolderStatus', 'readFileWithoutFollowing', 'openFileWithoutFollowing', 'changeOwnerWithoutFollowing'), array());
+// The scanner reads the name a function is defined with as a call to it, so removeFileWithoutFollowing() is named among the calls expected.
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('writeFileWithoutFollowing', 'removeFileWithoutFollowing'), array('rename', 'unlink', 'removeFileWithoutFollowing'));
+liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationName', 'engineApplicationSlug'), array());
+liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
+  'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
+  'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'repairDataKeyAsRoot', 'settleDataKeyAsRoot', 'describeDataKey'), array());
+liftFunctions($encryptionCoreFile, array('writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+
+// Opens what the core wrote as ABOUT_ENCRYPTION.txt describes the format, with sodium & nothing of the core's. Gives back what the file holds,
+// or NULL where any part of it does not open. The header is 128 bytes: HRPCRYPT, the version, the domain, two zero bytes, the chunk size &
+// the length, each least significant first, the key's identifier, the prefix of every chunk's nonce, the nonce the file's key is sealed with,
+// the sealed key & eight zero bytes. The key is sealed with the 48 bytes before its nonce bound to it. Each chunk is 64 KiB of what was
+// stored & a seal of 16, its nonce the prefix & its index, & the BLAKE2b-256 of the header & whether it is the last bound to it.
+function openIndependently($fileBytes, $dataKey) {
+  if (!is_string($fileBytes) or strlen($fileBytes) < 144 or substr($fileBytes, 0, 8) !== 'HRPCRYPT' or substr($fileBytes, 120, 8) !== str_repeat("\x00", 8)) return NULL;
+  $header = substr($fileBytes, 0, 128);
+  $length = unpack('P', substr($header, 16, 8))[1];
+  try { $fileKey = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($header, 72, 48), substr($header, 0, 48), substr($header, 48, 24), $dataKey); }
+  catch (Throwable $openError) { return NULL; }
+  if (!is_string($fileKey) or $length < 0) return NULL;
+  $chunkCount = max(1, intdiv($length + 65535, 65536));
+  if (strlen($fileBytes) !== 128 + $length + 16 * $chunkCount) return NULL;
+  $headerHash = sodium_crypto_generichash($header, '', 32);
+  $plainText = '';
+  for ($chunkIndex = 0; $chunkIndex < $chunkCount; $chunkIndex++) {
+    $isLast = ($chunkIndex === $chunkCount - 1);
+    $chunkLength = $isLast ? $length - $chunkIndex * 65536 : 65536;
+    $openedChunk = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($fileBytes, 128 + $chunkIndex * 65552, $chunkLength + 16), $headerHash.($isLast ? "\x01" : "\x00"),
+      substr($header, 32, 16).pack('P', $chunkIndex), $fileKey);
+    if (!is_string($openedChunk)) return NULL;
+    $plainText .= $openedChunk; }
+  return $plainText; }
+
+// Hands back an open handle on a copy of the bytes given, in memory.
+function memoryHandle($fileBytes) {
+  $handle = fopen('php://memory', 'w+b');
+  if (fwrite($handle, $fileBytes) !== strlen($fileBytes)) testStop('A handle in memory could not be written.');
+  rewind($handle);
+  return $handle; }
+
+// Encrypts the text given with the core, as it encrypts a file. Gives back whether it was whole & judged, how many bytes were written & what
+// was written, in that order.
+function encryptText($plainText, $dataKey, $keyId) {
+  $source = memoryHandle($plainText);
+  $target = fopen('php://memory', 'w+b');
+  list ($wasEncrypted, $bytesWritten, $isJudged) = encryptFileStream($source, strlen($plainText), $target, $dataKey, $keyId);
+  rewind($target);
+  $written = (string)stream_get_contents($target);
+  fclose($source);
+  fclose($target);
+  return array($wasEncrypted === TRUE && $isJudged === TRUE, $bytesWritten, $written); }
+
+// Opens what the core wrote as a download does: classified by the keys named, its key opened, & the bytes asked for decrypted. Gives back
+// whether every byte was written & judged, how many were, what they were & what the file was taken for, in that order.
+function decryptText($fileBytes, $dataKey, $keyId, $firstByte, $lastByte) {
+  $handle = memoryHandle($fileBytes);
+  list ($fileState, $header) = classifyEncryptedFile($handle, strlen($fileBytes), array($keyId));
+  list ($keyWasOpened, $fileKey, $openFinding) = openFileKey($header, $dataKey, $keyId);
+  $target = fopen('php://memory', 'w+b');
+  list ($wasDecrypted, $bytesWritten, $isJudged) = ($fileState === 'encrypted' && $keyWasOpened) ? decryptFileRange($handle, $header, $fileKey, $firstByte, $lastByte, $target, FALSE) : array(FALSE, 0, TRUE);
+  rewind($target);
+  $written = (string)stream_get_contents($target);
+  fclose($handle);
+  fclose($target);
+  return array($wasDecrypted === TRUE && $isJudged === TRUE, $bytesWritten, $written, $fileState); }
+
+// Classifies bytes as the core classifies a stored file, against the keys named. Gives back what they were taken for & the header.
+function classifyText($fileBytes, $knownKeyIds) {
+  $handle = memoryHandle($fileBytes);
+  $classified = classifyEncryptedFile($handle, strlen($fileBytes), $knownKeyIds);
+  fclose($handle);
+  return $classified; }
+
+// Says whether one chunk of what the core wrote opens, as a download asks before it sends anything.
+function chunkOpens($fileBytes, $dataKey, $keyId, $chunkIndex) {
+  $handle = memoryHandle($fileBytes);
+  list ($fileState, $header) = classifyEncryptedFile($handle, strlen($fileBytes), array($keyId));
+  list ($keyWasOpened, $fileKey, $openFinding) = openFileKey($header, $dataKey, $keyId);
+  $opens = encryptedChunkOpens($handle, $header, $fileKey, $chunkIndex);
+  fclose($handle);
+  return $opens; }
+
+// Gives back the bytes given with one byte changed.
+function flipByte($fileBytes, $offset) {
+  $fileBytes[$offset] = chr(ord($fileBytes[$offset]) ^ 0x01);
+  return $fileBytes; }
+
+// Gives back random bytes, & none where none are asked for, which random_bytes() refuses.
+function someBytes($byteCount) {
+  return ($byteCount === 0) ? '' : random_bytes($byteCount); }
+
+// A source that hands back at most seven bytes each time it is read, as a pipe or a socket may, so a read that is short is met on every chunk.
+class TrickleSource {
+  public $context;
+  public static $sourceText = '';
+  private $position = 0;
+  public function stream_open($path, $mode, $options, &$openedPath) { $this->position = 0; return TRUE; }
+  public function stream_read($byteCount) { $part = (string)substr(self::$sourceText, $this->position, min($byteCount, 7)); $this->position += strlen($part); return $part; }
+  public function stream_eof() { return $this->position >= strlen(self::$sourceText); }
+  public function stream_tell() { return $this->position; }
+  public function stream_seek($offset, $whence) { if ($whence !== SEEK_SET or $offset < 0 or $offset > strlen(self::$sourceText)) return FALSE; $this->position = $offset; return TRUE; }
+  public function stream_stat() { return array('size' => strlen(self::$sourceText)); } }
+if (!stream_wrapper_register('hrptrickle', 'TrickleSource')) testStop('A source that reads seven bytes at a time could not be made.');
+
+// Makes Secrets as -fp gives it its role, root's, the web server account's group & 0750, & hands back its path.
+function makeSecrets() {
+  global $SecretLoc;
+  makeFolder($SecretLoc, 0750);
+  if (!chgrp($SecretLoc, 'www-data') or !chmod($SecretLoc, 0750)) testStop($SecretLoc.' could not be given its role.');
+  clearstatcache();
+  return $SecretLoc; }
+
+// Writes a key's file as the core writes one, & gives it the owner, the group & the mode named.
+function writeKeyFile($filePath, $keyText, $ownerNumber, $groupName, $fileMode) {
+  writeScratchFile($filePath, $keyText, $fileMode);
+  if (!chown($filePath, $ownerNumber) or !chgrp($filePath, $groupName) or !chmod($filePath, $fileMode)) testStop($filePath.' could not be given its owner, group & mode.');
+  clearstatcache();
+  return $filePath; }
+
+// Writes the text a data key's file holds, for the key given.
+function keyFileText($dataKey) {
+  return '<?php die(); ?>'."\n".'HRProprietary data key 1'."\n".'KeyId '.bin2hex(substr(sodium_crypto_generichash('HRProprietary data key identifier 1', $dataKey, 16), 0, 8))."\n".'Key '.bin2hex($dataKey)."\n"; }
+
+// Lists the names in a folder, in order, without following a link to it.
+function namesIn($folderPath) {
+  $folderNames = (is_dir($folderPath) && !is_link($folderPath)) ? @scandir($folderPath) : FALSE;
+  if (!is_array($folderNames)) return array('<not a folder>');
+  $folderNames = array_values(array_diff($folderNames, array('.', '..')));
+  sort($folderNames);
+  return $folderNames; }
+
+// Says what lstat says of a name: its owner, its group's name, its mode, how many names it has & its inode.
+function nameStatus($path) {
+  clearstatcache();
+  $status = @lstat($path);
+  if (!is_array($status)) return array('missing');
+  $group = posix_getgrgid($status['gid']);
+  return array($status['uid'], is_array($group) ? $group['name'] : (string)$status['gid'], sprintf('%04o', $status['mode'] & 07777), $status['nlink'], $status['ino']); }
+
+// Says whether the log holds a line that holds the text named.
+function logHolds($expectedText) {
+  foreach ((array)$GLOBALS['TestLog'] as $logLine) if (strpos($logLine, $expectedText) !== FALSE) return TRUE;
+  return FALSE; }
+
+
+// Part 1. The format. A file is a header of 128 bytes & chunks of 64 KiB, each sealed with 16 bytes, & a file of nothing has one chunk.
+check('the format is HRPCRYPT, version 1, domain 1, a header of 128 bytes & chunks of 64 KiB sealed with 16 bytes each, & a file key sealed in 48',
+  encryptionFormat() === array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48), json_encode(encryptionFormat()));
+check('PHP\'s sodium extension offers here every function the core is made of', encryptionIsAvailable() === TRUE);
+check('a library is at none or install, as those are written, & at nothing else', encryptionLevelIsUsable('none') === TRUE && encryptionLevelIsUsable('install') === TRUE
+  && encryptionLevelIsUsable('user') === FALSE && encryptionLevelIsUsable('Install') === FALSE && encryptionLevelIsUsable('') === FALSE && encryptionLevelIsUsable(TRUE) === FALSE
+  && encryptionLevelIsUsable(array('install')) === FALSE);
+$expectedSizes = array(0 => 144, 1 => 145, 65535 => 65679, 65536 => 65680, 65537 => 65697, 131072 => 131232, 131073 => 131249, 200000 => 200192);
+$wrongSizes = array();
+foreach ($expectedSizes as $plainSize => $expectedSize) if (encryptedFileBytes($plainSize) !== $expectedSize) $wrongSizes[] = $plainSize.' takes '.encryptedFileBytes($plainSize);
+check('a file of N bytes takes 128 + N + 16 for every chunk of 64 KiB, & a file of nothing takes 144', $wrongSizes === array(), implode(', ', $wrongSizes));
+check('a length that is not a whole number of 0 or more, or is past half of what PHP holds, is never encrypted', encryptedFileBytes(-1) === -1 && encryptedFileBytes('5') === -1
+  && encryptedFileBytes(1.0) === -1 && encryptedFileBytes(NULL) === -1 && encryptedFileBytes(PHP_INT_MAX) === -1 && encryptedFileBytes(intdiv(PHP_INT_MAX, 2) + 1) === -1
+  && encryptedFileBytes(intdiv(PHP_INT_MAX, 2)) > 0);
+check('a count is written as eight bytes, least significant first, & read back as it was', encryptionCountBytes(0) === str_repeat("\x00", 8)
+  && encryptionCountBytes(258) === "\x02\x01\x00\x00\x00\x00\x00\x00" && encryptionBytesCount(encryptionCountBytes(123456789012)) === array(TRUE, 123456789012)
+  && encryptionCountBytes(-1) === '' && encryptionCountBytes('7') === '' && encryptionCountBytes(7.0) === '');
+check('eight bytes that hold more than PHP can, or anything but eight bytes, are no count', encryptionBytesCount(str_repeat("\xff", 8)) === array(FALSE, 0)
+  && encryptionBytesCount("\x00\x00\x00\x00\x00\x00\x00\x80") === array(FALSE, 0) && encryptionBytesCount('seven b') === array(FALSE, 0) && encryptionBytesCount(8) === array(FALSE, 0));
+
+
+// Part 2. A data key is named by what it makes, & nothing of it can be read from the name.
+$dataKey = random_bytes(32);
+$keyId = dataKeyId($dataKey);
+check('a data key is named by sixteen hexadecimal digits, the first eight bytes of the BLAKE2b of a fixed text keyed by it, & always the same',
+  preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1 && $keyId === bin2hex(substr(sodium_crypto_generichash('HRProprietary data key identifier 1', $dataKey, 16), 0, 8)) && dataKeyId($dataKey) === $keyId, $keyId);
+check('another key is named otherwise, & anything but 32 bytes is named nothing', dataKeyId(random_bytes(32)) !== $keyId && dataKeyId(random_bytes(31)) === ''
+  && dataKeyId(random_bytes(33)) === '' && dataKeyId(NULL) === '' && dataKeyId(array($dataKey)) === '');
+
+
+// Part 3. A header. Every byte of it is where ABOUT_ENCRYPTION.txt says, & the file's own key is sealed in it by the data key.
+list ($headerWasMade, $headerBytes, $header, $fileKey, $headerIsJudged) = makeEncryptionHeader(70000, $dataKey, $keyId);
+check('a header is 128 bytes, a file\'s key is 32, & its sanity check holds', $headerWasMade === TRUE && $headerIsJudged === TRUE && strlen($headerBytes) === 128 && strlen($fileKey) === 32);
+check('it is HRPCRYPT, version 1, domain 1, two zero bytes, the chunk size & the length, least significant first, the key\'s identifier & eight zero bytes at its end',
+  substr($headerBytes, 0, 8) === 'HRPCRYPT' && ord($headerBytes[8]) === 1 && ord($headerBytes[9]) === 1 && substr($headerBytes, 10, 2) === "\x00\x00"
+  && substr($headerBytes, 12, 4) === pack('V', 65536) && substr($headerBytes, 16, 8) === pack('P', 70000) && bin2hex(substr($headerBytes, 24, 8)) === $keyId
+  && substr($headerBytes, 120, 8) === str_repeat("\x00", 8), bin2hex($headerBytes));
+check('the file\'s key is sealed at byte 72 by the data key, with the 24 bytes at 48 as its nonce & the 48 bytes before them bound to it',
+  sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($headerBytes, 72, 48), substr($headerBytes, 0, 48), substr($headerBytes, 48, 24), $dataKey) === $fileKey);
+check('the header is described with its length, its key, the prefix at 32, its own BLAKE2b-256 & how many chunks it has', field($header, 'Length') === 70000
+  && field($header, 'KeyId') === $keyId && field($header, 'Prefix') === substr($headerBytes, 32, 16) && field($header, 'Hash') === sodium_crypto_generichash($headerBytes, '', 32)
+  && field($header, 'Chunks') === 2 && field($header, 'Bound') === substr($headerBytes, 0, 48) && field($header, 'SealedKey') === substr($headerBytes, 72, 48));
+list ($secondWasMade, $secondBytes, $secondHeader, $secondKey) = makeEncryptionHeader(70000, $dataKey, $keyId);
+check('every file has a key, a prefix & a seal nonce of its own', $secondWasMade === TRUE && $secondKey !== $fileKey && substr($secondBytes, 32, 16) !== substr($headerBytes, 32, 16)
+  && substr($secondBytes, 48, 24) !== substr($headerBytes, 48, 24));
+list ($badIdMade, $badIdBytes, $badIdHeader, $badIdKey, $badIdJudged) = makeEncryptionHeader(70000, $dataKey, 'not-an-identity');
+list ($shortKeyMade) = makeEncryptionHeader(70000, random_bytes(31), $keyId);
+list ($negativeMade) = makeEncryptionHeader(-5, $dataKey, $keyId);
+list ($upperIdMade) = makeEncryptionHeader(5, $dataKey, strtoupper($keyId));
+check('no header is made for an identifier that is not one, a key that is not 32 bytes or a length that is not one, & nothing of one is handed back',
+  $badIdMade === FALSE && $badIdBytes === '' && $badIdKey === '' && $badIdHeader === array() && $badIdJudged === TRUE && $shortKeyMade === FALSE && $negativeMade === FALSE
+  && ($upperIdMade === FALSE or ctype_digit($keyId)));
+
+
+// Part 4. A file of every length that matters is encrypted to the size the format says, decrypted whole, & opened by this suite's own opener.
+$failedSizes = array();
+foreach (array(0, 1, 16, 65535, 65536, 65537, 131072, 200000) as $plainSize) {
+  $plainText = someBytes($plainSize);
+  list ($wasEncrypted, $bytesWritten, $written) = encryptText($plainText, $dataKey, $keyId);
+  list ($wasDecrypted, $bytesRead, $read, $fileState) = decryptText($written, $dataKey, $keyId, 0, max(0, $plainSize - 1));
+  if (!$wasEncrypted or $bytesWritten !== encryptedFileBytes($plainSize) or strlen($written) !== $bytesWritten or !$wasDecrypted or $read !== $plainText or $fileState !== 'encrypted'
+    or openIndependently($written, $dataKey) !== $plainText) $failedSizes[] = $plainSize; }
+check('files of 0, 1, 16, 65535, 65536, 65537, 131072 & 200000 bytes are encrypted to the size the format says, decrypted whole, & opened by an opener written from ABOUT_ENCRYPTION.txt alone',
+  $failedSizes === array(), implode(', ', $failedSizes));
+$sentence = str_repeat('The quick brown fox jumps over the lazy dog. ', 3000);
+list ($wasEncrypted, $bytesWritten, $sentenceWritten) = encryptText($sentence, $dataKey, $keyId);
+check('nothing of what was stored can be read in what is written', $wasEncrypted === TRUE && strpos($sentenceWritten, 'quick brown') === FALSE && strpos($sentenceWritten, 'lazy dog') === FALSE);
+list ($againEncrypted, $againWritten, $sentenceAgain) = encryptText($sentence, $dataKey, $keyId);
+check('the same file encrypted twice is written twice differently, so equal files are never seen to be equal', $againEncrypted === TRUE && $sentenceAgain !== $sentenceWritten
+  && substr($sentenceAgain, 128, 64) !== substr($sentenceWritten, 128, 64));
+$otherKey = random_bytes(32);
+$otherId = dataKeyId($otherKey);
+list ($otherWasEncrypted, $otherBytes, $otherWritten) = encryptText('for another key', $otherKey, $otherId);
+check('a file another data key encrypted opens with that key & not with this one', $otherWasEncrypted === TRUE && openIndependently($otherWritten, $otherKey) === 'for another key'
+  && openIndependently($otherWritten, $dataKey) === NULL);
+
+
+// Part 5. Any part of a file is decrypted without the rest, & a part that is not in the file decrypts nothing.
+$plainText = random_bytes(200000);
+list ($wasEncrypted, $bytesWritten, $written) = encryptText($plainText, $dataKey, $keyId);
+$wrongRanges = array();
+foreach (array(array(0, 0), array(0, 65535), array(65535, 65536), array(65536, 65536), array(1000, 150000), array(131071, 131072), array(199999, 199999), array(196608, 199999),
+  array(0, 199999), array(65536, 131071)) as $range) {
+  list ($rangeWasDecrypted, $rangeBytes, $rangeText) = decryptText($written, $dataKey, $keyId, $range[0], $range[1]);
+  if (!$rangeWasDecrypted or $rangeBytes !== $range[1] - $range[0] + 1 or $rangeText !== substr($plainText, $range[0], $range[1] - $range[0] + 1)) $wrongRanges[] = $range[0].'-'.$range[1]; }
+check('every range is decrypted exactly, within a chunk, across the end of one, & of the last, which is shorter', $wrongRanges === array(), implode(' ', $wrongRanges));
+$wronglyDecrypted = array();
+foreach (array(array(0, 200000), array(5, 4), array(-1, 3), array(200000, 200000), array('0', '9'), array(0, 9.0)) as $range) {
+  list ($rangeWasDecrypted, $rangeBytes, $rangeText) = decryptText($written, $dataKey, $keyId, $range[0], $range[1]);
+  if ($rangeWasDecrypted !== FALSE or $rangeText !== '') $wronglyDecrypted[] = json_encode($range); }
+check('a range past the end, backwards, before the start or not written in whole numbers decrypts nothing', $wronglyDecrypted === array(), implode(' ', $wronglyDecrypted));
+list ($emptyEncrypted, $emptyBytes, $emptyWritten) = encryptText('', $dataKey, $keyId);
+list ($emptyDecrypted, $emptyCount, $emptyText) = decryptText($emptyWritten, $dataKey, $keyId, 0, -1);
+check('a file of nothing is its header & one seal, & opens to nothing whatever is asked of it', $emptyEncrypted === TRUE && strlen($emptyWritten) === 144 && $emptyDecrypted === TRUE
+  && $emptyCount === 0 && $emptyText === '' && chunkOpens($emptyWritten, $dataKey, $keyId, 0) === TRUE && chunkOpens($emptyWritten, $dataKey, $keyId, 1) === FALSE);
+
+
+// Part 6. Nothing that was changed is ever handed on. A chunk is opened, & so checked, before any of it is written.
+$damaged = flipByte($written, 128 + 65552 + 100);
+list ($firstWasDecrypted, $firstCount, $firstText) = decryptText($damaged, $dataKey, $keyId, 0, 65535);
+list ($secondWasDecrypted, $secondCount, $secondText) = decryptText($damaged, $dataKey, $keyId, 65536, 70000);
+list ($wholeWasDecrypted, $wholeCount, $wholeText) = decryptText($damaged, $dataKey, $keyId, 0, 199999);
+list ($thirdWasDecrypted, $thirdCount, $thirdText) = decryptText($damaged, $dataKey, $keyId, 140000, 150000);
+check('a byte changed in the second chunk leaves the first & the third readable, & a range into the second ends where it begins', $firstWasDecrypted === TRUE
+  && $firstText === substr($plainText, 0, 65536) && $secondWasDecrypted === FALSE && $secondText === '' && $wholeWasDecrypted === FALSE && $wholeCount === 65536
+  && $wholeText === substr($plainText, 0, 65536) && $thirdWasDecrypted === TRUE && $thirdText === substr($plainText, 140000, 10001));
+check('& a download asks which chunk opens before it sends anything', chunkOpens($damaged, $dataKey, $keyId, 0) === TRUE && chunkOpens($damaged, $dataKey, $keyId, 1) === FALSE
+  && chunkOpens($damaged, $dataKey, $keyId, 3) === TRUE && chunkOpens($damaged, $dataKey, $keyId, 4) === FALSE && chunkOpens($damaged, $dataKey, $keyId, -1) === FALSE);
+$swapped = substr($written, 0, 128).substr($written, 128 + 65552, 65552).substr($written, 128, 65552).substr($written, 128 + 2 * 65552);
+list ($swappedFirst, $swappedFirstCount, $swappedFirstText) = decryptText($swapped, $dataKey, $keyId, 0, 10);
+list ($swappedSecond, $swappedSecondCount, $swappedSecondText) = decryptText($swapped, $dataKey, $keyId, 65536, 65546);
+check('two chunks swapped in a file open in neither place', $swappedFirst === FALSE && $swappedFirstText === '' && $swappedSecond === FALSE && $swappedSecondText === '');
+list ($anotherEncrypted, $anotherBytes, $anotherWritten) = encryptText(random_bytes(200000), $dataKey, $keyId);
+$spliced = substr($written, 0, 128 + 65552).substr($anotherWritten, 128 + 65552, 65552).substr($written, 128 + 2 * 65552);
+list ($splicedWasDecrypted, $splicedCount, $splicedText) = decryptText($spliced, $dataKey, $keyId, 65536, 65600);
+check('a chunk of another file the same data key encrypted does not open in this one', $anotherEncrypted === TRUE && strlen($spliced) === strlen($written) && $splicedWasDecrypted === FALSE
+  && $splicedText === '');
+list ($prefixState, $prefixHeader) = classifyText(flipByte($written, 32), array($keyId));
+list ($prefixOpened, $prefixKey, $prefixFinding) = openFileKey($prefixHeader, $dataKey, $keyId);
+list ($lengthState) = classifyText(substr_replace($written, pack('P', 199999), 16, 8), array($keyId));
+check('a header whose nonce prefix was changed opens no key at all, & one whose length was changed is not the size it says', $prefixState === 'encrypted' && $prefixOpened === FALSE
+  && $prefixFinding === 'damaged' && $prefixKey === '' && $lengthState === 'damaged');
+$sealedFirst = substr($written, 128, 65552);
+list ($writtenState, $writtenHeader) = classifyText($written, array($keyId));
+list ($writtenKeyOpened, $writtenKey) = openFileKey($writtenHeader, $dataKey, $keyId);
+list ($asLastWasOpened, $asLastText) = cryptEncryptionChunk(FALSE, $sealedFirst, 0, TRUE, $writtenHeader['Prefix'], $writtenHeader['Hash'], $writtenKey);
+list ($asItselfWasOpened, $asItselfText) = cryptEncryptionChunk(FALSE, $sealedFirst, 0, FALSE, $writtenHeader['Prefix'], $writtenHeader['Hash'], $writtenKey);
+check('a chunk opens only as the last where it was sealed as the last, so a file cut at the end of a chunk is never taken for a whole one', $asLastWasOpened === FALSE && $asLastText === ''
+  && $asItselfWasOpened === TRUE && $asItselfText === substr($plainText, 0, 65536));
+$tamperedEmpty = flipByte($emptyWritten, 130);
+list ($tamperedEmptyWasDecrypted, $tamperedEmptyCount, $tamperedEmptyText) = decryptText($tamperedEmpty, $dataKey, $keyId, 0, -1);
+check('a file of nothing whose seal was changed is told apart from a whole one', $tamperedEmptyWasDecrypted === FALSE && chunkOpens($tamperedEmpty, $dataKey, $keyId, 0) === FALSE);
+$callerChunk = str_repeat('c', 1000);
+list ($chunkWasSealed, $sealedChunk) = cryptEncryptionChunk(TRUE, $callerChunk, 3, TRUE, random_bytes(16), random_bytes(32), random_bytes(32));
+list ($wrongPrefixWasSealed) = cryptEncryptionChunk(TRUE, $callerChunk, 3, TRUE, random_bytes(15), random_bytes(32), random_bytes(32));
+check('a chunk is sealed with 16 bytes, its caller\'s own copy is left as it was, & nothing is sealed with a prefix, a hash or a key of the wrong size', $chunkWasSealed === TRUE
+  && strlen($sealedChunk) === 1016 && $callerChunk === str_repeat('c', 1000) && $wrongPrefixWasSealed === FALSE);
+
+
+// Part 7. What a stored file is taken for. Only a whole file in the format, naming a key its library records, is encrypted.
+$classifications = array(
+  'whole, with a key the library records' => array($written, array($keyId), 'encrypted'),
+  'whole, with a key no library here records' => array($written, array($otherId), 'plain'),
+  'with nothing recorded' => array($written, array(), 'plain'),
+  'a byte short' => array(substr($written, 0, -1), array($keyId), 'damaged'),
+  'a byte long' => array($written.'x', array($keyId), 'damaged'),
+  'cut at the end of a chunk' => array(substr($written, 0, 128 + 2 * 65552), array($keyId), 'damaged'),
+  'a byte short, with a key no library records' => array(substr($written, 0, -1), array($otherId), 'plain'),
+  'a byte kept for later that is not zero' => array(flipByte($written, 125), array($keyId), 'plain'),
+  'a reserved byte after the domain that is not zero' => array(flipByte($written, 11), array($keyId), 'plain'),
+  'another version' => array(substr_replace($written, chr(2), 8, 1), array($keyId), 'plain'),
+  'another domain' => array(substr_replace($written, chr(2), 9, 1), array($keyId), 'plain'),
+  'another chunk size' => array(substr_replace($written, pack('V', 32768), 12, 4), array($keyId), 'plain'),
+  'another magic' => array(substr_replace($written, 'HRPCRYPS', 0, 8), array($keyId), 'plain'),
+  'shorter than a header' => array(substr($written, 0, 100), array($keyId), 'plain'),
+  'a length too large to hold' => array(substr_replace($written, str_repeat("\xff", 8), 16, 8), array($keyId), 'damaged'),
+  'a text a user wrote that begins as one does' => array('HRPCRYPT is how this format begins, & this is a note about it.'.str_repeat(' ', 100), array($keyId), 'plain'));
+$wrongClassifications = array();
+foreach ($classifications as $caseName => $classification) {
+  list ($fileState, $classifiedHeader) = classifyText($classification[0], $classification[1]);
+  if ($fileState !== $classification[2] or ($fileState === 'plain' && $classifiedHeader !== array())) $wrongClassifications[] = $caseName.' was '.$fileState; }
+check('a file is encrypted only where it is whole in the format & names a key its library records, damaged where it names one & is not its size, & plain otherwise',
+  $wrongClassifications === array(), implode(', ', $wrongClassifications));
+list ($otherFileState, $otherFileHeader) = classifyText($otherWritten, array($keyId, $otherId));
+list ($otherKeyOpened, $otherFileKey, $otherFinding) = openFileKey($otherFileHeader, $dataKey, $keyId);
+list ($missingOpened, $missingKey, $missingFinding) = openFileKey(array(), $dataKey, $keyId);
+list ($wrongDataOpened, $wrongDataKey, $wrongDataFinding) = openFileKey(classifyText($written, array($keyId))[1], random_bytes(32), $keyId);
+check('a file another data key sealed is other-key, a header that is not one is damaged, & a key that does not open the seal is damaged', $otherFileState === 'encrypted'
+  && $otherKeyOpened === FALSE && $otherFinding === 'other-key' && $otherFileKey === '' && $missingOpened === FALSE && $missingFinding === 'damaged' && $wrongDataOpened === FALSE
+  && $wrongDataFinding === 'damaged' && $wrongDataKey === '');
+
+
+// Part 8. Reading & writing streams. A read that comes back short is asked again, & a source that is not the length it was said to be is never
+// kept as a whole file.
+TrickleSource::$sourceText = random_bytes(150000);
+// PHP reads a stream a wrapper serves once for each fread(), so every read of it comes back with seven bytes at most.
+$trickle = fopen('hrptrickle://source', 'rb');
+$trickleTarget = fopen('php://memory', 'w+b');
+list ($trickleWasEncrypted, $trickleBytes, $trickleJudged) = encryptFileStream($trickle, 150000, $trickleTarget, $dataKey, $keyId);
+rewind($trickleTarget);
+$trickleWritten = (string)stream_get_contents($trickleTarget);
+check('a source that hands back seven bytes at a time is read whole, & encrypted exactly as any other', $trickleWasEncrypted === TRUE && $trickleJudged === TRUE
+  && $trickleBytes === encryptedFileBytes(150000) && openIndependently($trickleWritten, $dataKey) === TrickleSource::$sourceText);
+$longer = memoryHandle(random_bytes(1001));
+$shorter = memoryHandle(random_bytes(999));
+list ($longerWasEncrypted, $longerBytes, $longerJudged) = encryptFileStream($longer, 1000, fopen('php://memory', 'w+b'), $dataKey, $keyId);
+list ($shorterWasEncrypted, $shorterBytes, $shorterJudged) = encryptFileStream($shorter, 1000, fopen('php://memory', 'w+b'), $dataKey, $keyId);
+$readOnlyTarget = fopen(writeScratchFile($base.'/read-only', '', 0600), 'rb');
+list ($refusedWasEncrypted, $refusedBytes, $refusedJudged) = encryptFileStream(memoryHandle('stored'), 6, $readOnlyTarget, $dataKey, $keyId);
+check('a source that holds a byte more or a byte less than it was said to, or a target that cannot be written, is never taken for a whole file', $longerWasEncrypted === FALSE
+  && $longerJudged === TRUE && $shorterWasEncrypted === FALSE && $shorterJudged === TRUE && $refusedWasEncrypted === FALSE && $refusedJudged === TRUE);
+list ($nothingWasEncrypted, $nothingBytes) = encryptFileStream(NULL, 0, fopen('php://memory', 'w+b'), $dataKey, $keyId);
+check('nothing is encrypted from a source that is not open', $nothingWasEncrypted === FALSE && $nothingBytes === 0);
+$readHandle = memoryHandle('0123456789');
+check('exactly what is asked for is read, or what there is where the source ends', readEncryptionBytes($readHandle, 4) === '0123' && readEncryptionBytes($readHandle, 100) === '456789'
+  && readEncryptionBytes($readHandle, 5) === '' && readEncryptionBytes($readHandle, -3) === '' && readEncryptionBytes(NULL, 3) === '');
+
+
+// Part 9. Shredding. A buffer the core is done with is emptied, & one another variable still holds is left whole for it.
+$aloneBuffer = str_repeat('a', 4096);
+$sharedBuffer = str_repeat('s', 4096);
+$sharingVariable = $sharedBuffer;
+$listBuffer = array('x', 'y');
+$countBuffer = 12;
+$nothingBuffer = NULL;
+check('a buffer is shredded & left holding nothing', shredEncryptionBytes($aloneBuffer) === TRUE && $aloneBuffer === NULL);
+check('a buffer another variable shares is let go & left whole for that variable', shredEncryptionBytes($sharedBuffer) === TRUE && $sharedBuffer === NULL
+  && $sharingVariable === str_repeat('s', 4096));
+check('anything but a string is emptied too, & nothing is nothing', shredEncryptionBytes($listBuffer) === TRUE && $listBuffer === NULL && shredEncryptionBytes($countBuffer) === TRUE
+  && $countBuffer === NULL && shredEncryptionBytes($nothingBuffer) === TRUE && $nothingBuffer === NULL);
+
+
+// Part 10. The data key, made by root in a Secrets that has its role, as -fp makes it.
+$TestLog = array();
+check('the data key is named for the application, beside the install secret in Secrets, & is nowhere where Secrets is not known', dataKeyPath() === $keyPath
+  && (function () { global $SecretLoc; $kept = $SecretLoc; $SecretLoc = ''; $path = dataKeyPath(); $SecretLoc = $kept; return $path; })() === '');
+list ($outcome, $madeId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+check('no key is made where Secrets is missing, & root is told why', $outcome === 'failed' && $madeId === '' && strpos($notice, $SecretLoc.' is missing') === 0 && $outcomeIsJudged === TRUE
+  && !file_exists($keyPath), $outcome.' '.$notice);
+makeFolder($SecretLoc, 0755);
+list ($outcome, $madeId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+check('& none where Secrets is not root\'s, the web server account\'s group & 0750, because that account could not read a key made there', $outcome === 'failed'
+  && strpos($notice, $SecretLoc.' is wrong') === 0 && $outcomeIsJudged === TRUE && namesIn($SecretLoc) === array(), $outcome.' '.$notice);
+makeSecrets();
+$RunningAsRoot = FALSE;
+list ($outcome, $madeId, $notice) = settleDataKeyAsRoot(array(), TRUE);
+$RunningAsRoot = TRUE;
+check('& none by anybody but root', $outcome === 'failed' && $notice === 'Only root makes the data key, with PHP\'s sodium extension, in Secrets.' && namesIn($SecretLoc) === array(), $notice);
+list ($outcome, $madeId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+list ($keyWasRead, $readKey, $readId, $readFinding, $readIsJudged) = readDataKey();
+check('root makes it in a Secrets that has its role, root\'s, the web server account\'s group & 0640, with one name', $outcome === 'made' && $notice === '' && $outcomeIsJudged === TRUE
+  && preg_match('/^[a-f0-9]{16}$/D', $madeId) === 1 && array_slice(nameStatus($keyPath), 0, 4) === array(0, 'www-data', '0640', 1), $outcome.' '.$notice.' '.json_encode(nameStatus($keyPath)));
+check('it holds a line that ends PHP, what it is, its identifier & 64 hexadecimal digits, & nothing else', preg_match('/\A<\?php die\(\); \?>\nHRProprietary data key 1\nKeyId '.$madeId.'\nKey [a-f0-9]{64}\n\z/',
+  (string)file_get_contents($keyPath)) === 1);
+check('it is read back as the key it names, & its sanity check holds', $keyWasRead === TRUE && strlen($readKey) === 32 && $readId === $madeId && dataKeyId($readKey) === $madeId && $readFinding === ''
+  && $readIsJudged === TRUE);
+check('nothing is left in Secrets but the key, so the copy it was staged in is gone', namesIn($SecretLoc) === array('testapp-data-key.php'), implode(' ', namesIn($SecretLoc)));
+$madeStatus = nameStatus($keyPath);
+$madeText = (string)file_get_contents($keyPath);
+list ($outcome, $keptId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array($madeId), TRUE);
+check('it is never made again, nor replaced, & a library that records it needs nothing more', $outcome === 'kept' && $keptId === $madeId && $notice === '' && $outcomeIsJudged === TRUE
+  && nameStatus($keyPath) === $madeStatus && (string)file_get_contents($keyPath) === $madeText);
+list ($outcome, $keptId) = settleDataKeyAsRoot(array('0123456789abcdef'), TRUE);
+check('a key that is there is kept even where a library records another, which -fp then warns of, because the files of either need their own', $outcome === 'kept' && $keptId === $madeId
+  && (string)file_get_contents($keyPath) === $madeText);
+list ($rowText, $rowFailed) = describeDataKey(TRUE);
+check('-v says it is there, with its identifier, its owner, its group & its mode, & to back it up', $rowText === 'OK, key '.$madeId.', root:www-data 0640. Back it up with the libraries'
+  && $rowFailed === FALSE, $rowText);
+chmod($keyPath, 0600);
+list ($rowText, $rowFailed) = describeDataKey(TRUE);
+list ($outcome, $repairedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+check('a key root alone may read is one the web server account cannot, which -v says, & root gives back its mode', $rowText === 'FAILED, key '.$madeId.' is mode 0600, expected root:www-data 0640. Run -fp as root'
+  && $rowFailed === TRUE && $outcome === 'repaired' && $repairedId === $madeId && $outcomeIsJudged === TRUE && array_slice(nameStatus($keyPath), 0, 3) === array(0, 'www-data', '0640')
+  && (string)file_get_contents($keyPath) === $madeText, $rowText.' '.$outcome);
+chgrp($keyPath, 'root');
+list ($outcome, $repairedId) = settleDataKeyAsRoot(array(), TRUE);
+check('& its group', $outcome === 'repaired' && $repairedId === $madeId && array_slice(nameStatus($keyPath), 0, 3) === array(0, 'www-data', '0640'), $outcome);
+$RunningAsRoot = FALSE;
+$CurrentUser = 'nobody';
+list ($nobodyRow, $nobodyFailed) = describeDataKey(TRUE);
+$CurrentUser = 'www-data';
+list ($webRow, $webFailed) = describeDataKey(TRUE);
+$RunningAsRoot = TRUE;
+$CurrentUser = 'root';
+check('only root & the web server account may look in Secrets, so for any other account -v does not judge the key', $nobodyRow === 'NOT JUDGED, only root & www-data may look in Secrets'
+  && $nobodyFailed === FALSE && $webRow === 'OK, key '.$madeId.', root:www-data 0640. Back it up with the libraries' && $webFailed === FALSE, $nobodyRow.' | '.$webRow);
+
+
+// Part 11. A key's file that cannot be trusted or read is never used & never replaced, because it may be the only copy of the key.
+$madeKeyAside = setAside($keyPath);
+list ($missingRow, $missingFailed) = describeDataKey(TRUE);
+list ($absentRow, $absentFailed) = describeDataKey(FALSE);
+check('a key that is missing fails -v only where a library is at the install level', $missingRow === 'FAILED, missing, & a library is at the install level. Run -fp as root, which makes it or names the backup to restore'
+  && $missingFailed === TRUE && $absentRow === 'NOT PRESENT, -fp makes it' && $absentFailed === FALSE, $missingRow.' | '.$absentRow);
+list ($outcome, $recordedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array('0123456789abcdef', 'fedcba9876543210'), TRUE);
+check('no key is made where a library records one that is not here, because a new key could never stand in for it', $outcome === 'recorded' && $recordedId === '0123456789abcdef'
+  && $outcomeIsJudged === TRUE && namesIn($SecretLoc) === array(), $outcome.' '.$recordedId);
+list ($outcome, $recordedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(1234567890123456), TRUE);
+check('& an identifier made only of digits, which PHP keeps as a number where it is a key of a list, is named as it was written', $outcome === 'recorded' && $recordedId === '1234567890123456'
+  && $outcomeIsJudged === TRUE, $outcome.' '.var_export($recordedId, TRUE));
+list ($outcome, $unknownId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), FALSE);
+list ($yesOutcome) = settleDataKeyAsRoot(array(), 'yes');
+check('& none where what the libraries record could not be read, & only TRUE says it was', $outcome === 'unknown' && $unknownId === '' && $outcomeIsJudged === TRUE && $yesOutcome === 'unknown'
+  && namesIn($SecretLoc) === array(), $outcome.' '.$yesOutcome);
+$plantedKey = random_bytes(32);
+$plantedText = keyFileText($plantedKey);
+$elsewhereKey = writeKeyFile($base.'/elsewhere-key.php', $plantedText, 0, 'www-data', 0640);
+$webAccount = posix_getpwnam('www-data');
+$plantings = array(
+  'readable by every account' => function () use ($keyPath, $plantedText) { writeKeyFile($keyPath, $plantedText, 0, 'www-data', 0644); },
+  'writable by its group' => function () use ($keyPath, $plantedText) { writeKeyFile($keyPath, $plantedText, 0, 'www-data', 0660); },
+  'the web server account\'s' => function () use ($keyPath, $plantedText, $webAccount) { writeKeyFile($keyPath, $plantedText, $webAccount['uid'], 'www-data', 0640); },
+  'a link to a whole key' => function () use ($keyPath, $elsewhereKey) { if (!symlink($elsewhereKey, $keyPath)) testStop('A link could not be made.'); },
+  'a second name of a whole key' => function () use ($keyPath, $plantedText, $SecretLoc) { writeKeyFile($SecretLoc.'/second-name', $plantedText, 0, 'www-data', 0640); if (!link($SecretLoc.'/second-name', $keyPath)) testStop('A second name could not be made.'); },
+  'a folder' => function () use ($keyPath) { makeFolder($keyPath, 0750); });
+$wrongPlantings = array();
+foreach ($plantings as $plantingName => $planting) {
+  $planting();
+  $plantedStatus = nameStatus($keyPath);
+  list ($outcome, $plantedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+  list ($keyWasRead, $readKey, $readId, $readFinding) = readDataKey();
+  list ($rowText, $rowFailed) = describeDataKey(TRUE);
+  if ($outcome !== 'untrusted' or $plantedId !== '' or $outcomeIsJudged !== TRUE or $keyWasRead !== FALSE or $readKey !== '' or $readFinding !== 'untrusted' or nameStatus($keyPath) !== $plantedStatus
+    or $rowText !== 'FAILED, '.$keyPath.' is not a file root alone may change & only www-data\'s group may read, so it is never used & never replaced' or $rowFailed !== TRUE)
+    $wrongPlantings[] = $plantingName.': '.$outcome.' '.$readFinding.' '.$rowText;
+  setAside($keyPath);
+  if (file_exists($SecretLoc.'/second-name')) setAside($SecretLoc.'/second-name'); }
+check('a key\'s file another account may change or read, that is another account\'s, a link, a second name or a folder is untrusted, never read, never replaced & never repaired',
+  $wrongPlantings === array(), implode(' | ', $wrongPlantings));
+$damagedTexts = array(
+  'naming another key' => str_replace('KeyId '.dataKeyId($plantedKey), 'KeyId 0123456789abcdef', $plantedText),
+  'with a key of 31 bytes' => preg_replace('/^Key ([a-f0-9]{62})[a-f0-9]{2}$/m', 'Key $1', $plantedText),
+  'with a space after it' => $plantedText.' ',
+  'without the line that ends PHP' => substr($plantedText, strlen("<?php die(); ?>\n")),
+  'empty' => '',
+  'in capitals' => strtoupper($plantedText));
+$wrongDamage = array();
+foreach ($damagedTexts as $damageName => $damagedText) {
+  writeKeyFile($keyPath, $damagedText, 0, 'www-data', 0640);
+  list ($outcome, $damagedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array(), TRUE);
+  list ($keyWasRead, $readKey, $readId, $readFinding) = readDataKey();
+  list ($rowText) = describeDataKey(TRUE);
+  if ($outcome !== 'damaged' or $keyWasRead !== FALSE or $readFinding !== 'damaged' or (string)file_get_contents($keyPath) !== $damagedText
+    or $rowText !== 'FAILED, '.$keyPath.' is damaged, & it is never replaced. Restore it from a backup') $wrongDamage[] = $damageName.': '.$outcome.' '.$readFinding.' '.$rowText;
+  setAside($keyPath); }
+check('a key\'s file that names another key, holds a key of another size, holds anything more or less, or is not as written is damaged, never read & never replaced',
+  $wrongDamage === array(), implode(' | ', $wrongDamage));
+writeKeyFile($keyPath, $plantedText, 0, 'www-data', 0640);
+chmod($DataRootLoc, 0777);
+list ($outcome, $unreadableId, $notice) = settleDataKeyAsRoot(array(), TRUE);
+list ($keyWasRead, $readKey, $readId, $readFinding) = readDataKey();
+chmod($DataRootLoc, 0755);
+check('a key in a Secrets another account could swap is not read, because what root reads there might not be what is there', $outcome === 'unreadable' && $keyWasRead === FALSE
+  && $readFinding === 'unreadable' && (string)file_get_contents($keyPath) === $plantedText, $outcome.' '.$readFinding);
+list ($keyWasRead, $readKey, $readId, $readFinding) = readDataKey();
+check('& the same key is read where nobody but root can swap it', $keyWasRead === TRUE && $readKey === $plantedKey && $readId === dataKeyId($plantedKey), $readFinding);
+setAside($keyPath);
+if (!rename($madeKeyAside, $keyPath)) testStop('The key that was made could not be put back.');
+list ($outcome, $backId) = settleDataKeyAsRoot(array($madeId), TRUE);
+check('the key that was made, put back, is kept as it was', $outcome === 'kept' && $backId === $madeId && (string)file_get_contents($keyPath) === $madeText, $outcome);
+
+
+// Part 12. Making a key, at the moment something else happens. Each function that makes one is lifted into a namespace of its own, where a
+// stand-in for one call it makes does what the check needs at exactly that moment, & then lets the call go ahead.
+$madeKeyAside = setAside($keyPath);
+$racingKey = random_bytes(32);
+liftFunctionsInto('race', $encryptionCoreFile, array('settleDataKeyAsRoot', 'writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+standInFor('race', array('link'));
+setHooks(array('link' => function ($arguments) use ($keyPath, $racingKey) { writeKeyFile($keyPath, keyFileText($racingKey), 0, 'www-data', 0640); }));
+list ($outcome, $racedId, $notice, $outcomeIsJudged) = race\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+check('a key another command made a moment before this one took the name is the key, & the one this command made is let go & leaves nothing behind', $outcome === 'kept'
+  && $racedId === dataKeyId($racingKey) && $notice === '' && $outcomeIsJudged === TRUE && (string)file_get_contents($keyPath) === keyFileText($racingKey)
+  && namesIn($SecretLoc) === array('testapp-data-key.php'), $outcome.' '.$notice.' '.implode(' ', namesIn($SecretLoc)));
+setAside($keyPath);
+liftFunctionsInto('nogroup', $encryptionCoreFile, array('settleDataKeyAsRoot', 'writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+standInFor('nogroup', array('changeOwnerWithoutFollowing'));
+setHooks(array('changeOwnerWithoutFollowing' => function ($arguments) { return array('answer', array(FALSE, 'The group could not be given here.')); }));
+list ($outcome, $noGroupId, $notice, $outcomeIsJudged) = nogroup\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+check('a key whose group could not be given is never put in place, because the web server account could not read it, & its staged copy is gone',
+  $outcome === 'failed' && $noGroupId === '' && $notice === 'The group could not be given here.' && $outcomeIsJudged === TRUE && namesIn($SecretLoc) === array(),
+  $outcome.' '.$notice.' '.implode(' ', namesIn($SecretLoc)));
+liftFunctionsInto('nofill', $encryptionCoreFile, array('settleDataKeyAsRoot', 'writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+standInFor('nofill', array('fwrite'));
+setHooks(array('fwrite' => function ($arguments) { return array('answer', 3); }));
+list ($outcome, $noFillId, $notice, $outcomeIsJudged) = nofill\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+check('& a key that could be written only in part is never put in place either', $outcome === 'failed' && strpos($notice, 'could not be filled') !== FALSE && namesIn($SecretLoc) === array(),
+  $outcome.' '.$notice);
+liftFunctionsInto('nomode', $encryptionCoreFile, array('settleDataKeyAsRoot', 'writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+standInFor('nomode', array('chmod'));
+setHooks(array('chmod' => function ($arguments) { return array('answer', FALSE); }));
+list ($outcome, $noModeId, $notice, $outcomeIsJudged) = nomode\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+check('& nor is one whose mode could not be set, in a Secrets root alone may change', $outcome === 'failed' && strpos($notice, 'The mode of a new copy beside') === 0
+  && $outcomeIsJudged === TRUE && namesIn($SecretLoc) === array(), $outcome.' '.$notice);
+liftFunctionsInto('nosync', $encryptionCoreFile, array('settleDataKeyAsRoot', 'writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
+standInFor('nosync', array('fsync', 'link'));
+$syncsBeforeName = -1;
+setHooks(array('link' => function ($arguments, $callNumber) use (&$syncsBeforeName) { if ($callNumber === 1) $syncsBeforeName = (int)($GLOBALS['TestHookCalls']['fsync'] ?? 0); }));
+list ($outcome, $syncedId, $notice, $outcomeIsJudged) = nosync\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+$syncedKeyText = (string)@file_get_contents($keyPath);
+$syncedKeyAside = setAside($keyPath);
+setHooks(array('fsync' => function ($arguments) { return array('answer', FALSE); }));
+list ($unsyncedOutcome, $unsyncedId, $unsyncedNotice, $unsyncedJudged) = nosync\settleDataKeyAsRoot(array(), TRUE);
+setHooks(array());
+check('a key is on the disk before it is given its name, & one the disk would not take is never put in place', $outcome === 'made' && $outcomeIsJudged === TRUE
+  && $syncsBeforeName === 1 && $syncedKeyText !== '' && strpos($syncedKeyText, 'KeyId '.$syncedId."\n") !== FALSE && $unsyncedOutcome === 'failed'
+  && strpos($unsyncedNotice, 'could not be filled') !== FALSE && $unsyncedJudged === TRUE && namesIn($SecretLoc) === array(), $outcome.' '.$notice.' '.$unsyncedOutcome.' '.$unsyncedNotice);
+if (!rename($madeKeyAside, $keyPath)) testStop('The key that was made could not be put back.');
+check('nothing was ever logged as an error by the core', count(preg_grep('/^ERROR!!! /', $TestLog)) === 0, implode("\n", $TestLog));
+
+finish('test_encryption');

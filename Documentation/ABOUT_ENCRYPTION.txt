@@ -1,0 +1,341 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+COPYRIGHT INFORMATION ...
+HRProprietary Engine, Copyright on 11/28/2026 by Justin Grimes, www.github.com/zelon88
+
+LICENSE INFORMATION ...
+This project is protected by the GNU GPLv3 Open-Source license.
+https://www.gnu.org/licenses/gpl-3.0.html
+
+APPLICATION INFORMATION ...
+The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
+
+FILE INFORMATION ...
+v5.0.0ur.
+This file documents the Encryption Core, which keeps every file a library at the install level holds encrypted with the
+installation's data key. It describes the levels, the data key & where it is kept, the format every encrypted file is written in,
+what each library records, what an upload, a download & a copy do, --storage --encrypt, backing up & restoring, what -v & -fp say,
+& what encryption at the install level does not protect against.
+The Encryption Core is new in HRCloud3 v1.0.2, which changed the Engine to add it, so it carries ur until the Engine takes it.
+For how a library is kept, see ABOUT_STORAGE.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
+
+HARDWARE REQUIREMENTS ...
+This application requires at least a Raspberry Pi Model B+ or greater.
+This application will run on just about any x86 or x64 computer.
+
+DEPENDENCY REQUIREMENTS ...
+PHP's sodium extension, which the Engine's half of the dependency manifest names as PHP Sodium. PHP has carried it since 7.2.
+
+<3 Open-Source
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--About Encryption--
+
+A LIBRARY AT THE INSTALL LEVEL KEEPS EVERY FILE ENCRYPTED. An administrator sets a library's Encryption to install, & from
+then on every file it is given is encrypted before it reaches its disk, & decrypted as it is sent. A user sees nothing
+different, & a page asks for nothing new.
+
+THE ENCRYPTION CORE IS Resources/Engine/Cores/encryptionCore.php. Every file it encrypts is sealed with XChaCha20-Poly1305 from
+PHP's sodium extension, in chunks of 64 KiB that are each sealed & checked on their own, so any part of a file can be read without
+the rest & nothing that was changed is ever handed on as what was stored.
+
+IT PROTECTS A LIBRARY'S DISK, & NOTHING THAT CAN READ THE KEY. A disk taken away, a backup copied off the server, or a library
+on a disk shared with another machine holds nothing readable without the data key. Root & the web server account can read the
+key, so anything that runs as either can read every file. See --What It Does Not Protect--.
+
+THE STORAGE CORE IS THE ONLY CALLER. Every file a user stores passes through the Storage Core, so encrypting there covers every
+upload, download, copy & listing, & nothing else in the Engine ever opens a library.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Levels--
+
+A LIBRARY'S LEVEL IS ITS Encryption SETTING, beside its Kind & its Location. HRCloud3 names the setting $Libraries.
+
+  $Libraries = array(
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),
+    'Vault' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'));
+
+  none          Every file is kept as it was uploaded. The default, & what a library that names no Encryption is.
+  install       Every file is kept encrypted with the installation's data key. A library with any other value is not used,
+                & -v & the log say why.
+
+A LEVEL DECIDES HOW A FILE IS WRITTEN, & NEVER HOW ONE IS READ. A file is read as encrypted wherever its library records the key
+it names, whatever the library's level is now, so a library taken back to none still reads every file it encrypted. Nothing is
+decrypted on the disk by changing a level.
+
+A LIBRARY PUT AT INSTALL KEEPS WHAT IT HOLDS AS IT IS, & encrypts only what it is given from then on. --storage --encrypt
+encrypts what it already holds. See --Encrypting What A Library Holds--.
+
+A FILE'S NAME IS NEVER ENCRYPTED. Its contents are. A folder's names, a file's name, its size to within a few bytes & when it
+was last changed can be read from the disk.
+
+A LIBRARY AT INSTALL IS NEVER WRITTEN UNENCRYPTED. Where the Encryption Core, PHP's sodium extension or the data key is not
+there, every upload & copy into it is answered unavailable, & error 53000 or 53001 says why, & every other library still works.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The Data Key--
+
+THE DATA KEY IS A FILE OF ITS OWN IN SECRETS, beside the install secret, named for the application's identity from its
+contract, as <slug>-data-key.php. HRCloud3's is /DATA/HRCloud3/Secrets/hrcloud3-data-key.php.
+
+  <?php die(); ?>
+  HRProprietary data key 1
+  KeyId 0123456789abcdef
+  Key <64 hexadecimal digits>
+
+  The first line ends PHP, so a web server that ever ran the file would send nothing. It is read as text, & never run.
+  KeyId names the key. It is made from the key with BLAKE2b, keyed by the key itself, so it says which key a file needs &
+  nothing of the key, & a key damaged since it was made no longer matches it.
+  Key is 32 random bytes.
+
+IT IS NEVER THE INSTALL SECRET. The kernel replaces an install secret it cannot use, & --rotate-secret replaces it on purpose,
+& either would make every encrypted file unreadable if it were the key. Neither ever touches the data key.
+
+-fp MAKES IT, & ONLY -fp. Root makes it once Secrets has its role, root's, the web server account's group & 0750, beside the
+install secret. It is written empty under a name of its own, given the web server account's group & 0640 & judged, & only then
+filled, through a handle compared with what was judged, handed to the disk with fsync() where PHP has it, from 8.1, & given its name
+with link(), which never replaces anything. A key another -fp made a moment before is the key. The web server account reads it, &
+changes nothing.
+
+IT IS NEVER REPLACED. A key that is there & cannot be used, because another account could have written it, it cannot be read,
+or it is damaged, is error 53003 & is left exactly as it is, because it may be the only copy. Restore it from a backup.
+A key whose group or mode is not root:<web server account> 0640 is given them back by -fp, & what it holds is never touched.
+
+IT IS USED ONLY WHERE IT IS ROOT'S ALONE. The key is read only where it is a plain file with one name, root owns it, no account
+but root may change it & no account outside its group may reach it, so a key another account planted is never used.
+
+-fp MAKES NO KEY WHERE A LIBRARY NEEDS ANOTHER. Before it makes one, root asks the web server account which keys the libraries
+record, with --storage --keys, because root never reads inside a library. A library that records a key that is not here is
+error 53002, & nothing is made, because a new key could never read what the old one encrypted, & files encrypted with two keys
+could never be read from one. A record that cannot be read makes no key either. See --Backing Up & Restoring--.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The File Format--
+
+AN ENCRYPTED FILE IS A HEADER OF 128 BYTES, THEN ITS CHUNKS. Every number is little endian.
+
+  Offset   Bytes   What it is
+  0        8       HRPCRYPT
+  8        1       The format's version, 1.
+  9        1       The domain, which says what seals the file's key. 1 is the installation's data key.
+  10       2       Zero, kept for later.
+  12       4       The chunk size, 65536.
+  16       8       The length of what was stored.
+  24       8       The data key's identifier.
+  32       16      The random prefix of every chunk's nonce.
+  48       24      The random nonce the file's key was sealed with.
+  72       48      The file's key, sealed by the data key.
+  120      8       Zero, kept for later.
+
+EACH FILE HAS A KEY OF ITS OWN. 32 random bytes, sealed with XChaCha20-Poly1305 by the data key, with the first 48 bytes of the
+header bound to the seal, so a header whose length, prefix or key identifier was changed opens no key at all.
+
+EACH CHUNK IS 64 KiB OF WHAT WAS STORED, sealed with XChaCha20-Poly1305 by the file's key, & followed by its 16 byte tag. The last
+chunk holds what is left, & a file of nothing holds one chunk of nothing, so a file cut down to its header is never taken for
+an empty one. Each chunk's nonce is the file's random prefix & the chunk's index, so a chunk moved anywhere else in its file does
+not open, & each is bound to the BLAKE2b-256 of the whole header & to whether it is the last, so a file cut short at the end of
+a chunk, given chunks it never had, or given another file's header, does not open either.
+
+A FILE OF N BYTES TAKES 128 + N + 16 FOR EVERY CHUNK, so 144 bytes for an empty one & 0.025% more for a large one.
+
+A FILE IS TAKEN FOR AN ENCRYPTED ONE ONLY WHERE ALL OF THIS HOLDS: its header is in this format, every byte kept for later is zero,
+it is exactly the size a file of the length it names takes, & it names a key its library records. One that names such a key &
+is not that size is damaged. Anything else is plain, & is read & sent as exactly what was stored, so a file a user stored that
+happens to begin as one does, or one another installation encrypted, is that user's file as it was.
+
+NOTHING THAT DOES NOT OPEN IS EVER HANDED ON. A chunk is opened, & so checked, before any of it is written. A file that is damaged,
+or needs a key that is not the data key here, is answered unavailable & is a warning naming it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What Each Library Records--
+
+EVERY LIBRARY RECORDS WHICH DATA KEYS ITS FILES NEED, in Encryption, in its own folder at its top, .hrcloud3 for HRCloud3, which
+no user may name. It is one line for each key, as KeyId 0123456789abcdef. A personal library keeps the folder at its top too,
+beside the folder of each account's space.
+
+A KEY IS RECORDED BEFORE ANYTHING IT ENCRYPTS IS PUT IN PLACE, by an upload, a copy & --storage --encrypt, & the record is on the
+disk first, where PHP has fsync(), from 8.1. A record that cannot be written is error 53005, & nothing is written to the library. So
+every encrypted file a library holds names a key it records.
+
+THE RECORD SAYS WHICH FILES ARE ENCRYPTED. A file is read as encrypted only where its library records the key it names. A library
+that records no key holds nothing encrypted, so its files are never opened to be measured. A record that cannot be read leaves
+every file of its library unavailable, because nothing could say which of them are encrypted, & is a warning. So does an
+Encryption Core or a sodium extension that is not there where a library records a key, which is error 53000, so a file the
+data key encrypted is never sent or copied as though it were what was stored.
+
+THE RECORD TRAVELS WITH THE LIBRARY, so a backup of a library carries it, & -fp reads it before it makes a data key.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Reading & Writing--
+
+AN UPLOAD IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, into the space's incoming folder, & is put in place once it is
+whole, as every upload is. What was uploaded never reaches the library's disk unencrypted, & where PHP kept it is taken away as
+soon as it is encrypted rather than when the request ends. It is measured against the quota & the reserve as the size it takes
+once it is encrypted.
+
+A DOWNLOAD IS DECRYPTED AS IT IS SENT. Its length, its Content-Length & a range are each what the user stored. Only the chunks a
+range needs are read, & the chunk it begins in must open before anything is sent, so a file damaged there is answered
+unavailable. A chunk further on that does not open ends the download there, because its status has already been sent, & is a
+warning, & what came before it was whole.
+
+A LISTING & THE TRASH SAY THE SIZE THE USER STORED, which each encrypted file's header says.
+
+A COPY IS ENCRYPTED OR DECRYPTED AS IT GOES.
+  Into a library at install       A plain file is encrypted. A file the data key encrypted is copied as it is.
+  Into any other library          A file the data key encrypted is decrypted. A plain file is copied as it is.
+  A file that cannot be read      Damaged, or needing another key, stops the copy, & it is never put in place.
+
+A RENAME, A MOVE, DELETING, RESTORING & EMPTYING THE TRASH NEVER OPEN A FILE, because each stays in its library, & each works
+on encrypted files exactly as on any other. What the trash holds is encrypted as what the tree holds is.
+
+SPEED. On the machine HRCloud3 v1.0.2 was tested on, a file of 256 MB was encrypted from its disk to its disk at about 800 MB a
+second & decrypted at about 700, where the loop that sends a plain file ran at about 140. Each chunk the core is done with is
+shredded with sodium_memzero(), which overwrites it in one call, & the byte by byte purge the plain loop runs takes about half a
+millisecond for every 64 KiB, twelve times what sealing it takes. A browser's connection is almost always slower than either.
+See ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Encrypting What A Library Holds--
+
+  sudo php cloudCore.php --storage --encrypt            Every library at the install level.
+  sudo php cloudCore.php --storage --encrypt Vault      The library Vault, which must be at the install level.
+
+IT ASKS FIRST, because a file it encrypts can be read only with the data key. -y answers in advance. Root hands it to the web server
+account, because every library is that account's, as it hands --account over, & prints what it says.
+
+EVERY FILE IN EVERY SPACE IS ENCRYPTED, its trash included, & nothing else is touched. A file is encrypted into a folder made for it
+in the space's incoming folder, whose name ends .encrypting, from a handle compared with its name by device & inode, & read again once
+it is encrypted, so a file that grew, shrank or changed is never taken for the one that was encrypted. Then where the file is, & which
+file its copy is, are recorded beside the copy, in Record.json, & the file is renamed aside into that folder, which is one step, &
+compared again, & the encrypted copy is given its name, & the time it was last changed, & the file set aside, the record & the folder
+are taken away.
+
+IT HOLDS NO LOCK ON A FILE, so a page may ask for one at any moment. A download in the moment a file is set aside is answered
+missing, & one a moment later finds it. What a page does to a file while it is encrypted stands. A file a page changed, moved or
+deleted is left as the page left it, a file a page put at its name is put back where it was found, & each is tried again next time.
+A file whose name a page took in the moment it was set aside is encrypted all the same, & put beside that name under a numbered one,
+& is a warning. A file the trash held whose entry was deleted forever in that moment is let go. A file from a folder the trash held,
+where that folder was put back or deleted forever in that moment, which leave the same behind, is put in the trash as an entry of its
+own, & is a warning. Nothing is ever replaced.
+
+A RUN THAT STOPS LOSES NOTHING, whether it is interrupted, killed or loses its power. The copy & the record are on the disk before the
+file is set aside, & the sweep never takes a folder whose name ends .encrypting. Before the next run walks a space, it puts back what a
+run that stopped left set aside there, from the record, or sees that the copy had already taken the file's place & lets the file go,
+as that run would have. A sweep does the same, at once where no run holds the lock, & otherwise for a folder a day old, which no run
+still working could be using. Each file put back is a warning, & a line the run prints. One that could not be put back is error
+53006, which names where it is. It is left where it is, with its record, for the next run or sweep to try again, & for an
+administrator to move by hand.
+
+ON PHP 8.0, WHICH HAS NO fsync(), the disk writes a copy when it chooses, so a power cut in the moments after a file is encrypted can
+leave its copy empty where the file it took the place of is gone. Run --storage --encrypt on PHP 8.1 or later.
+
+IN A SHARED LIBRARY, WHO ADDED A FILE IS RECORDED AGAIN FOR THE ENCRYPTED COPY, which is a file of its own, so who may delete it
+forever is as it was.
+
+WHAT IS PASSED OVER IS NAMED, & LEFT AS IT WAS.
+  A file with a second name         Encrypting one name would leave the other as it was.
+  A file that changed               It is tried again next time.
+  A damaged encrypted file          A file the data key encrypted that is not whole.
+  A folder on another disk          Something mounted inside a library is never walked.
+
+ONE RUNS AT A TIME, because it holds a lock on Libraries/encrypting.lock, whose name no library can have. It stops where the disk
+would keep less than --Storage Reserve--, & says so. A file already encrypted is counted & left, so a run that was stopped is
+finished by running it again.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Backing Up & Restoring--
+
+BACK UP THE DATA KEY WITH THE LIBRARIES, & KEEP IT APART FROM THEM. Nothing a library at the install level holds can be read
+without it, & a backup that holds both gives both away. -v names the key's identifier, which every file it encrypted carries,
+so the right backup of the key can be found for a library.
+
+RESTORING ON ANOTHER SERVER. Restore the libraries & the data key, & run -fp, which keeps the key & gives it back its group &
+mode. Restore the libraries without the key, & -fp makes none, & error 53002 names the library & the key it needs, until the key
+is restored.
+
+STARTING AGAIN WITHOUT A KEY. Where the key is lost for good, so is what it encrypted. To let -fp make a new key, take each
+library's Encryption record away by hand. Its encrypted files are then read as exactly what is stored, which is of no use to
+anybody, & can be deleted through a page.
+
+THE INSTALL SECRET IS NOT NEEDED TO READ A FILE. A restored installation that makes a new install secret ends every session, &
+reads every encrypted file.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What -v & -fp Say--
+
+-v NAMES THE ENCRYPTION CORE WITH THE ENGINE'S OTHER CORES, AS  Encryption Core  OK, 5.0.0ur, & SAYS IN Libraries WHICH LIBRARIES
+ARE ENCRYPTED & WHERE THE DATA KEY IS.
+
+  Libraries
+    Drive                       OK, personal, made on first use at /DATA/HRCloud3/Libraries/Drive
+    Vault                       OK, personal, encrypted, /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on
+    Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
+    Trash                       Emptied after 30 day(s)
+
+  A library at the install level on the disk Secrets is on says so, because a copy of that disk carries the key & the files.
+  A library at the install level where the Encryption Core or sodium is unavailable fails.
+  The data key fails where it is missing & a library is at the install level, where it cannot be used, & where its mode or group
+  is wrong. Only root & the web server account may look in Secrets, so for any other account it is not judged.
+
+-fp SAYS WHAT IT DID WITH THE KEY, after the install secret.
+
+  Data key made in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it. Back it up with the libraries.
+  Data key in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it.
+  Data key NOT made. The library Vault needs the key 0123456789abcdef. Restore it from the backup that holds it.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What It Does Not Protect--
+
+ENCRYPTION AT THE INSTALL LEVEL PROTECTS A DISK, NOT A SERVER. These are its limits, stated as plainly as what it does.
+
+  The same disk           A library kept in the data location is on the disk Secrets is on, so a copy of that disk carries the key &
+                          the files. Keep an encrypted library on a disk of its own, with a Location of its own, & -v says which share
+                          one with the key.
+  Root                    Root reads the key, & so every file.
+  The web server account  It reads the key for every download, so anything that runs as it, such as a web shell, reads every file.
+  Memory                  A chunk & a file's key are in the web server's memory while they are used, & are shredded the moment they
+                          are not. ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md says what that buys & what it does not.
+  Names & sizes           A file's name, its folder's names, its size to within a few bytes & when it was changed are not encrypted.
+  An upload in flight     PHP keeps an upload in its temporary folder unencrypted until it is encrypted. Put that folder on a disk
+                          no copy is taken of.
+  One key at a time       Secrets holds one data key, so files two keys encrypted can never both be read. -fp refuses to make the
+                          second.
+  Moving a file           A file is not bound to its name or its library, so whoever can write the disk can swap two encrypted files,
+                          or put an older copy of one back. Each opens as what it is.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--For An Application--
+
+AN APPLICATION KEEPS ITS LIBRARIES ENCRYPTED with these, beside what ABOUT_STORAGE.txt says it offers libraries with.
+
+  $RequiredEncryptionCoreVersion = 'v5.0.0ur';   In its entry point, as every Engine core is pinned exactly.
+  'Encryption' => 'install'                       In a library's settings, in the setting StorageLibraries names.
+
+AN APPLICATION THAT PINS NO ENCRYPTION CORE OFFERS NO ENCRYPTION, & a library its administrator puts at install is never written.
+
+THE ENGINE LOADS IT ITSELF, with loadEncryptionCore(), wherever a library needs it, & -fp settles the data key with
+settleDataKeyForRepair(). An application calls none of it, & a page asks for nothing new.
+
+ERROR BLOCK 53000 THROUGH 53019 IS THE ENCRYPTION CORE'S. See ERROR_DESCRIPTIONS.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What It Does Not Do Yet--
+
+  The user level    A key of each user's own, sealed with what only they know, so that the server alone cannot read their files.
+                    The header's domain is kept for it.
+  Recovery          A way back to a user level key a user forgot.
+  Names             Encrypting a file's name & its folders' names.
+  Decrypting        A command that decrypts what a library holds back to plain files. Copying each into a library at none does.
+  Rotating          Encrypting every file with a new data key.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -81,7 +81,16 @@ WHAT IS HERE.
                                      names, folders, ranges, the libraries an administrator lists & every one refused, spaces &
                                      who may write them, links that lead out of a space, nothing replaced, copies, the quota &
                                      the reserve, the trash & a tampered record, who added what to a shared library & who
-                                     may delete it forever, sweeps, removals, a request's fields & -v.
+                                     may delete it forever, sweeps, removals, a request's fields & -v. From HRCloud3 v1.0.2,
+                                     libraries at the install level: the record of the keys each needs, an upload encrypted,
+                                     a file read & copied in & out, & --storage --encrypt, with a page changing, taking,
+                                     swapping or deleting a file at the moment it is encrypted, a run killed or stopped at
+                                     each moment that matters, & what it left put back by the next run & by a sweep.
+  test_encryption-cli.php            The Encryption Core, from HRCloud3 v1.0.2: the format, read back by an opener of the
+                                     suite's own, files of every length that matters, ranges, a file damaged, cut, spliced or
+                                     swapped, what a stored file is taken for, short reads, shredding, & the data key made,
+                                     kept, repaired & refused in a Secrets the suite makes, with another command taking the
+                                     name, or a group or a mode not given, at the moment that matters.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -95,7 +104,7 @@ test_quarantine-cli.php, HRProtect's suite of that name with a section of the En
 Engine's own, from v4.3.2. test_identity-cli.php is the Engine's own, from v4.3.3. test_depends-cli.php &
 test_contract-cli.php are the Engine's own, from v4.3.4. test_pages-cli.php & test_storage-cli.php are the Engine's own, from
 v5.0.0, HRCloud3's suites for the Page & Storage Cores, & no example of the kit carries either core yet. test_limits-cli.php is
-the Engine's own, from v5.0.0.
+the Engine's own, from v5.0.0. test_encryption-cli.php is HRCloud3's suite for the Encryption Core, from its v1.0.2.
 
 
 WHAT HAS BEEN RUN.
@@ -156,9 +165,9 @@ Nothing here has been run on a machine that matters.
 HRCLOUD3'S OWN.
 
   test_hrcloud3-cli.php              HRCloud3's acceptance test, from v0.9.8. test_starter-cli.php held to HRCloud3's contract: it
-                                     installs HRCloud3, runs --config --repair, -v, -h, an --app argument & -fp, manages an account
-                                     from --add to --remove, & runs strict contract mode. From v0.9.9 it sends the loader web
-                                     requests through php-cgi as the web server account, with mail handed to a stand-in in the
+                                     installs HRCloud3, runs --config --repair, -v, -h, an --app argument & -fp, manages an
+                                     account from --add to --remove, & runs strict contract mode. From v0.9.9 it sends the loader
+                                     web requests through php-cgi as the web server account, with mail handed to a stand-in in the
                                      scratch folder: the sign in page, signing in, home, settings, changing the address & the
                                      password, the provenance log, the component markers & a base interface of the wrong version.
                                      From v1.0.0 it asks the loader every library action as a page's script does, multipart
@@ -166,16 +175,48 @@ HRCLOUD3'S OWN.
                                      library everyone writes. It checks the sweep, the repair of an older config.php, a library
                                      that cannot be used, removing an account's spaces & the interfaces settings offers. From
                                      v1.0.1 it checks that -fp takes away the folder v1.0.0 kept ScanCore in, & sweeps every
-                                     session with -c now. It reads every version it checks from the tree, the kernel's, the
-                                     Engine's & each core's among them from v1.0.1, so a release changes it only where its checks
-                                     change. It installs, so it runs inside contained-install.sh, from the root of the HRCloud3
-                                     tree.
+                                     session with -c now. From v1.0.2 it checks the data key -fp makes & keeps, & keeps a library
+                                     at the install level: uploads, a listing, downloads whole & by range, copies in & out, a
+                                     damaged file, --storage --encrypt & --storage --keys as root, & -fp refusing to make a key
+                                     while a library needs the one set aside. It reads every version it checks from the tree, the
+                                     kernel's, the Engine's & each core's among them from v1.0.1, so a release changes it only
+                                     where its checks change. It installs, so it runs inside contained-install.sh, from the root
+                                     of the HRCloud3 tree.
 
     cd /path/to/HRCloud3
     sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+From the root of the HRCloud3 v1.0.2 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
+  test_hrcloud3-cli.php              157 checks, every one passed, inside contained-install.sh. Thirteen planted faults in the
+                                     Engine & the Storage Core, twelve of which failed it. The one left, the records of the keys
+                                     counted read whatever --storage --keys exits with, changes nothing, because it prints that
+                                     they were read only where it exits 0. Its first run failed 1 check, which expected the
+                                     install secret to be named for HRCloud3's identity, as the data key is, & not for its name.
+  test_encryption-cli.php            68 checks, every one passed, inside contained.sh. Thirty one planted faults in the Encryption
+                                     Core, thirty of which failed it. One, a key placed where its mode could not be set, survived
+                                     its first draft, which now holds a check for it. The one left lets a chunk past the last
+                                     through a bound, & that chunk is refused all the same, because nothing of it opens. Two more,
+                                     a key never handed to the disk & one the disk would not take given its name all the same,
+                                     each failed it.
+  test_storage-cli.php               149 checks, every one passed, inside contained.sh. Forty planted faults in what the Storage
+                                     Core does with encryption, each failed it. Eight survived its first draft, which now holds a
+                                     check for each: another key's file copied into a library at the install level, a file
+                                     swapped for one of the same size & time, a file set aside where a change was already seen,
+                                     a key that failed its own sanity check used, a copy made without the Encryption Core, a half
+                                     encrypted upload left behind, & a file set aside whose size or second name was not compared.
+                                     Thirty six more, planted once a run of --storage --encrypt that stops was made to lose
+                                     nothing, each failed it, among them a sweep that takes a folder a file is set aside in, a
+                                     file set aside without a record, a damaged record read, a file from a folder the trash held
+                                     let go, & a run that puts nothing back. Two survived its first draft, which now holds a check
+                                     for each: a copy the disk would not take used all the same, & a folder on the way back to a
+                                     file joined to the rest, & a link in it followed. Two of its runs are killed with SIGKILL in
+                                     a process of their own, at the moment a file is set aside & at the moment its copy takes its
+                                     name, & the next run finishes each.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, test_install-cli.php inside contained-install.sh,
+  1,522 checks with test_storage-cli.php's & test_encryption-cli.php's.
 
 From the root of the HRCloud3 v1.0.1 tree, on canon v5.0.1, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_hrcloud3-cli.php              128 checks, every one passed, inside contained-install.sh. Three planted faults, each failed

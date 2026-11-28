@@ -143,14 +143,20 @@ $MarkPageComponents = FALSE;
 // /   the web server account's to be written. It is never in the data location, the installation, the
 // /   document root or a folder the operating system keeps its own files in, & never holds one of them.
 // /   A library taken off this list or renamed keeps its files where they are, & nobody reaches them.
+// /   Encryption is none, which keeps each file as it was uploaded, or install, which keeps each file
+// /   encrypted with the data key -fp makes in Secrets, & decrypts it as it is downloaded. A library
+// /   put at install keeps what it already holds as it is until  sudo php cloudCore.php --storage --encrypt
+// /   encrypts it. Back the data key up with the libraries, because nothing it encrypts can be read
+// /   without it. A file's name is never encrypted. Default is none.
 // /   A library that cannot be used is left out & the log says why. Where none can be, a personal
 // /   library named Drive is used.
 // /   Run  php cloudCore.php -v  to see each library & whether it can be used.
 // /   Requires --Enable Authentication--.
-// /   Default is a personal library named Drive & a shared library named Shared that admins write.
+// /   Default is a personal library named Drive & a shared library named Shared that admins write, &
+// /   neither is encrypted.
 $Libraries = array(
-  'Drive' => array('Kind' => 'personal', 'Location' => ''),
-  'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins'));
+  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),
+  'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none'));
 // /  --Trash Lifetime--
 // /   The days something deleted stays in a library's trash, where it can be put back, before it is
 // /   taken away for good. Set it to 0 to keep the trash until it is emptied.

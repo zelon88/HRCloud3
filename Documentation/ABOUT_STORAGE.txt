@@ -10,11 +10,12 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.0.0.
+v5.0.0ur.
 This file documents the Storage Core, which keeps what signed in users store in libraries an administrator names. It describes a
 library, a user's space in one, the names a request may use, what a page may ask a library for & what it is answered, a download,
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
-The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release.
+The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release. From HRCloud3 v1.0.2 a library may keep
+every file encrypted, which ABOUT_ENCRYPTION.txt documents.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -36,7 +37,7 @@ shared library is one tree every signed in user reads, & which admins, everyone 
 
 THE STORAGE CORE IS THE ONLY PART OF THE ENGINE THAT REACHES A LIBRARY. It is
 Resources/Engine/Cores/storageCore.php. Every file a user stores is listed, read, written, moved &
-deleted through it, so a later layer, such as encryption, sits in one place & covers everything.
+deleted through it, so encryption, from HRCloud3 v1.0.2, sits in one place & covers everything.
 
 A FILE LEAVES ONLY AS IT IS SENT. A library is never inside the document root or the hosted location,
 & a download is read from the library & written to the browser as it is sent. Nothing a user stores
@@ -59,13 +60,15 @@ AN ADMINISTRATOR LISTS EACH LIBRARY IN THE SETTING StorageLibraries NAMES, by it
 settings. HRCloud3 names $Libraries.
 
   $Libraries = array(
-    'Drive' => array('Kind' => 'personal', 'Location' => ''),
-    'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins'));
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),
+    'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none'));
 
   Name          1 to 32 letters, digits, dashes & underscores, beginning with a letter or a digit. A page shows it as it is written.
   Kind          personal, where each user has a space no other user reaches, or shared, which every signed in user reads.
   Location      Empty, which keeps the library in Libraries in the data location, or the absolute path of a folder of its own.
   Writers       A shared library's only. admins, everyone or none. Default is admins.
+  Encryption    none, which keeps each file as it was uploaded, or install, which keeps each encrypted with the data key, from
+                HRCloud3 v1.0.2. Default is none. See ABOUT_ENCRYPTION.txt.
 
 A LIBRARY WITH NO LOCATION IS KEPT IN THE DATA LOCATION, in Libraries, beside Accounts & Users. -fp
 makes Libraries & gives it to the web server account, & the library is made inside it the first time
@@ -124,6 +127,10 @@ THE LIBRARY'S OWN FOLDER IS NEVER A USER'S. It is never listed, entered or named
 nobody may make, upload, copy, move, rename or restore anything to that name at its top. A name is
 compared with its case folded, because a disk that ignores case, such as one shared from Windows, would
 open the folder by any spelling of its name. Without PHP's mbstring, only the case of ASCII is folded.
+
+EVERY LIBRARY KEEPS ITS OWN FOLDER FOR WHICH DATA KEYS ITS FILES NEED, from HRCloud3 v1.0.2. A library at
+the install level records them in Encryption there, & a personal library makes the folder at its top,
+beside its spaces, the first time it encrypts a file. See ABOUT_ENCRYPTION.txt.
 
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
@@ -282,6 +289,10 @@ OUTPUT COMPRESSION IS TURNED OFF FOR A DOWNLOAD, & every buffer PHP holds is let
 compressed part of a file is not the part a range asked for, & a buffer would hold a whole file in memory.
 The Engine's PHP drop-in turns zlib.output_compression on for pages, & this undoes it for a file.
 
+AN ENCRYPTED FILE IS DECRYPTED AS IT IS SENT, from HRCloud3 v1.0.2, & its length & every range are what its user
+stored. A file that cannot be read, because it is damaged or needs a data key that is not here, is answered
+unavailable. See ABOUT_ENCRYPTION.txt.
+
 HRCLOUD3'S FILES PAGE DOWNLOADS THROUGH A FRAME. HRC3-Files.js posts a form into a frame of its own, so
 the browser saves the file as it arrives, & a refused download answers in the frame, where the script
 reads why. The answer escapes every character HTML gives meaning to, so a frame shows it as text.
@@ -297,6 +308,10 @@ for a file has it renamed into place instead, where nothing had the name a momen
 
 EVERY UPLOAD OF A REQUEST IS MEASURED FIRST, together, against the quota & the storage reserve, &
 nothing is kept where they would not allow all of it.
+
+AN UPLOAD TO A LIBRARY AT THE INSTALL LEVEL IS ENCRYPTED AS IT IS TAKEN FROM WHERE PHP KEPT IT, from HRCloud3
+v1.0.2, & is measured as the size it takes once it is encrypted. A copy is encrypted or decrypted as it goes
+from one library to another. See ABOUT_ENCRYPTION.txt.
 
 PHP DECIDES HOW LARGE AN UPLOAD MAY BE, by upload_max_filesize & post_max_size, which the Engine's PHP
 drop-in sets. A request larger than post_max_size arrives with no fields at all, so a page checks a
@@ -329,7 +344,9 @@ A SWEEP RUNS AT MOST ONCE IN TEN MINUTES, from a web request served as the web s
 account sweep does, & takes every trash entry older than its lifetime, judged by its record, & anything
 left in an incoming folder for a day, which is an upload or a copy that never finished. The time of the
 last sweep is Libraries/swept, & a sweep holds a lock on it, so two requests never sweep at once. Root
-never sweeps a library, because a library is the web server account's.
+never sweeps a library, because a library is the web server account's. From HRCloud3 v1.0.2, a folder
+in an incoming folder whose name ends .encrypting is never taken. --storage --encrypt sets a file aside
+in one, & the sweep puts back what a run that stopped left there instead. See ABOUT_ENCRYPTION.txt.
 
 THE ENGINE'S SESSION SWEEP NEVER REACHES A LIBRARY. It sweeps Sessions, & --File Deletion Age Threshold--
 decides how long a session's files live there. A library's files are kept until their user deletes them.
@@ -377,13 +394,16 @@ IN A SECTION OF ITS OWN, Libraries, after the interfaces.
     Drive                       OK, personal, /DATA/HRCloud3/Libraries/Drive
     Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared
     Archive                     OK, shared, nobody writes, /srv/archive
+    Vault                       OK, personal, encrypted, /srv/vault
     Media                       FAILED, /srv/media is not www-data's, & must be for it to be written
     System                      FAILED, its location /etc/hrcloud3 is in /etc, where the operating system keeps its own files
+    Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
     Trash                       Emptied after 30 day(s)
 
 A library is OK where its folder is there & is the web server account's, & is made on first use where
 it is kept in the data location & nobody has opened it yet. A shared library nobody writes need only be
-there. A library that cannot be used says why, after every library that can.
+there. A library that cannot be used says why, after every library that can. A library at the install level
+says it is encrypted, & the data key has a row of its own, from HRCloud3 v1.0.2, which ABOUT_ENCRYPTION.txt describes.
 
 A FAILED LIBRARY IS COUNTED AS A FAILED CHECK. -v reads the same settings a request reads, & neither
 warns, logs nor makes anything, because -v changes nothing. Where accounts are off, Libraries is named
@@ -396,7 +416,8 @@ with the features that are installed & switched off, because a library is kept f
 AN APPLICATION OFFERS LIBRARIES with these, in its contract & its entry point.
 
   $EngineEnableStorage = TRUE;                   In its contract. The Engine's default is FALSE.
-  $RequiredStorageCoreVersion = 'v5.0.0';        In its entry point, as every Engine core is pinned exactly.
+  $RequiredStorageCoreVersion = 'v5.0.0ur';      In its entry point, as every Engine core is pinned exactly.
+  $RequiredEncryptionCoreVersion = 'v5.0.0ur';   In its entry point, where it keeps a library encrypted. See ABOUT_ENCRYPTION.txt.
   'LibraryLoc' => 'web'                          In $EngineManagedLocations, so -fp makes Libraries & gives it to the web server account.
   'LibraryLocation' => 'LibraryLoc'              In $EngineSettingNames. The Engine names $LibraryLoc as it starts.
   'StorageLibraries' => '<its setting>'          In $EngineSettingNames, the setting that lists its libraries.
@@ -419,8 +440,8 @@ answers. See CREATING_INTERFACES.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What It Does Not Do Yet--
 
-  Encryption      A file is kept as it was uploaded. Encrypting it, with a key its user holds, is HRCloud3's next step, &
-                  sits in the Storage Core, which every file passes through.
+  Encryption      A library at the install level keeps every file encrypted with the installation's data key, from HRCloud3
+                  v1.0.2. A key of each user's own is HRCloud3's next step. See ABOUT_ENCRYPTION.txt.
   Sharing         A file is shared by putting it in a shared library. A link to one file, or a share with one other user,
                   is a later step.
   Versions        A file is never replaced, so there is no older copy to keep. A user who changes a file uploads it again,

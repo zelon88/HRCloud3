@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.1.
+v1.0.2.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,22 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 11/28/2026
+v1.0.2 - Encrypted libraries, kept by a new Engine core.
+
+-v1.0.2.
+-New Encryption Core, Resources/Engine/Cores/encryptionCore.php (v5.0.0ur). A library at the install level keeps every file encrypted with XChaCha20-Poly1305 from PHP's sodium extension.
+-New Encryption library setting, none or install. Drive & Shared stay none by default.
+-New data key, a file of its own in Secrets beside the install secret. -fp makes it & never replaces it, & makes none where a library records another. --rotate-secret never touches it.
+-Uploads are encrypted as they are taken from PHP. Downloads are decrypted as they are sent, with Range support. Copies are encrypted or decrypted as they go.
+-New --storage --encrypt, which encrypts what a library already holds, & --storage --keys, which -fp reads. Root hands both to the web server account.
+-A run of --storage --encrypt that is stopped, or loses its power, loses nothing. The next run or a sweep puts back what it set aside.
+-Storage Core & Engine v5.0.0ur. PHP Sodium is in the Engine's half of the dependency manifest, not yet audited.
+-Errors 53000 to 53006 & the encryption warnings are documented.
+-New ABOUT_ENCRYPTION.txt. New test_encryption-cli.php. test_storage-cli.php & test_hrcloud3-cli.php cover encrypted libraries.
+-hrconvert2-approvals.py records the Encryption subsystem with the application.
 
 --------------------
 COMMIT 11/27/2026

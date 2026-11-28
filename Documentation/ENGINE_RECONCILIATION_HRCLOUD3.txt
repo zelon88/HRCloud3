@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.1.
+v1.0.2.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with no change of HRCloud3's. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,8 +92,115 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.0.1 changes nothing. Every file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines
-in the two documents above, so comparing the tree against canon shows only those.
+v1.0.2 changes the Engine to add encryption at rest, at the install level, as entered first below. v1.0.1 changed nothing.
+Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+THE ENCRYPTION CORE. NEW IN v1.0.2. Resources/Engine/Cores/encryptionCore.php, v5.0.0ur.
+  What. A Core that keeps every file a library at the install level holds encrypted, with XChaCha20-Poly1305 from PHP's
+  sodium extension. A file is a header of 128 bytes, HRPCRYPT, a version, a domain, the chunk size, the length, the data
+  key's identifier, a nonce prefix, a wrap nonce & the file's own random key sealed by the data key with the header's
+  first 48 bytes bound, then chunks of 64 KiB, each sealed by the file's key with the prefix & its index as its nonce &
+  the BLAKE2b-256 of the header & a last flag bound. A file of nothing holds one sealed chunk of nothing. A file is taken
+  for an encrypted one only where its header is whole, every reserved byte is zero, its size is exactly what its length
+  takes & its library records the key it names, so a user's file that begins as one does is read as what it is. Any
+  part of a file is decrypted without the rest, so a Range opens only the chunks it needs, & no chunk that does not
+  open is handed on. The data key is a file of its own in Secrets, <slug>-data-key.php, root:<web group> 0640, beside
+  the install secret & never it, so the kernel's replacement of a secret & --rotate-secret leave every file readable.
+  Its identifier is a keyed BLAKE2b of the key, so a damaged key is told from a whole one. -fp makes it through the
+  kernel's writeFileWithoutFollowing(), changeOwnerWithoutFollowing(), openFileWithoutFollowing(), an fsync() where
+  PHP has it, from 8.1, & a link() that never replaces, only in a Secrets that has its role, & never replaces one that
+  is there, so no power cut can leave its name holding nothing after files it encrypted are kept. It is read only
+  where it is a plain file with one name that root owns & no other account may change or, outside its group, reach.
+  Why. Step 4 of HRCloud3's rebuild, which Justin scoped on 11/28/2026: PHP's sodium, the install level first, the core,
+  the format, every write encrypted, decryption while streaming with Range, a level per library & a root command that
+  encrypts existing files. Contents only. Justin chose a data key of its own in Secrets over the install secret, which
+  the kernel may replace, & -fp refusing a new key where a library records an older one. The user level, recovery &
+  names are later steps, & the header's domain is kept for the user level.
+  Memory. Each chunk buffer is shredded with sodium_memzero() before the purge, by shredEncryptionBytes(). The byte by
+  byte loop of purgeSensitiveMemory() costs 0.48 ms for 64 KiB on the test machine, twelve times what sealing it costs,
+  & copies a buffer another variable shares before it overwrites the copy. sodium_memzero() overwrites in place in one
+  call where nothing else holds the buffer, & leaves the variable NULL, so the purge each function ends with still runs
+  & finds nothing. A shared buffer is shredded where its last holder lets it go. Proposed for the kernel, not made here:
+  purgeSensitiveMemory() could do the same for every string where sodium is loaded, & the plain download, which purges
+  each 64 KiB chunk byte by byte, would go from about 140 to several hundred MB a second,
+  as the core's own loops, measured on a file of 256 MB, run at 700 to 800.
+  Errors. 53000 to 53019 are proposed for it, after the Storage Core's 52000 block. 53000 to 53006 are raised.
+  The reference application. HRConvert2 offers no libraries & pins no Encryption Core, so nothing loads it & no -fp
+  step, -v row or help line appears for it.
+  Seen working. test_encryption-cli.php, new, 67 checks, reads every file the core writes again with an opener of its own,
+  written from ABOUT_ENCRYPTION.txt alone. Of 31 faults planted in the core, 30 failed it, & the one left lets a chunk past the
+  last through a bound, which is refused all the same. test_storage-cli.php, 130 checks, encrypts libraries in place while a
+  stand-in changes, takes, swaps or deletes the file at the moment that matters, & 40 faults planted in what the Storage Core
+  does with encryption each failed it. test_hrcloud3-cli.php, 157 checks, uploads to, downloads from & copies out of a library
+  at the install level through php-cgi, & 12 of 13 faults planted in the Engine & the Storage Core failed it. A browser
+  drives the Files page over Drive & a shared library at the install level, 84 of 84, & leaves every file encrypted on the
+  disk. Each fault that survived a first draft has a check of its own now.
+
+storageCore.php, v5.0.0ur, in v1.0.2.
+  A library's settings take Encryption, none or install, & its record & every space carry it as Level, & every space
+  carries KeyRecord, Encryption in the library's own folder at its top, which a personal library now keeps too. Each
+  library records there which data keys its files need, before anything a key encrypts is put in place, & a file is read
+  as encrypted only where its library records the key it names. An upload to a library at the install level is encrypted
+  from where PHP kept it into Incoming, & PHP's copy is taken away at once. A download decrypts as it sends, with Range
+  on what was stored, & checks the chunk it begins in before any header. A listing & the trash give the size that was
+  stored. A copy encrypts into a library at the install level & decrypts into any other. --storage --encrypt encrypts
+  what a library holds without a lock: each file is encrypted into a folder made for it in Incoming, from a handle
+  compared by device & inode, read again, renamed aside into that folder, compared again, & its copy given its name with
+  link(), which never replaces, & a file a page changed meanwhile goes back as it was. The sweep judges Incoming by when
+  each entry last changed, & the folder changed a moment before, so neither the file set aside nor its copy, which is
+  given the file's time, can be swept while either is there.
+  Fixed before delivery, critical. A run killed, interrupted or cut off by the power between setting a file aside &
+  putting its copy in place left the user's only copy in Incoming, unlogged, & the sweep took it a day later, & a
+  power cut soon after a file was converted could leave its copy unwritten with the original gone. Now each folder is
+  named .encrypting, which sweepStorageFolders() never takes, the copy is fsync()ed, & recordEncryptingOrigin() writes
+  Record.json, fsync()ed, naming where the file goes back to & the copy's device & inode, before the file is set
+  aside. recoverEncryptingFolders() puts back what a stopped run left, or lets the file go where the copy is found
+  under its name, from the next run before it walks a space, & from the sweep, through sweptStorageSpaces() &
+  recoverSweptStorage(), at once where no run holds the lock & otherwise a day on. 53006 no longer says a sweep takes
+  the file, because none does, & the record stays beside a file that could not be put back, so it is tried again.
+  returnStoredFile() no longer lets go a file from a folder the trash held whose entry went, because a restore &
+  deleting forever leave the same behind, & puts it in the trash as an entry of its own. A file the trash held as Item
+  is still let go, because a restore answers missing while it is set aside. The data key & each library's record of
+  keys are fsync()ed too. fsync() is PHP 8.1's, so on 8.0 none of it is. Seen working: the real root command, killed
+  with SIGKILL 80 times over 60,000 files, 4 times with a file set aside, lost nothing, & every file opened whole,
+  with its own time, by an opener written from the format alone.
+  -v says which libraries are encrypted, which share a disk with the key, & how the key stands. A file that cannot be
+  read, because it is damaged or needs another key, is answered unavailable, an answer every page already knows, so no
+  interface changes, & the log says which it was. A record of the keys that cannot be read, or an Encryption Core that
+  cannot be loaded where a library records a key, leaves every file of its library unavailable, & its listing as it
+  was, so nothing encrypted is ever sent as what was stored. No function's signature changed. storeUploadedFile(),
+  copyStorageFile() & copyStorageTree() keep theirs, & storeUploadedFileAt(), copyStorageFileAt() &
+  copyStorageTreeAt() take what a file is written with. New storageKeyRecordPath(), readStorageKeyIds(),
+  recordStorageKeyId(), storageEncryptionIsLoaded(), storageDataKey(), storedFileLength(), storageWriteEncryption(),
+  encryptStorageUpload(), prepareStoredFileRead(), storageCopyBytes(), storageCopyEncryption(), returnStoredFile(),
+  placeEncryptedStoredFile(), encryptStoredFile(), encryptStorageFolder(), storageLibrarySpaces(),
+  encryptStorageSpace(), encryptStorageLibraries(), printStorageKeyRecords(), describeStorageLibrary(),
+  storageEntryIsEncrypting(), encryptingNameIsWhole(), recordEncryptingOrigin(), readEncryptingRecord(),
+  recoverEncryptingFolder(), recoverEncryptingFolders(), sweptStorageSpaces() & recoverSweptStorage(). sweepStorage()
+  & sweepStorageFolders() keep their signatures.
+  The reference application. A library with no Encryption is at none, so nothing changes for one that offers libraries
+  & sets none, & HRConvert2 offers none.
+
+engine.php, v5.0.0ur, in v1.0.2.
+  encryptionIsOffered() & loadEncryptionCore(), which tries the core once in a process, because the Storage Core asks
+  for it for every file it lists or sends. -v names the Encryption Core where it is offered. listEnginePins() names
+  EncryptionCoreVersion. -fp settles the data key after the install secret, with settleDataKeyForRepair(), which asks
+  the web server account which keys the libraries record through recordedStorageKeyIds(), because root never reads
+  inside a library. New --storage --encrypt & --storage --keys, root's & the web server account's, which root hands to
+  that account as it hands --account over, with runEngineStorageCommand(). The help lists --storage where encryption is
+  offered, & engineSubOptionOwners() names --encrypt & --keys. getAcceptedEngineManifest() pins depends.php v5.0.0ur.
+  The web server account runs --storage with a secret of its own, as it runs --workflow --discard-staged, because the
+  kernel's list of commands granted the install secret is unchanged, so what it logs is in its own temporary folder.
+  Proposed: the kernel grants --storage the install secret, as it grants --account, so what --encrypt logs is in the
+  application's log. Left plain, because the kernel is canon's & nothing --storage does needs the secret.
+
+depends.php, the Engine's half, v5.0.0ur, in v1.0.2.
+  PHP Sodium, a php-extension, not Required, in a new Encryption subsystem. Documentation/DEPENDENCY_APPROVALS.txt holds
+  its record, NOT YET AUDITED.
+
+Build/hrconvert2-approvals.py, v4.3.4ur, in v1.0.2.
+  APPLICATION_SUBSYSTEMS names Encryption, so PHP Sodium's record is the application's. See the note below on --refresh.
+
 
 WHAT CANON TOOK, AT v5.0.0. Every change v0.9.9 & v1.0.0 made to the Engine, entered below as it was made, is
 canon's own from v5.0.0 & stamped v5.0.0. Canon took them with these differences, which HRCloud3 now carries:
@@ -238,9 +345,16 @@ DOCUMENTS & TESTS.
   In v1.0.0, new ABOUT_STORAGE.txt, v4.3.4ur, & Build/Tests/test_storage-cli.php. ABOUT_MANAGED_LOCATIONS.txt
   names Libraries, & the four documents above describe the Storage Core. ERROR_DESCRIPTIONS.txt gains 52000,
   its reservation & WARNINGS ABOUT LIBRARIES.
+  In v1.0.2, new ABOUT_ENCRYPTION.txt, v5.0.0ur, & Build/Tests/test_encryption-cli.php. ABOUT_STORAGE.txt is v5.0.0ur.
+  ABOUT_COMMAND_LINE_ARGUMENTS.txt, v3.7.8ur, names --storage, ABOUT_COMPONENTS.txt, v3.8.8ur, the Encryption Core,
+  ABOUT_ENGINE_CONTRACT.txt, v3.8.9ur, $RequiredEncryptionCoreVersion, ABOUT_MANAGED_LOCATIONS.txt, v4.0.1ur, the data
+  key in Secrets, & ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md, which carries no stamp, how a chunk is shredded.
+  ERROR_DESCRIPTIONS.txt, v3.9.7ur, gains 53000 to 53006, their reservation & WARNINGS ABOUT ENCRYPTION.
+  DEPENDENCY_APPROVALS.txt, v4.3.4ur, gains PHP Sodium. test_storage-cli.php & test_hrcloud3-cli.php cover encrypted
+  libraries, & Build/Tests/README.txt names test_encryption-cli.php & what test_storage-cli.php covers from v1.0.2.
 
 STILL TO PROPOSE. Each is entered here in the build that makes it.
-  Encryption at rest, inside the Storage Core, which every file passes through, with a key each user holds.
+  Encryption at the user level, with a key each user holds, & a way back to it. The header's domain is kept for it.
   A file shared by a link, or with one other user.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -338,6 +452,15 @@ an application ships, & reports CANNOT BUILD where there is none, which fails th
 says. HRCloud3 ships none, as the kit's Starter ships none, so --build --pins exits 1 for both with every other pin
 matching. HRCloud3's pins for v1.0.1 were moved until it reported nothing else. Left to the HRProprietary
 conversation: a pin whose file the application does not ship could be reported apart, & leave the check passing.
+
+THE APPROVALS TOOL EMPTIES A PIPELINE'S RECORD WHERE THE APPLICATION'S MANIFEST DOES NOT NAME ITS TOOLS. Met in v1.0.2.
+hrconvert2-approvals.py --refresh rewrites every pipeline's DEPENDENCY_APPROVALS.txt from the manifest, keeping only the
+answers for dependencies the manifest still gives that pipeline. HRCloud3 carries canon's pipelines & accepts none, so its
+application manifest names none of their tools, & a refresh run in its tree took from 27 pipeline records the section of
+every tool it holds, FFMPEG's ADOPTED approval among them. HRCloud3 put every one back from v1.0.1 at once, & wrote
+Documentation's record alone with the tool's own functions. Nothing was lost. Proposed: a refresh leaves a record alone,
+& says so, where the manifest gives its pipeline no dependency the record names, or refreshes only the record it is
+pointed at. Left plain, because it is canon's.
 
 A RELEASE THAT RETIRES CODE IS REFUSED WHERE IT IS UNPACKED OVER THE HOSTED LOCATION. Met in v1.0.1.
 codeMissingFromTree() holds every PHP file an installation keeps in Resources & UI against the tree -fp would
