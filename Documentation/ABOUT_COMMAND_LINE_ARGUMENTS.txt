@@ -140,8 +140,8 @@ code that root then runs. To correct anything, run -fp instead.
   --pipeline <argument>       Inspect & verify the installed pipelines.
   --workflow <argument>       List, check, export, install & remove workflows.
   --account <argument>        List, add, confirm, disable, enable & remove accounts, set a role or a new password.
-  --storage --encrypt         Encrypt what the libraries at the install level hold. From HRCloud3 v1.0.2.
-  --storage --encrypt <name>  Encrypt what one library at the install level holds.
+  --storage --encrypt         Encrypt what the libraries at the install or the user level hold. From HRCloud3 v1.0.2.
+  --storage --encrypt <name>  Encrypt what one library at the install or the user level holds.
   --storage --keys            Print which data keys the libraries record their files need.
   --build --pins              Check every version pin against what ships. A developer step.
   --build --pins --write      Rewrite every version pin that differs from what ships.
@@ -434,9 +434,12 @@ so an administrator may prepare accounts before turning them on.
   --account --admin <username>             Make an account an administrator's.
   --account --user <username>              Make an account an ordinary user's.
   --account --password <username>          Give an account a new password, show it once, & end
-                                           every sign in made with the old one.
+                                           every sign in made with the old one. From HRCloud3
+                                           v1.0.3 it locks the account's encryption keys first,
+                                           & the user's recovery key unlocks them.
   --account --remove <username>            Remove an account & every file its user kept. Asks
-                                           first, naming the account, & -y answers yes.
+                                           first, naming the account, & -y answers yes. From
+                                           HRCloud3 v1.0.3 its encryption keys go with it.
 
 An action is written with two dashes, & every one but --list is followed by the username of an
 account. A command that is missing either says which, & shows the form to type. An action written
@@ -457,7 +460,10 @@ Requires the Storage Core & the Encryption Core, & an application that keeps its
 
   --storage --encrypt                      Encrypt every file the libraries at the install level hold, their trash
                                            included, with the data key -fp made. Asks first, & -y answers yes.
-  --storage --encrypt <library>            The same, for one library, which must be at the install level.
+                                           From HRCloud3 v1.0.3 the libraries at the user level too, with the data
+                                           key, because no user's key is here, keeping every file a user's own key
+                                           sealed as it is. Each user's page seals the rest with their key.
+  --storage --encrypt <library>            The same, for one library, which must be at the install or the user level.
   --storage --keys                         Print which data keys each library records its files need, one to a
                                            line, & whether every record could be read. -fp runs it, & root runs it
                                            to learn which backup of the key a library needs. It asks nothing.
@@ -468,7 +474,9 @@ file, so it may run while pages are used, & one run at a time is allowed. Every 
 file it encrypts without replacing anything, every file it passes over is named with why, & a file already encrypted is
 counted & left, so a run that stopped is finished by running it again. A run that stopped, or was stopped, loses nothing,
 & the next run puts back each file it left set aside before it walks the space, & names it, as PUT BACK. It exits 0 when
-every file is encrypted & nothing was passed over, & 1 when anything was left as it was.
+every file is encrypted & nothing was passed over, & 1 when anything was left as it was. From HRCloud3 v1.0.3 it takes each
+space's own lock before it walks the space, waiting where a user's page is sealing it, & a space whose lock or whose record
+of its user's keys cannot be had is PASSED OVER, & named.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

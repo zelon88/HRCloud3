@@ -1,6 +1,6 @@
 <?php
 // HRProprietary Engine v5.0.0ur. The unit suite of the Encryption Core, held to every rule ABOUT_ENCRYPTION.txt says it has, from
-// HRCloud3 v1.0.2.
+// HRCloud3 v1.0.2, & from HRCloud3 v1.0.3 to every rule it says a user's own key, its recovery key & the keys a sign in keeps have.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_encryption-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -13,6 +13,8 @@
 // still caught. It makes a data location & a Secrets in the scratch folder, as -fp makes them, & has the core make, keep, repair & refuse
 // a data key there, & lifts the two functions that make one into namespaces, where a stand-in makes the moment another command takes
 // the name, or a group cannot be given, happen exactly when it must.
+// From HRCloud3 v1.0.3 it makes users' keys, wraps them under passwords, recovery keys & sign ins, writes recovery keys as text & reads
+// them back, & encrypts files again under another key, & opens each with sodium alone, from what ABOUT_ENCRYPTION.txt says, as it opens files.
 // It removes nothing itself. What the core removes is what it made, beneath the scratch folder.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -48,7 +50,9 @@ liftFunctions($tree.'/Resources/Kernel/kernel.php', array('writeFileWithoutFollo
 liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationName', 'engineApplicationSlug'), array());
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
-  'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'repairDataKeyAsRoot', 'settleDataKeyAsRoot', 'describeDataKey'), array());
+  'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'repairDataKeyAsRoot', 'settleDataKeyAsRoot', 'describeDataKey', 'userKeysAreAvailable',
+  'reencryptFileStream', 'userKeyCost', 'makeUserKey', 'passwordWrapKey', 'wrapUserKey', 'unwrapUserKey', 'recoveryKeyText', 'makeRecoveryKey', 'readRecoveryKey', 'sealUserKey', 'openSealedUserKey',
+  'wrapKeyRing', 'openKeyRing'), array());
 liftFunctions($encryptionCoreFile, array('writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
 
 // Opens what the core wrote as ABOUT_ENCRYPTION.txt describes the format, with sodium & nothing of the core's. Gives back what the file holds,
@@ -192,9 +196,9 @@ function logHolds($expectedText) {
 check('the format is HRPCRYPT, version 1, domain 1, a header of 128 bytes & chunks of 64 KiB sealed with 16 bytes each, & a file key sealed in 48',
   encryptionFormat() === array('Magic' => 'HRPCRYPT', 'Version' => 1, 'Domain' => 1, 'HeaderBytes' => 128, 'ChunkBytes' => 65536, 'TagBytes' => 16, 'SealedBytes' => 48), json_encode(encryptionFormat()));
 check('PHP\'s sodium extension offers here every function the core is made of', encryptionIsAvailable() === TRUE);
-check('a library is at none or install, as those are written, & at nothing else', encryptionLevelIsUsable('none') === TRUE && encryptionLevelIsUsable('install') === TRUE
-  && encryptionLevelIsUsable('user') === FALSE && encryptionLevelIsUsable('Install') === FALSE && encryptionLevelIsUsable('') === FALSE && encryptionLevelIsUsable(TRUE) === FALSE
-  && encryptionLevelIsUsable(array('install')) === FALSE);
+check('a library is at none, install or user, as those are written, & at nothing else', encryptionLevelIsUsable('none') === TRUE && encryptionLevelIsUsable('install') === TRUE
+  && encryptionLevelIsUsable('user') === TRUE && encryptionLevelIsUsable('Install') === FALSE && encryptionLevelIsUsable('User') === FALSE && encryptionLevelIsUsable('') === FALSE
+  && encryptionLevelIsUsable(TRUE) === FALSE && encryptionLevelIsUsable(array('install')) === FALSE);
 $expectedSizes = array(0 => 144, 1 => 145, 65535 => 65679, 65536 => 65680, 65537 => 65697, 131072 => 131232, 131073 => 131249, 200000 => 200192);
 $wrongSizes = array();
 foreach ($expectedSizes as $plainSize => $expectedSize) if (encryptedFileBytes($plainSize) !== $expectedSize) $wrongSizes[] = $plainSize.' takes '.encryptedFileBytes($plainSize);
@@ -580,6 +584,138 @@ check('a key is on the disk before it is given its name, & one the disk would no
   && $syncsBeforeName === 1 && $syncedKeyText !== '' && strpos($syncedKeyText, 'KeyId '.$syncedId."\n") !== FALSE && $unsyncedOutcome === 'failed'
   && strpos($unsyncedNotice, 'could not be filled') !== FALSE && $unsyncedJudged === TRUE && namesIn($SecretLoc) === array(), $outcome.' '.$notice.' '.$unsyncedOutcome.' '.$unsyncedNotice);
 if (!rename($madeKeyAside, $keyPath)) testStop('The key that was made could not be put back.');
+// Part 13. A user's own key, from HRCloud3 v1.0.3. It is wrapped under their password with Argon2id, sealed for their recovery key, & kept by a
+// sign in for the key its page holds, & each is opened here with sodium alone, as ABOUT_ENCRYPTION.txt says, as well as with the core.
+check('PHP\'s sodium extension offers here everything a user\'s key needs', userKeysAreAvailable() === TRUE);
+list ($firstMade, $firstUserKey, $firstUserId) = makeUserKey();
+list ($secondMade, $secondUserKey, $secondUserId) = makeUserKey();
+check('a user\'s key is 32 random bytes, named as a data key is named', $firstMade === TRUE && strlen($firstUserKey) === 32 && $firstUserId === dataKeyId($firstUserKey)
+  && $secondMade === TRUE && $secondUserKey !== $firstUserKey && $secondUserId !== $firstUserId);
+$userCost = userKeyCost();
+$userSalt = bin2hex(random_bytes(16));
+list ($wrapKeyMade, $wrapKey) = passwordWrapKey('correct horse battery staple', $userSalt, $userCost);
+list ($againMade, $againKey) = passwordWrapKey('correct horse battery staple', $userSalt, $userCost);
+list ($otherSaltMade, $otherSaltKey) = passwordWrapKey('correct horse battery staple', bin2hex(random_bytes(16)), $userCost);
+list ($otherPasswordMade, $otherPasswordKey) = passwordWrapKey('correct horse battery stapler', $userSalt, $userCost);
+$independentWrapKey = sodium_crypto_pwhash(32, 'correct horse battery staple', hex2bin($userSalt), SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE, SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+check('what wraps a user\'s key is Argon2id of their password & a salt of the account\'s own, at libsodium\'s interactive cost, & only the same password & salt make it again',
+  $userCost === SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE.':'.SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE && $wrapKeyMade === TRUE && $wrapKey === $independentWrapKey && $againKey === $wrapKey
+  && $otherSaltMade === TRUE && $otherSaltKey !== $wrapKey && $otherPasswordMade === TRUE && $otherPasswordKey !== $wrapKey, $userCost);
+$refusedCosts = array();
+foreach (array('1:'.SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE, SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE.':8192',
+  SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE.':'.intdiv(SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE, 2), '11:67108864', '2:2147483648', '2-67108864', '', '02:67108864x') as $refusedCost)
+  if (passwordWrapKey('correct horse battery staple', $userSalt, $refusedCost)[0] !== FALSE) $refusedCosts[] = $refusedCost;
+check('a cost below libsodium\'s interactive floor, past what it allows or not as the core writes it, a salt that is not 16 bytes & an empty password are refused, so a record changed on the disk cannot weaken a wrap',
+  count($refusedCosts) === 0 && passwordWrapKey('correct horse battery staple', substr($userSalt, 2), $userCost)[0] === FALSE && passwordWrapKey('correct horse battery staple', strtoupper($userSalt), $userCost)[0] === FALSE
+  && passwordWrapKey('', $userSalt, $userCost)[0] === FALSE, implode(' ', $refusedCosts));
+$userWrap = wrapUserKey($firstUserKey, $firstUserId, $wrapKey);
+$independentlyUnwrapped = (strlen($userWrap) === 144) ? sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr(hex2bin($userWrap), 24), 'HRProprietary user key 1|'.$firstUserId, substr(hex2bin($userWrap), 0, 24), $wrapKey) : FALSE;
+check('a user\'s key is wrapped with XChaCha20-Poly1305 under a random nonce, its identifier bound to the seal, as 144 hexadecimal digits, & two wraps of it differ',
+  strlen($userWrap) === 144 && ctype_xdigit($userWrap) && $independentlyUnwrapped === $firstUserKey && wrapUserKey($firstUserKey, $firstUserId, $wrapKey) !== $userWrap);
+check('a wrapped key opens only with what wrapped it & under its own identifier, & a wrap with one byte changed opens nothing', unwrapUserKey($userWrap, $firstUserId, $wrapKey) === array(TRUE, $firstUserKey)
+  && unwrapUserKey($userWrap, $firstUserId, $otherPasswordKey) === array(FALSE, '') && unwrapUserKey($userWrap, $secondUserId, $wrapKey) === array(FALSE, '')
+  && unwrapUserKey(bin2hex(flipByte(hex2bin($userWrap), 40)), $firstUserId, $wrapKey) === array(FALSE, '') && unwrapUserKey(strtoupper($userWrap), $firstUserId, $wrapKey) === array(FALSE, '')
+  && wrapUserKey($firstUserKey, $secondUserId, $wrapKey) !== '' && unwrapUserKey(wrapUserKey($firstUserKey, $secondUserId, $wrapKey), $secondUserId, $wrapKey) === array(FALSE, ''));
+// A key holding both a 0 & a 1 is used, so the look-alikes typed for them are tried every time the suite runs.
+for ($recoveryTries = 0; $recoveryTries < 200; $recoveryTries++) {
+  list ($recoveryMade, $recoveryText, $recoveryPublic) = makeRecoveryKey();
+  if (strpos($recoveryText, '0') !== FALSE && strpos($recoveryText, '1') !== FALSE) break; }
+list ($recoveryRead, $recoverySecret, $recoveryReadPublic) = readRecoveryKey($recoveryText);
+$crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+$independentBits = '';
+foreach (str_split($recoverySecret.substr(sodium_crypto_generichash($recoverySecret, '', 32), 0, 2)) as $recoveryByte) $independentBits .= str_pad(decbin(ord($recoveryByte)), 8, '0', STR_PAD_LEFT);
+$independentText = '';
+foreach (str_split(str_pad($independentBits, 275, '0'), 5) as $fiveBits) $independentText .= $crockford[bindec($fiveBits)];
+check('a recovery key is an X25519 key pair, written as its 32 secret bytes & 2 of a BLAKE2b check in Crockford\'s base32, eleven groups of five joined by dashes, & the account keeps only the public half',
+  $recoveryMade === TRUE && preg_match('/^[0-9A-HJKMNP-TV-Z]{5}(?:-[0-9A-HJKMNP-TV-Z]{5}){10}$/D', $recoveryText) === 1 && $recoveryRead === TRUE && strlen($recoverySecret) === 32
+  && $recoveryReadPublic === $recoveryPublic && $recoveryPublic === bin2hex(sodium_crypto_scalarmult_base($recoverySecret)) && str_replace('-', '', $recoveryText) === $independentText
+  && recoveryKeyText($recoverySecret) === $recoveryText, $recoveryText);
+$typedBack = strtolower(str_replace('-', ' ', $recoveryText));
+$lookAlikes = strtr($recoveryText, array('0' => 'O', '1' => 'l'));
+$otherLookAlike = strtr($recoveryText, array('1' => 'I'));
+$mistyped = $recoveryText;
+$mistyped[7] = ($mistyped[7] === 'A') ? 'B' : 'A';
+// The last character carries the last 2 bits of the check & 3 more that are always 0, so setting one of those changes no byte.
+$lastChanged = substr($recoveryText, 0, -1).$crockford[strpos($crockford, $recoveryText[64]) | 1];
+check('a recovery key typed back is read whatever its case & spacing, with O read as 0 & I or L as 1, & one with a character wrong, too long, too short or with a character outside the alphabet is refused',
+  $lookAlikes !== $recoveryText && $otherLookAlike !== $recoveryText && readRecoveryKey($otherLookAlike)[2] === $recoveryPublic
+  && readRecoveryKey($typedBack)[2] === $recoveryPublic && readRecoveryKey($lookAlikes)[2] === $recoveryPublic && readRecoveryKey($mistyped) === array(FALSE, '', '')
+  && readRecoveryKey($lastChanged) === array(FALSE, '', '') && readRecoveryKey($recoveryText.'-0') === array(FALSE, '', '') && readRecoveryKey(substr($recoveryText, 6)) === array(FALSE, '', '')
+  && readRecoveryKey(str_replace('-', 'U', $recoveryText)) === array(FALSE, '', '') && readRecoveryKey(array($recoveryText)) === array(FALSE, '', ''));
+$userSeal = sealUserKey($firstUserKey, $recoveryPublic);
+$independentSeal = (strlen($userSeal) === 160) ? sodium_crypto_box_seal_open(hex2bin($userSeal), sodium_crypto_box_keypair_from_secretkey_and_publickey($recoverySecret, hex2bin($recoveryPublic))) : FALSE;
+list ($otherRecoveryMade, $otherRecoveryText, $otherRecoveryPublic) = makeRecoveryKey();
+list ($otherRecoveryRead, $otherRecoverySecret) = readRecoveryKey($otherRecoveryText);
+check('a user\'s key is sealed for a recovery key with libsodium\'s sealed box, which only the recovery key\'s secret half opens, & only as the key its identifier names', strlen($userSeal) === 160
+  && $independentSeal === $firstUserKey && openSealedUserKey($userSeal, $recoverySecret, $recoveryPublic, $firstUserId) === array(TRUE, $firstUserKey)
+  && openSealedUserKey($userSeal, $otherRecoverySecret, $otherRecoveryPublic, $firstUserId) === array(FALSE, '') && openSealedUserKey($userSeal, $recoverySecret, $recoveryPublic, $secondUserId) === array(FALSE, '')
+  && openSealedUserKey(bin2hex(flipByte(hex2bin($userSeal), 50)), $recoverySecret, $recoveryPublic, $firstUserId) === array(FALSE, '') && sealUserKey($firstUserKey, 'nothing') === '');
+$ringSecret = bin2hex(random_bytes(32));
+$ringSignIn = bin2hex(random_bytes(16));
+$keyRing = wrapKeyRing(array($secondUserId => $secondUserKey, $firstUserId => $firstUserKey), $ringSecret, $ringSignIn);
+$ringBytes = hex2bin($keyRing);
+$independentRing = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($ringBytes, 24), 'HRProprietary sign-in key ring 1|'.$ringSignIn, substr($ringBytes, 0, 24),
+  sodium_crypto_generichash('HRProprietary sign-in key ring 1', hex2bin($ringSecret), 32));
+check('the keys a sign in keeps are each identifier\'s 8 bytes & its key, in order, sealed with XChaCha20-Poly1305 under BLAKE2b of the page\'s secret, keyed by it, with the sign in bound to the seal',
+  $independentRing === hex2bin($secondUserId).$secondUserKey.hex2bin($firstUserId).$firstUserKey && openKeyRing($keyRing, $ringSecret, $ringSignIn) === array(TRUE, array($secondUserId => $secondUserKey, $firstUserId => $firstUserKey)));
+check('they open only for the secret they were wrapped for & the sign in they belong to, & keys changed by a byte, or one key named for another, open none',
+  openKeyRing($keyRing, bin2hex(random_bytes(32)), $ringSignIn) === array(FALSE, array()) && openKeyRing($keyRing, $ringSecret, bin2hex(random_bytes(16))) === array(FALSE, array())
+  && openKeyRing(bin2hex(flipByte($ringBytes, 30)), $ringSecret, $ringSignIn) === array(FALSE, array()) && wrapKeyRing(array($secondUserId => $firstUserKey), $ringSecret, $ringSignIn) === ''
+  && wrapKeyRing(array(), $ringSecret, $ringSignIn) === '' && wrapKeyRing(array($firstUserId => $firstUserKey), 'not a secret', $ringSignIn) === '');
+// A ring sealed by hand, as the core would seal it but for a key under another's identifier, hands back none of its keys.
+$ringKey = sodium_crypto_generichash('HRProprietary sign-in key ring 1', hex2bin($ringSecret), 32);
+$forgedNonce = random_bytes(24);
+$forgedRing = bin2hex($forgedNonce.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(hex2bin($firstUserId).$firstUserKey.hex2bin($secondUserId).$firstUserKey,
+  'HRProprietary sign-in key ring 1|'.$ringSignIn, $forgedNonce, $ringKey));
+$manyKeys = array();
+for ($manyIndex = 0; $manyIndex < 65; $manyIndex++) {
+  list ($manyMade, $manyKey, $manyId) = makeUserKey();
+  $manyKeys[$manyId] = $manyKey; }
+check('a ring whose keys are not each the one its identifier names hands back none, & a ring holds no more than 64 keys', openKeyRing($forgedRing, $ringSecret, $ringSignIn) === array(FALSE, array())
+  && count($manyKeys) === 65 && wrapKeyRing($manyKeys, $ringSecret, $ringSignIn) === '' && wrapKeyRing(array_slice($manyKeys, 0, 64, TRUE), $ringSecret, $ringSignIn) !== '');
+// A file moves from the data key to a user's key one chunk at a time, & is checked as it goes.
+list ($movedDataMade, $movedDataKey, $movedDataId) = makeUserKey();
+$wrongMoves = array();
+foreach (array(0, 1, 65535, 65536, 65537, 200000) as $plainSize) {
+  $plainText = someBytes($plainSize);
+  list ($wasEncrypted, $bytesWritten, $sourceBytes) = encryptText($plainText, $movedDataKey, $movedDataId);
+  $sourceHandle = memoryHandle($sourceBytes);
+  list ($sourceState, $sourceHeader) = classifyEncryptedFile($sourceHandle, strlen($sourceBytes), array($movedDataId));
+  list ($sourceKeyOpened, $sourceFileKey) = openFileKey($sourceHeader, $movedDataKey, $movedDataId);
+  $movedHandle = fopen('php://memory', 'w+b');
+  list ($wasMoved, $movedBytes, $moveIsJudged) = reencryptFileStream($sourceHandle, $sourceHeader, $sourceFileKey, $movedHandle, $firstUserKey, $firstUserId);
+  rewind($movedHandle);
+  $movedText = (string)stream_get_contents($movedHandle);
+  if (!$wasEncrypted or !$wasMoved or !$moveIsJudged or $movedBytes !== encryptedFileBytes($plainSize) or strlen($movedText) !== $movedBytes or openIndependently($movedText, $firstUserKey) !== $plainText
+    or classifyText($movedText, array($firstUserId))[1]['KeyId'] !== $firstUserId or openIndependently($movedText, $movedDataKey) !== NULL or substr($movedText, 24, 16) === substr($sourceBytes, 24, 16)) $wrongMoves[] = $plainSize;
+  fclose($sourceHandle);
+  fclose($movedHandle); }
+check('a file the data key sealed is encrypted again under a user\'s key, with a key & a nonce of its own, at every length that matters, & opens with that key alone', count($wrongMoves) === 0, implode(' ', $wrongMoves));
+list ($wasEncrypted, $bytesWritten, $sourceBytes) = encryptText(someBytes(200000), $movedDataKey, $movedDataId);
+$movingWrong = array();
+foreach (array('second chunk' => 128 + 65552 + 9, 'last chunk' => strlen($sourceBytes) - 3) as $changedPlace => $changedOffset) {
+  $changedHandle = memoryHandle(flipByte($sourceBytes, $changedOffset));
+  list ($changedState, $changedHeader) = classifyEncryptedFile($changedHandle, strlen($sourceBytes), array($movedDataId));
+  list ($changedKeyOpened, $changedFileKey) = openFileKey($changedHeader, $movedDataKey, $movedDataId);
+  $changedTarget = fopen('php://memory', 'w+b');
+  list ($changedMoved, $changedBytes, $changedJudged) = reencryptFileStream($changedHandle, $changedHeader, $changedFileKey, $changedTarget, $firstUserKey, $firstUserId);
+  if ($changedMoved !== FALSE or $changedJudged !== TRUE) $movingWrong[] = $changedPlace;
+  fclose($changedHandle);
+  fclose($changedTarget); }
+$longerHandle = memoryHandle($sourceBytes.'x');
+list ($longerState, $longerHeader) = classifyEncryptedFile($longerHandle, strlen($sourceBytes), array($movedDataId));
+list ($longerKeyOpened, $longerFileKey) = openFileKey($longerHeader, $movedDataKey, $movedDataId);
+$longerTarget = fopen('php://memory', 'w+b');
+list ($longerMoved) = reencryptFileStream($longerHandle, $longerHeader, $longerFileKey, $longerTarget, $firstUserKey, $firstUserId);
+list ($emptyEncrypted, $emptyBytes, $emptySource) = encryptText('', $movedDataKey, $movedDataId);
+$emptyHandle = memoryHandle(flipByte($emptySource, strlen($emptySource) - 3));
+list ($emptyState, $emptyHeader) = classifyEncryptedFile($emptyHandle, strlen($emptySource), array($movedDataId));
+list ($emptyKeyOpened, $emptyFileKey) = openFileKey($emptyHeader, $movedDataKey, $movedDataId);
+list ($emptyMoved) = reencryptFileStream($emptyHandle, $emptyHeader, $emptyFileKey, fopen('php://memory', 'w+b'), $firstUserKey, $firstUserId);
+if ($emptyMoved !== FALSE) $movingWrong[] = 'an empty file\'s only chunk';
+check('a file with a chunk changed, or more than its header says, is never encrypted again as though it were what was stored', count($movingWrong) === 0 && $longerMoved === FALSE
+  && reencryptFileStream(memoryHandle($sourceBytes), array(), '', fopen('php://memory', 'w+b'), $firstUserKey, $firstUserId)[0] === FALSE, implode(' ', $movingWrong));
+
 check('nothing was ever logged as an error by the core', count(preg_grep('/^ERROR!!! /', $TestLog)) === 0, implode("\n", $TestLog));
 
 finish('test_encryption');

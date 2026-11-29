@@ -510,7 +510,7 @@ the half of the dependency manifest it is read from.
     Programs                                      -
     Install type                                  apt
     Package                                       php-cli php-mbstring
-    Minimum version                               8.0
+    Minimum version                               8.1
     Required                                      YES
     Subsystem                                     Core
     License                                       PHP-3.01
@@ -746,7 +746,7 @@ the half of the dependency manifest it is read from.
     License                                       PHP-3.01
     Depends on                                    PHP
     Source                                        https://www.php.net/manual/en/book.sodium.php
-    Purpose                                       Encrypts & decrypts every file a library at the install level keeps. Without it nothing is written to such a library.
+    Purpose                                       Encrypts & decrypts every file a library at the install or the user level keeps, & keeps each user's own key. Without it nothing is written to such a library.
 
   Audit answers. Every one is a judgement a person records here.
     1a Security design is amenable to ours        NOT YET ANSWERED

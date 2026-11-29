@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.0.
+// / v1.0.3.
 // / The Files page: the libraries a signed in user keeps files in, a folder of one, & its trash.
 // / It draws an empty shell, & HRC3-Files.js fills it with what the Engine's Storage Core answers, so a folder of ten thousand
 // / names costs this page nothing & every name a user wrote reaches the page as text & never as markup.
@@ -20,6 +20,8 @@
 // / The dialog's form is never sent. HRC3-Files.js closes the dialog with the button that sent it, once the browser has checked what was
 // / typed. It names about:blank as where it would go, so HRC3-SignIn.js never takes it for one of the page's own posts, which it holds
 // / back while a key is being traded & stamps with the key.
+// / From v1.0.3 it hands the script what a library's level of encryption means, what a locked file is & how far sealing a library at
+// / the user level with its user's key has got, which the script asks for a little at a time while the library is open.
 // / It reads $PageData, $EnginePageState, $InterfaceAssets, $InterfaceToUse, $LanguageToUse, $ColorToUse & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt & Documentation/ABOUT_STORAGE.txt.
 // /
@@ -50,7 +52,9 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
   'confirmEmpty' => $TextConfirmEmpty, 'uploading' => $TextUploading, 'uploadedSome' => $TextUploadedSome, 'uploadedAll' => $TextUploadedAll, 'trashKeeps' => $TextTrashKeeps,
   'trashKeepsForever' => $TextTrashKeepsForever, 'folderCut' => $TextFolderCut, 'sizeUnits' => $TextSizeUnits, 'columnName' => $TextColumnName,
   'columnSize' => $TextColumnSize, 'columnChanged' => $TextColumnChanged, 'columnFrom' => $TextColumnFrom, 'columnDeleted' => $TextColumnDeleted,
-  'filesCaption' => $TextFilesCaption, 'trashCaption' => $TextTrashCaption, 'showTrash' => $TextShowTrash, 'showFiles' => $TextShowFiles);
+  'filesCaption' => $TextFilesCaption, 'trashCaption' => $TextTrashCaption, 'showTrash' => $TextShowTrash, 'showFiles' => $TextShowFiles,
+  'levelInstall' => $TextLibraryLevelInstall, 'levelUser' => $TextLibraryLevelUser, 'locked' => $TextLocked, 'lockedNote' => $TextLockedNote, 'converting' => $TextConverting,
+  'converted' => $TextConverted);
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main hrc3-files' id='hrc3Main'>

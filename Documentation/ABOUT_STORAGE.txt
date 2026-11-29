@@ -68,7 +68,8 @@ settings. HRCloud3 names $Libraries.
   Location      Empty, which keeps the library in Libraries in the data location, or the absolute path of a folder of its own.
   Writers       A shared library's only. admins, everyone or none. Default is admins.
   Encryption    none, which keeps each file as it was uploaded, or install, which keeps each encrypted with the data key, from
-                HRCloud3 v1.0.2. Default is none. See ABOUT_ENCRYPTION.txt.
+                HRCloud3 v1.0.2, or user, which keeps each encrypted with its user's own key, from HRCloud3 v1.0.3, & which only
+                a personal library may be. Default is none. See ABOUT_ENCRYPTION.txt.
 
 A LIBRARY WITH NO LOCATION IS KEPT IN THE DATA LOCATION, in Libraries, beside Accounts & Users. -fp
 makes Libraries & gives it to the web server account, & the library is made inside it the first time
@@ -131,6 +132,11 @@ open the folder by any spelling of its name. Without PHP's mbstring, only the ca
 EVERY LIBRARY KEEPS ITS OWN FOLDER FOR WHICH DATA KEYS ITS FILES NEED, from HRCloud3 v1.0.2. A library at
 the install level records them in Encryption there, & a personal library makes the folder at its top,
 beside its spaces, the first time it encrypts a file. See ABOUT_ENCRYPTION.txt.
+
+A PERSONAL SPACE KEEPS THREE FILES OF ITS OWN BESIDE Files, Trash & Incoming, from HRCloud3 v1.0.3, none
+of which a user can name. Encryption records which of its user's keys its files need. Conversion records
+how far sealing it with its user's key got. Encrypting.lock is the lock whatever encrypts what the space
+holds takes, which a shared library keeps in its own folder at its top. See ABOUT_ENCRYPTION.txt.
 
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
@@ -227,12 +233,14 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageUpload[]              The files of an upload.
 
   Action       Fields it uses                              Answered with
-  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable & Purgeable,
-                                                           UploadLimit, the largest upload PHP takes in bytes or 0, & TrashDays.
-                                                           Purgeable here & below says the user may empty the trash.
-  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size & Modified, Cut, Writable
-                                                           & Purgeable. Folders come first, & a folder of more than 10,000 lists
-                                                           10,000 & is Cut.
+  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable &
+                                                           Level, UploadLimit, the largest upload PHP takes in bytes or 0, &
+                                                           TrashDays. Purgeable here & below says the user may empty the trash.
+  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified & Locked, Cut,
+                                                           Writable, Purgeable, Level & Convert. Folders come first, & a folder of
+                                                           more than 10,000 lists 10,000 & is Cut. Locked says a file is sealed
+                                                           with a key of its user's they cannot open, & Convert that the space is
+                                                           at the user level & holds what its user's key does not seal yet.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
@@ -247,6 +255,11 @@ answered signed-out, never a sign in page, so the script that asked can always r
   restore      Library, TrashId                            restored, & the Name & Folder it was put back under
   purge        Library, TrashId                            purged
   empty        Library                                     emptied, & Count
+  convert      Library                                     converted, & Converted & Failed, how many files were sealed with the
+                                                           user's key & could not be, & More, whether to ask again. disk-full
+                                                           carries the three as well. busy says something else is encrypting
+                                                           the space, so ask again later. From HRCloud3 v1.0.3. See
+                                                           ABOUT_ENCRYPTION.txt.
 
   Every other outcome says what stopped it.
   signed-out          The key signs nobody in.
@@ -264,6 +277,10 @@ answered signed-out, never a sign in page, so the script that asked can always r
   too-large           The upload is larger than PHP takes, or a folder holds more than can be measured.
   upload-failed       The upload did not arrive whole, or could not be put in place.
   unavailable         The library could not be used just now. The log says why.
+  locked              The file, or a file in the folder, is sealed with a key of its user's they cannot open, from HRCloud3
+                      v1.0.3. Their recovery key unlocks it.
+  sign-in-again       The sign in keeps no key that opens the file, or that a write to a library at the user level needs, from
+                      HRCloud3 v1.0.3. Signing in again gives it the user's keys.
 
 EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry & StorageWhenTaken
 are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
@@ -291,7 +308,9 @@ The Engine's PHP drop-in turns zlib.output_compression on for pages, & this undo
 
 AN ENCRYPTED FILE IS DECRYPTED AS IT IS SENT, from HRCloud3 v1.0.2, & its length & every range are what its user
 stored. A file that cannot be read, because it is damaged or needs a data key that is not here, is answered
-unavailable. See ABOUT_ENCRYPTION.txt.
+unavailable. From HRCloud3 v1.0.3 one its user's key sealed is decrypted with the keys their sign in keeps, & one
+sealed with a key they cannot open is answered locked, or sign-in-again where their sign in keeps no key for it.
+See ABOUT_ENCRYPTION.txt.
 
 HRCLOUD3'S FILES PAGE DOWNLOADS THROUGH A FRAME. HRC3-Files.js posts a form into a frame of its own, so
 the browser saves the file as it arrives, & a refused download answers in the frame, where the script
@@ -346,7 +365,9 @@ left in an incoming folder for a day, which is an upload or a copy that never fi
 last sweep is Libraries/swept, & a sweep holds a lock on it, so two requests never sweep at once. Root
 never sweeps a library, because a library is the web server account's. From HRCloud3 v1.0.2, a folder
 in an incoming folder whose name ends .encrypting is never taken. --storage --encrypt sets a file aside
-in one, & the sweep puts back what a run that stopped left there instead. See ABOUT_ENCRYPTION.txt.
+in one, & the sweep puts back what a run that stopped left there instead. From HRCloud3 v1.0.3 a page
+sealing its space with its user's key does too, & the sweep takes each space's own lock first, & where
+it cannot, puts back only what has been there a day. See ABOUT_ENCRYPTION.txt.
 
 THE ENGINE'S SESSION SWEEP NEVER REACHES A LIBRARY. It sweeps Sessions, & --File Deletion Age Threshold--
 decides how long a session's files live there. A library's files are kept until their user deletes them.
@@ -404,6 +425,7 @@ A library is OK where its folder is there & is the web server account's, & is ma
 it is kept in the data location & nobody has opened it yet. A shared library nobody writes need only be
 there. A library that cannot be used says why, after every library that can. A library at the install level
 says it is encrypted, & the data key has a row of its own, from HRCloud3 v1.0.2, which ABOUT_ENCRYPTION.txt describes.
+A library at the user level says it is encrypted with each user's key, from HRCloud3 v1.0.3.
 
 A FAILED LIBRARY IS COUNTED AS A FAILED CHECK. -v reads the same settings a request reads, & neither
 warns, logs nor makes anything, because -v changes nothing. Where accounts are off, Libraries is named
@@ -441,7 +463,8 @@ answers. See CREATING_INTERFACES.txt.
 --What It Does Not Do Yet--
 
   Encryption      A library at the install level keeps every file encrypted with the installation's data key, from HRCloud3
-                  v1.0.2. A key of each user's own is HRCloud3's next step. See ABOUT_ENCRYPTION.txt.
+                  v1.0.2, & a personal library at the user level with each user's own key, from HRCloud3 v1.0.3. A user
+                  choosing for themselves is a later step. See ABOUT_ENCRYPTION.txt.
   Sharing         A file is shared by putting it in a shared library. A link to one file, or a share with one other user,
                   is a later step.
   Versions        A file is never replaced, so there is no older copy to keep. A user who changes a file uploads it again,

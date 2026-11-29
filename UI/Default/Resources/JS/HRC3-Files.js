@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.0.0.
+// / v1.0.3.
 // / The Files page's behavior. filesGui.php draws an empty shell & hands this the strings it shows, & this fills it with what the
 // / Engine's Storage Core answers. The server's half is Resources/Engine/Cores/storageCore.php.
 // / Every request is a form posted by a script to the page's own endpoint, which HRC3-SignIn.js stamps with the page's key, so this
@@ -22,6 +22,10 @@
 // / script wrote asks for it again without the form that drew it. A page that is not signed in is never handed this file's work, because
 // / filesGui.php draws no shell for it.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
+// / From v1.0.3 a library says what its level of encryption means, a file sealed with a key of its user's they cannot open is shown as
+// / locked & is neither downloaded nor copied, & a library at the user level that still holds what its user's key does not seal is
+// / asked to seal it, a little at a time, while it is open, & says how far it has got. Asking stops once the library is closed, & a
+// / library something else is sealing is asked again ten seconds later.
 // / See Documentation/ABOUT_STORAGE.txt.
 // /
 // / <3 Open-Source
@@ -45,6 +49,10 @@ var HRC3Files = {
   frames: 0,
   dialogAction: null,
   language: '',
+  sealing: 0,
+  sealed: 0,
+  sealingLibrary: '',
+  sealingNote: '',
 
   // / Find an element of the page by its id.
   element: function (id) {
@@ -174,6 +182,8 @@ var HRC3Files = {
   // / Go to a library & a folder of it, & list it. remember is push where the user went there, replace where the page began there, & false
   // / where the address already says it, as it does after back & forward.
   open: function (library, folder, remember) {
+    // / Sealing stops where another library is opened, & begins again where its own is opened again. What it said goes with it.
+    if (library !== this.library) { this.sealing++; this.sealingLibrary = ''; this.sealingNote = ''; }
     this.library = library;
     this.folder = folder.slice(0);
     this.view = 'files';
@@ -218,7 +228,10 @@ var HRC3Files = {
     this.element('hrc3FilesTrashToggle').hidden = !this.writable;
     this.element('hrc3FilesTrashToggle').textContent = inTrash ? this.text.showFiles : this.text.showTrash;
     this.element('hrc3FilesEmptyTrash').hidden = !inTrash || !this.purgeable;
-    if (note && library) note.textContent = (library.Kind === 'personal') ? this.text.personal : (library.Writable ? this.text.shared : this.text.sharedReadOnly);
+    var level = '';
+    if (library && library.Level === 'user') level = ' ' + (this.text.levelUser || '');
+    else if (library && library.Level === 'install') level = ' ' + (this.text.levelInstall || '');
+    if (note && library) note.textContent = ((library.Kind === 'personal') ? this.text.personal : (library.Writable ? this.text.shared : this.text.sharedReadOnly)) + level;
   },
 
   // / Write the headings of the list's columns, which a folder & the trash name differently.
@@ -256,17 +269,20 @@ var HRC3Files = {
       opener.setAttribute('aria-label', this.fill(this.text.openFolder, { name: entry.Name }));
       opener.addEventListener('click', function () { self.open(self.library, self.folder.concat([entry.Name]), 'push'); });
     }
+    else if (entry.Locked === true) opener.addEventListener('click', function () { self.sayOutcome('locked'); });
     else opener.addEventListener('click', function () { self.download(entry.Name); });
     nameCell.appendChild(opener);
+    // / A locked file is said to be locked, with why, & is neither downloaded nor copied until its user's recovery key unlocks it.
+    if (entry.Locked === true) nameCell.appendChild(this.lockedBadge());
     sizeCell.textContent = (entry.Kind === 'file') ? this.size(entry.Size) : '';
     changedCell.textContent = this.moment(entry.Modified);
     actions.className = 'hrc3-row-actions';
-    if (entry.Kind === 'file') actions.appendChild(this.rowButton(this.text.download, function () { self.download(entry.Name); }));
+    if (entry.Kind === 'file' && entry.Locked !== true) actions.appendChild(this.rowButton(this.text.download, function () { self.download(entry.Name); }));
     if (this.writable) {
       actions.appendChild(this.rowButton(this.text.rename, function () { self.askRename(entry); }));
       actions.appendChild(this.rowButton(this.text.move, function () { self.askMove(entry); }));
     }
-    if (this.libraries.some(function (library) { return library.Writable; })) actions.appendChild(this.rowButton(this.text.copy, function () { self.askCopy(entry); }));
+    if (entry.Locked !== true && this.libraries.some(function (library) { return library.Writable; })) actions.appendChild(this.rowButton(this.text.copy, function () { self.askCopy(entry); }));
     if (this.writable) actions.appendChild(this.rowButton(this.text.delete, function () { self.askDelete(entry); }));
     actionCell.appendChild(actions);
     sizeCell.className = 'hrc3-number';
@@ -275,6 +291,48 @@ var HRC3Files = {
     row.appendChild(changedCell);
     row.appendChild(actionCell);
     return row;
+  },
+
+  // / Make the mark a locked file carries, which says why it is locked to whoever points at it or reads the page aloud.
+  lockedBadge: function () {
+    var badge = document.createElement('span');
+    badge.className = 'hrc3-locked';
+    badge.textContent = this.text.locked || '';
+    badge.title = this.text.lockedNote || '';
+    badge.setAttribute('aria-label', (this.text.locked || '') + '. ' + (this.text.lockedNote || ''));
+    return badge;
+  },
+
+  // / Ask the library open to seal what it holds with its user's key, a little at a time, while it is open. Each answer that says more
+  // / is left asks again a moment later, & one that says something else is sealing the library asks again ten seconds later. Asking stops
+  // / once the user opens another library, & says how far it got. The listing is drawn again once it is done, so nothing shows as it was,
+  // / & what it says stays under the tools while the library is open, so drawing the listing again never takes it away.
+  seal: function () {
+    var self = this;
+    var library = this.library;
+    var round = this.sealing;
+    this.send([['StorageAction', 'convert'], ['StorageLibrary', library]], null, function (reply) {
+      if (self.signedOut(reply) || round !== self.sealing || library !== self.library) return;
+      if (reply && reply.Outcome === 'converted') {
+        self.sealed += Number(reply.Converted) || 0;
+        if (reply.More === true) {
+          if (self.sealed > 0) self.sealingNote = self.plural(self.text.converting, self.sealed, { count: self.sealed });
+          if (self.sealed > 0 && self.view === 'files') self.note(self.sealingNote);
+          setTimeout(function () { if (round === self.sealing && library === self.library) self.seal(); }, 250);
+        }
+        else {
+          self.sealing++;
+          self.sealingNote = (self.sealed > 0) ? self.plural(self.text.converted, self.sealed, { count: self.sealed }) : '';
+          if (self.view === 'files') self.note(self.sealingNote);
+          if (self.sealed > 0 && self.view === 'files') self.list();
+        }
+      }
+      else if (reply && reply.Outcome === 'busy') setTimeout(function () { if (round === self.sealing && library === self.library) self.seal(); }, 10000);
+      else {
+        self.sealing++;
+        self.sayOutcome(reply ? reply.Outcome : 'no-answer');
+      }
+    });
   },
 
   // / Draw one entry of the trash, with the folder it was deleted from.
@@ -334,8 +392,15 @@ var HRC3Files = {
         self.writable = !!reply.Writable;
         self.purgeable = !!reply.Purgeable;
         self.drawTools();
-        self.note(reply.Cut ? self.plural(self.text.folderCut, reply.Entries.length, { count: reply.Entries.length }) : '');
+        self.note(reply.Cut ? self.plural(self.text.folderCut, reply.Entries.length, { count: reply.Entries.length }) : self.sealingNote);
         self.drawEntries(reply.Entries || [], self.text.folderEmpty);
+        // / A library at the user level that still holds what its user's key does not seal is asked to seal it, once a library is opened.
+        if (reply.Convert === true && self.sealingLibrary !== self.library) {
+          self.sealingLibrary = self.library;
+          self.sealing++;
+          self.sealed = 0;
+          self.seal();
+        }
       }
       else if (reply && reply.Outcome === 'missing' && self.folder.length > 0) {
         self.sayOutcome('missing');

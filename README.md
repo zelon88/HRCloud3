@@ -8,7 +8,14 @@ No cookies. No databases. No third party connections. No analytics.
 
 ## Where The Rebuild Stands
 
-v1.0.2 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to. It changes the Engine to add a new core, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.0.3 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.0.3 added:
+- Encryption at rest at the user level, for a personal library. Set its `Encryption` to `user` & every file it is given is sealed with its user's own key, which only their sign in holds, so a copy of the data location & the installation together opens none of it.
+- Each user is given their key as they sign in, wrapped under their password. Changing the password wraps it again.
+- A recovery key a user may make in Settings. A password reset locks their key, & their recovery key unlocks it. Files their locked key seals show as locked, & can still be deleted.
+- Files a library held before it was put at the user level are sealed with each user's key while that user has the library open, a little at a time.
+- PHP 8.1 is the oldest PHP HRCloud3 runs on.
 
 What v1.0.2 added:
 - Encryption at rest, per library, at the install level, kept by a new Engine core, the Encryption Core. Set a library's `Encryption` to `install` & every file it is given is encrypted before it reaches the disk, & decrypted as it is downloaded.
@@ -37,7 +44,7 @@ What the Engine already gives it:
 - An installer, a repair command, self updating, a dependency manifest, sandboxing & logging.
 
 What is planned, roughly in this order:
-- Encryption at rest at a user level the administrator cannot read, with recovery.
+- Choosing, for each library, whether it is encrypted with each user's own key.
 - Compression with a dictionary of each user's own.
 - The rest of the web interface: administration.
 - An App Launcher for sandboxed apps, & first party apps such as Notes & HRAI.
@@ -73,6 +80,8 @@ sudo php cloudCore.php --storage --encrypt
 
 `-fp` makes the data key in `/DATA/HRCloud3/Secrets`. Nothing an encrypted library holds can be read without it, so back it up with the libraries & keep the copy apart from them. A library kept in the data location shares a disk with the key, & `-v` says so. `Documentation/ABOUT_ENCRYPTION.txt` says what encryption at the install level protects, & what it does not.
 
+To keep a personal library encrypted with each user's own key, set its `Encryption` to `user`. Each user is given a key the next time they sign in, & their page seals what the library already held with it while they have the library open. `--storage --encrypt` encrypts with the data key whatever a user has not opened yet. A user who forgets their password loses what their key sealed unless they made a recovery key, so tell your users to make one in Settings. Back up `/DATA/HRCloud3/Accounts` with the libraries, because each user's key is kept there, wrapped.
+
 To upgrade an installation, unpack the new release into its application folder, `/DATA/HRCloud3/Application`. A release holds no `config.php`, so yours is kept. Then:
 
 ```
@@ -89,7 +98,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 - `Documentation/CREATING_INTERFACES.txt` describes HRCloud3's interfaces & how to make one.
 - `Documentation/ABOUT_PAGES.txt` describes how the Engine's Page Core builds a page.
 - `Documentation/ABOUT_STORAGE.txt` describes libraries, the Files page & the trash.
-- `Documentation/ABOUT_ENCRYPTION.txt` describes encrypted libraries, the data key & what they protect.
+- `Documentation/ABOUT_ENCRYPTION.txt` describes encrypted libraries, the data key, each user's own key, recovery keys & what they protect.
 - `Documentation/ABOUT_ENGINE_CONTRACT.txt` describes what HRCloud3 supplies to the Engine.
 - `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records every change HRCloud3 makes to its copy of the Engine.
 - `Documentation/ERROR_DESCRIPTIONS.txt` describes every warning & numbered error.

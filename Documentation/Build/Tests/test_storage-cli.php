@@ -1,6 +1,6 @@
 <?php
 // HRProprietary Engine v5.0.0ur. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt says it has, & from HRCloud3 v1.0.2
-// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has.
+// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from HRCloud3 v1.0.3 at the user level.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_storage-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -65,16 +65,18 @@ liftFunctions($storageCoreFile, array('storageNameIsUsable', 'libraryNameIsUsabl
   'storageKeyRecordPath', 'readStorageKeyIds', 'storageEncryptionIsLoaded', 'storageDataKey', 'storedFileLength', 'storageWriteEncryption', 'prepareStoredFileRead', 'storageCopyBytes',
   'storageCopyEncryption', 'copyStorageFileAt', 'copyStorageTreeAt', 'encryptStorageFolder', 'storageLibrarySpaces', 'encryptStorageSpace', 'encryptStorageLibraries',
   'printStorageKeyRecords', 'describeStorageLibrary', 'storageEntryIsEncrypting', 'encryptingNameIsWhole', 'readEncryptingRecord', 'recoverEncryptingFolders', 'sweptStorageSpaces',
-  'recoverSweptStorage'), array());
+  'recoverSweptStorage', 'storageUserLevelIsOffered', 'storageKeyIds', 'storageUserKeys', 'storedKeyIsLocked', 'describeStoredFile', 'storageSpaceLockPath', 'lockStorageSpace', 'releaseStorageSpace',
+  'storageConversionPath', 'readStorageConversion', 'storageNamesInOrder', 'storageFilesAfter', 'convertStorageSpace', 'convertUserStorage', 'unreadKeyRecordText'), array());
 liftFunctions($storageCoreFile, array('placeStorageItem', 'renameStorageItem', 'moveStorageItem', 'removeStorageTree', 'trashStorageItem', 'restoreStorageItem', 'purgeStorageTrash',
   'sweepStorageFolders', 'removeAccountStorage', 'answerStorageAction', 'storeUploadedFile', 'writeStorageAuthors', 'forgetStorageAuthors', 'recordStorageKeyId', 'encryptStorageUpload',
-  'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder'), array('unlink', 'rmdir', 'rename'));
+  'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion'),
+  array('unlink', 'rmdir', 'rename'));
 // The Encryption Core, from HRCloud3 v1.0.2, but for the three functions that make a data key as root, which test_encryption-cli.php tests.
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
 if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core, which the Storage Core uses from HRCloud3 v1.0.2.');
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
-  'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'describeDataKey'), array());
+  'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'describeDataKey', 'userKeysAreAvailable', 'reencryptFileStream', 'makeUserKey'), array());
 // The web server account's numbers are kept for the life of the process the first time they are asked for, so they are asked for once
 // here, as the web server account's, before Part 12 names root as that account for the folders this suite owns.
 if (webServerAccountNumbers()[1] < 0) testStop('This host has no www-data group, which a data key is given here as -fp gives it to the web server account.');
@@ -128,6 +130,14 @@ function namesOf($entries) {
   $names = array();
   foreach ((array)$entries as $entry) $names[] = (string)field($entry, 'Name');
   return $names; }
+
+// Stands in for the Authentication Core's signedInUserKeys(), from HRCloud3 v1.0.3, which opens the keys a request's sign in keeps. It hands
+// back the keys TestSessionKeys holds, for the account folder TestSessionFolder names, as a sign in that keeps them would, & none otherwise.
+$TestSessionKeys = array();
+$TestSessionFolder = '';
+function signedInUserKeys() {
+  $sessionKeys = (array)$GLOBALS['TestSessionKeys'];
+  return array(count($sessionKeys) > 0, $sessionKeys, (string)$GLOBALS['TestSessionFolder'], (count($sessionKeys) > 0 ? '' : 'no-keys')); }
 
 $alice = array('Name' => 'alice-record', 'Username' => 'alice', 'Role' => 'admin', 'Folder' => 'aaaaaaaaaaaaaaaaaa');
 $bob = array('Name' => 'bob-record', 'Username' => 'bob', 'Role' => 'user', 'Folder' => 'bbbbbbbbbbbbbbbbbb');
@@ -549,7 +559,7 @@ check('each action answers what its fields allow, & a name is used exactly as it
 testRequest(array());
 list ($storageReply, $fileWasSent, $replyIsJudged) = answerStorageAction($storageSettings, 'libraries', $bob);
 check('the libraries are listed with what each user may do, & how long the trash keeps what it holds', field($storageReply, 'Outcome') === 'libraries' && field($storageReply, 'TrashDays') === 30
-  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false}]',
+  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none"},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none"}]',
   json_encode($storageReply));
 testRequest(array('StorageAction' => 'list', 'StorageName' => "name\0", 'StorageTrashId' => '20261127061500-1a2b3c4d5e6f7a8b', 'StorageWhenTaken' => 'keep '));
 check('a field is read only where it is exactly what it must be', storageInput('StorageAction', 'action') === array('list', TRUE) && storageInput('StorageName', 'name') === array('', FALSE)
@@ -682,14 +692,14 @@ clearstatcache();
 $encryptedLibraries = array('Drive' => array('Kind' => 'personal', 'Location' => ''), 'Vault' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),
   'Locked' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'Encryption' => 'install'), 'Shared' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'none'));
 $storageSettings = testSettings(array('TestLibraries' => array_merge($encryptedLibraries, array('Jammed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),
-  'Odd' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user'), 'Cased' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'Install'),
-  'Flagged' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => TRUE)))));
-check('a library is at the install level where its Encryption says install, at none where it says none or nothing, & is refused where it says anything else',
+  'Mine' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user'), 'Odd' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'Encryption' => 'user'),
+  'Cased' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'Install'), 'Flagged' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => TRUE)))));
+check('a library is at the install level where its Encryption says install, at the user level where it says user & it is personal, at none where it says none or nothing, & is refused where it says anything else',
   field($storageSettings['Libraries']['Vault'], 'Level') === 'install' && field($storageSettings['Libraries']['Locked'], 'Level') === 'install'
-  && field($storageSettings['Libraries']['Drive'], 'Level') === 'none' && field($storageSettings['Libraries']['Shared'], 'Level') === 'none'
-  && strpos((string)field($storageSettings['Refused'], 'Odd'), 'its Encryption is neither none nor install') !== FALSE
-  && strpos((string)field($storageSettings['Refused'], 'Cased'), 'its Encryption is neither none nor install') !== FALSE
-  && strpos((string)field($storageSettings['Refused'], 'Flagged'), 'its Encryption is neither none nor install') !== FALSE && count($storageSettings['Refused']) === 3, json_encode($storageSettings));
+  && field($storageSettings['Libraries']['Drive'], 'Level') === 'none' && field($storageSettings['Libraries']['Shared'], 'Level') === 'none' && field($storageSettings['Libraries']['Mine'], 'Level') === 'user'
+  && (string)field($storageSettings['Refused'], 'Odd') === 'its Encryption is user, which only a personal library may be'
+  && (string)field($storageSettings['Refused'], 'Cased') === 'its Encryption is not none, install or user'
+  && (string)field($storageSettings['Refused'], 'Flagged') === 'its Encryption is not none, install or user' && count($storageSettings['Refused']) === 3, json_encode($storageSettings));
 list ($vaultReady, $bobVault) = storageSpace($storageSettings, 'Vault', $bob);
 list ($driveReady, $bobDrive) = storageSpace($storageSettings, 'Drive', $bob);
 list ($lockedReady, $bobLocked) = storageSpace($storageSettings, 'Locked', $bob);
@@ -750,8 +760,9 @@ check('a data key whose reading fails its own sanity check is never used, & that
 list ($driveMayWrite, $driveEncryption) = storageWriteEncryption($bobDrive);
 list ($vaultMayWrite, $vaultEncryption) = storageWriteEncryption($bobVault);
 check('a write to a library at none needs no key, & one at the install level reads the data key', $driveMayWrite === TRUE
-  && $driveEncryption === array('Level' => 'none', 'DataKey' => '', 'KeyId' => '', 'Known' => array()) && $vaultMayWrite === TRUE && field($vaultEncryption, 'Level') === 'install'
-  && field($vaultEncryption, 'DataKey') === $testDataKey && field($vaultEncryption, 'KeyId') === $testKeyId);
+  && $driveEncryption === array('Level' => 'none', 'DataKey' => '', 'KeyId' => '', 'Known' => array(), 'Keys' => array(), 'Refused' => '') && $vaultMayWrite === TRUE && field($vaultEncryption, 'Level') === 'install'
+  && field($vaultEncryption, 'DataKey') === $testDataKey && field($vaultEncryption, 'KeyId') === $testKeyId && field($vaultEncryption, 'Keys') === array($testKeyId => $testDataKey)
+  && field($vaultEncryption, 'Refused') === '');
 makeFolder($LibraryLoc.'/Jammed', 0700);
 writeScratchFile($LibraryLoc.'/Jammed/.testapp', 'a file where the folder goes', 0600);
 list ($jammedReady, $bobJammed) = storageSpace($storageSettings, 'Jammed', $bob);
@@ -957,7 +968,7 @@ list ($driveStatus, $driveSaid) = encryptLibraries('Drive');
 list ($nowhereStatus, $nowhereSaid) = encryptLibraries('Nowhere');
 list ($vaultStatus, $vaultSaid) = encryptLibraries('Vault');
 check('one library is named to encrypt it alone, & one not at the install level, or not there, is refused', $driveStatus === 1
-  && trim($driveSaid) === 'The library Drive is not at the install level, so nothing in it is encrypted. Set its Encryption to install first.' && $nowhereStatus === 1
+  && trim($driveSaid) === 'The library Drive is at neither the install nor the user level, so nothing in it is encrypted. Set its Encryption to install or user first.' && $nowhereStatus === 1
   && trim($nowhereSaid) === 'There is no library named Nowhere that can be used. Run -v to see each library.' && $vaultStatus === 0 && strpos($vaultSaid, '  Vault') !== FALSE
   && strpos($vaultSaid, 'Locked') === FALSE, $driveSaid.$nowhereSaid.$vaultSaid);
 $heldLock = fopen($LibraryLoc.'/encrypting.lock', 'c');
@@ -984,7 +995,7 @@ $storageSettings = testSettings(array('TestLibraries' => array_merge($encryptedL
 list ($jammedStatus, $jammedSaid) = encryptLibraries('');
 check('nothing is encrypted without the data key, there is nothing to do where no library is at the install level, & a library that cannot record the key is passed over whole',
   $keylessStatus === 1 && trim($keylessSaid) === 'The data key cannot be read, so nothing was encrypted. Run -fp as root, which makes it or says what is wrong with it.'
-  && $moreWithoutKey === 'more' && $noneStatus === 1 && strpos($noneSaid, 'No library is at the install level.') !== FALSE && $jammedStatus === 1
+  && $moreWithoutKey === 'more' && $noneStatus === 1 && strpos($noneSaid, 'No library is at the install or the user level.') !== FALSE && $jammedStatus === 1
   && strpos($jammedSaid, '  '.str_pad('Jammed', 28).'FAILED, the web server account cannot write its own folder in '.$LibraryLoc.'/Jammed, so nothing in it was encrypted'.PHP_EOL) !== FALSE
   && strpos($jammedSaid, '  '.str_pad('Fresh', 28).'NOTHING TO ENCRYPT, it is made on first use'.PHP_EOL) !== FALSE && openStored($vaultTree.'/more.txt') === 'more',
   $keylessSaid.$noneSaid.$jammedSaid);
@@ -1068,7 +1079,7 @@ check('a file that could not be put back is left in the folder it was set aside 
   $stuckOutcome === 'failed' && $stuckJudged === TRUE && count($stuckFolders) === 1 && storageEntryIsEncrypting((string)reset($stuckFolders))
   && namesIn(dirname($stuckHeld)) === array('Held', 'Record.json') && (string)file_get_contents($stuckHeld) === 'nowhere to go back to' && filemtime($stuckHeld) === 1450000000
   && filemtime(dirname($stuckHeld)) >= time() - 60 && !file_exists($vaultTree.'/stuck.txt')
-  && logHolds('ERROR!!! 53006, A file set aside to be encrypted could not be put back, & is at '.$stuckHeld.'. Move it back by hand. Nothing takes it away, & the next --storage --encrypt or sweep tries again to put it back.'),
+  && logHolds('ERROR!!! 53006, A file set aside to be encrypted could not be put back, & is at '.$stuckHeld.'. Move it back by hand. Nothing takes it away, & the next --storage --encrypt, sweep or page sealing its space tries again to put it back.'),
   $stuckOutcome.' '.implode("\n", $GLOBALS['TestLog']));
 touch(dirname($stuckHeld), time() - 2 * 86400);
 list ($stuckSwept, $stuckSweptCount) = sweepStorageFolders($bobVault['Trash'], $bobVault['Incoming'], 30);
@@ -1078,7 +1089,7 @@ list ($stuckReturned, $stuckLeft, $stuckSeen, $stuckRecoveryJudged) = recoverEnc
 check('& once it can be, the next run or a sweep puts it back from its record, as it was, says so, & takes the folder away', $stuckReturned === array($vaultTree.'/stuck.txt')
   && $stuckLeft === array() && $stuckSeen === 1 && $stuckRecoveryJudged === TRUE && (string)file_get_contents($vaultTree.'/stuck.txt') === 'nowhere to go back to'
   && filemtime($vaultTree.'/stuck.txt') === 1450000000 && namesIn($bobVault['Incoming']) === array()
-  && logHolds('WARNING!!! A file a run of --storage --encrypt left set aside was put back at '.$vaultTree.'/stuck.txt.'), implode("\n", $GLOBALS['TestLog']));
+  && logHolds('WARNING!!! A file set aside to be encrypted was put back at '.$vaultTree.'/stuck.txt, because what was encrypting it stopped.'), implode("\n", $GLOBALS['TestLog']));
 trashStorageItem($bobVault, array(), 'stuck.txt');
 list ($trashListed, $trashEntries) = listStorageTrash($bobVault);
 $stuckEntry = $bobVault['Trash'].'/'.$trashEntries[0]['Id'];
@@ -1115,7 +1126,7 @@ $freshWasLeft = is_file($freshFolder.'/Held');
 check('where a run may be working, a folder unchanged for a day is seen to, & its file put back where it was, as it was, & one changed since is left to the run',
   $agedReturned === array($vaultTree.'/Crash/left.txt') && $agedStuck === array() && $agedSeen === 1 && $freshWasLeft
   && (string)file_get_contents($vaultTree.'/Crash/left.txt') === 'set aside when the run stopped' && filemtime($vaultTree.'/Crash/left.txt') === 1500000000
-  && namesIn($bobVault['Incoming']) === array(basename($freshFolder)) && logHolds('WARNING!!! A file a run of --storage --encrypt left set aside was put back at '.$vaultTree.'/Crash/left.txt.'),
+  && namesIn($bobVault['Incoming']) === array(basename($freshFolder)) && logHolds('WARNING!!! A file set aside to be encrypted was put back at '.$vaultTree.'/Crash/left.txt, because what was encrypting it stopped.'),
   json_encode($agedReturned).' '.implode("\n", $GLOBALS['TestLog']));
 list ($idleReturned, $idleStuck, $idleSeen, $idleJudged) = recoverEncryptingFolders($bobVault, TRUE);
 check('& where no run is working, every one is seen to at once', $idleReturned === array($vaultTree.'/Crash/fresh.txt') && $idleStuck === array() && $idleSeen === 1 && $idleJudged === TRUE
@@ -1131,7 +1142,7 @@ list ($placedReturned, $placedStuck, $placedSeen) = recoverEncryptingFolders($bo
 check('where the copy had taken the file\'s name, by its device & inode, the file it took the place of is let go, as the run would have, & nothing is put back',
   $placedReturned === array() && $placedStuck === array() && $placedSeen === 2 && openStored($vaultTree.'/Crash/placed.txt') === 'its copy had its name, & a second in the folder'
   && sameFile($vaultTree.'/Crash/placed.txt')[3] === 1 && openStored($vaultTree.'/Crash/renamed.txt') === 'its copy had its name, & no other' && namesIn($bobVault['Incoming']) === array()
-  && logHolds('A run of --storage --encrypt had put the encrypted copy of '.$vaultTree.'/Crash/placed.txt in place, so the file it took the place of was let go.')
+  && logHolds('The encrypted copy of '.$vaultTree.'/Crash/placed.txt was in place before what was encrypting it stopped, so the file it took the place of was let go.')
   && !logHolds('WARNING!!!'), implode("\n", $GLOBALS['TestLog']));
 storageFile($vaultTree.'/Crash/early.txt', 'never set aside');
 $earlyBefore = sameFile($vaultTree.'/Crash/early.txt');
@@ -1213,7 +1224,7 @@ check('a file the trash held goes back into its entry, one whose entry was delet
   && (string)file_get_contents($binnedEntry.'/Item') === 'in the trash when the run stopped' && $albumOutcome === 'restored' && namesIn($vaultTree.'/'.$albumName) === array('other.txt')
   && $photoId !== '' && (string)file_get_contents($bobVault['Trash'].'/'.$photoId.'/Item') === 'a photo' && !in_array('purged-meanwhile.txt', namesOf($trashAfter), TRUE)
   && !file_exists($vaultTree.'/photo.txt') && namesIn($bobVault['Incoming']) === array()
-  && logHolds('A file a run of --storage --encrypt left set aside was let go, because the trash entry that held it was deleted forever meanwhile.')
+  && logHolds('A file set aside to be encrypted was let go, because the trash entry that held it was deleted forever meanwhile.')
   && logHolds('WARNING!!! A file set aside to be encrypted from a folder in the trash of the library Vault was put in that trash as an entry of its own, named photo.txt, because the folder was put back or deleted forever while the file was set aside.'),
   json_encode($trashReturned).' '.implode("\n", $GLOBALS['TestLog']));
 storageFile($vaultTree.'/Holiday/beach.txt', 'a beach');
@@ -1259,7 +1270,7 @@ check('& one killed the moment its copy took the file\'s name leaves the copy un
 $GLOBALS['TestLog'] = array();
 list ($afterKillStatus, $afterKillSaid) = encryptLibraries('Vault');
 check('the next run puts back what a killed run set aside, & says so, sees as done the copy that had the file\'s name, encrypts what it put back, & ends 0',
-  $afterKillStatus === 0 && strpos($afterKillSaid, '  PUT BACK '.$vaultTree.'/Killed/killed.txt, which a run had left set aside'.PHP_EOL) !== FALSE && substr_count($afterKillSaid, 'PUT BACK') === 1
+  $afterKillStatus === 0 && strpos($afterKillSaid, '  PUT BACK '.$vaultTree.'/Killed/killed.txt, which was left set aside'.PHP_EOL) !== FALSE && substr_count($afterKillSaid, 'PUT BACK') === 1
   && openStored($vaultTree.'/Killed/killed.txt') === 'the run was killed with this set aside' && filemtime($vaultTree.'/Killed/killed.txt') === 1600000000
   && openStored($vaultTree.'/Killed/late.txt') === 'killed once its copy had its name' && sameFile($vaultTree.'/Killed/late.txt')[3] === 1 && namesIn($bobVault['Incoming']) === array(),
   $afterKillSaid.implode("\n", $GLOBALS['TestLog']));
@@ -1300,15 +1311,25 @@ storageFile($vaultTree.'/Swept/swept.txt', 'the sweep puts this back');
 $sweptFolder = setAsideAsRunWould($bobVault, $vaultTree.'/Swept', 'swept.txt', FALSE);
 storageFile($LibraryLoc.'/Locked/notes.txt', 'the sweep puts this back too');
 $sharedFolder = setAsideAsRunWould($bobLocked, $LibraryLoc.'/Locked', 'notes.txt', FALSE);
-$heldLock = fopen($LibraryLoc.'/encrypting.lock', 'c');
-flock($heldLock, LOCK_EX);
+// From HRCloud3 v1.0.3 whatever encrypts what a space holds takes the space's own lock, so the sweep asks each space's lock, not the run's.
+$heldSpaceLock = fopen(dirname($bobVault['Incoming']).'/Encrypting.lock', 'c');
+$heldSharedLock = fopen(dirname($bobLocked['Incoming']).'/Encrypting.lock', 'c');
+flock($heldSpaceLock, LOCK_EX);
+flock($heldSharedLock, LOCK_EX);
 list ($busySwept) = sweepStorage($storageSettings);
 $busyLeft = (is_file($sweptFolder.'/Held') && is_file($sharedFolder.'/Held'));
-flock($heldLock, LOCK_UN);
-fclose($heldLock);
+flock($heldSpaceLock, LOCK_UN);
+flock($heldSharedLock, LOCK_UN);
+fclose($heldSpaceLock);
+fclose($heldSharedLock);
+$heldLock = fopen($LibraryLoc.'/encrypting.lock', 'c');
+flock($heldLock, LOCK_EX);
 $GLOBALS['TestLog'] = array();
 list ($idleSwept) = sweepStorage($storageSettings);
-check('a sweep leaves what a run may still be using while a run holds the lock, & puts back what runs left, personal & shared, once none does', $busySwept === TRUE && $busyLeft
+flock($heldLock, LOCK_UN);
+fclose($heldLock);
+check('a sweep leaves what something may still be using in a space whose lock is held, & puts back what runs left, personal & shared, once none is, whatever the run\'s own lock says',
+  $busySwept === TRUE && $busyLeft
   && $idleSwept === TRUE && (string)file_get_contents($vaultTree.'/Swept/swept.txt') === 'the sweep puts this back' && (string)file_get_contents($LibraryLoc.'/Locked/notes.txt') === 'the sweep puts this back too'
   && namesIn($bobVault['Incoming']) === array() && namesIn($bobLocked['Incoming']) === array(), implode("\n", $GLOBALS['TestLog']));
 storageFile($LibraryLoc.'/Locked/credited.txt', 'bob added this');
@@ -1365,5 +1386,317 @@ list ($badReadState) = readAs($bobVault, $vaultTree.'/plain.txt');
 writeScratchFile($vaultRecord, $keptRecord, 0600);
 check('& where a record cannot be read, says so last & ends 1, so -fp makes no key, while the library still lists & sends nothing', $badKeysStatus === 1
   && $badKeysSaid === 'KeyId '.$testKeyId.' Locked'.PHP_EOL.'Records unreadable'.PHP_EOL && $badListed === TRUE && $badReadState === 'unavailable', $badKeysSaid);
+
+// Part 14. Libraries at the user level, from HRCloud3 v1.0.3. What is written to a personal space at the user level is sealed with its user's
+// own key, which only their sign in keeps, & the space records which of their keys its files need. A file a key of theirs they cannot open
+// seals is locked, a page seals what the space held before a little at a time, & --storage --encrypt keeps every file a user's key sealed.
+// The Authentication Core is not lifted here. signedInUserKeys() stands in for it, & hands back the keys a check names, as a sign in would.
+
+// Opens what a file holds with the key given, as a download would, or hands back NULL where it is not a whole file that key sealed.
+function openStoredWith($filePath, $sealKey) {
+  clearstatcache();
+  if (!is_file($filePath) or is_link($filePath)) return NULL;
+  $handle = fopen($filePath, 'rb');
+  list ($fileState, $header) = classifyEncryptedFile($handle, filesize($filePath), array(dataKeyId($sealKey)));
+  list ($keyWasOpened, $fileKey) = openFileKey($header, $sealKey, dataKeyId($sealKey));
+  $target = fopen('php://memory', 'w+b');
+  list ($wasDecrypted, $bytesWritten, $isJudged) = ($fileState === 'encrypted' && $keyWasOpened) ? decryptFileRange($handle, $header, $fileKey, 0, max(0, $header['Length'] - 1), $target, FALSE)
+    : array(FALSE, 0, FALSE);
+  rewind($target);
+  $plainText = (string)stream_get_contents($target);
+  fclose($handle);
+  fclose($target);
+  return ($wasDecrypted === TRUE && $isJudged === TRUE) ? $plainText : NULL; }
+
+// Names the key a stored file's header says seals it, or nothing where it is not a file the format describes.
+function sealedBy($filePath) {
+  clearstatcache();
+  $handle = fopen($filePath, 'rb');
+  list ($headerState, $header) = readEncryptionHeader($handle, filesize($filePath));
+  fclose($handle);
+  return ($headerState === 'whole' && is_array($header) && isset($header['KeyId'])) ? (string)$header['KeyId'] : ''; }
+
+// Seals what a user's page asks to be sealed, as many times as it asks, & hands back the replies, the last first.
+function convertUntilDone($storageSettings, $storageSpace) {
+  $replies = array();
+  for ($asked = 0; $asked < 20; $asked++) {
+    $reply = convertUserStorage($storageSettings, $storageSpace);
+    array_unshift($replies, $reply);
+    if (field($reply, 'More') !== TRUE) break; }
+  return $replies; }
+
+$userLibraries = array_merge($encryptedLibraries, array('Mine' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user')));
+$storageSettings = testSettings(array('TestLibraries' => $userLibraries));
+list ($bobKeyMade, $bobUserKey, $bobUserId) = makeUserKey();
+list ($bobOldMade, $bobOldKey, $bobOldId) = makeUserKey();
+list ($bobLaterMade, $bobLaterKey, $bobLaterId) = makeUserKey();
+$bobKeyed = array_merge($bob, array('KeyIds' => array($bobUserId, $bobLaterId, $bobOldId), 'LockedKeys' => array($bobOldId), 'KeysWereRead' => TRUE));
+list ($mineReady, $bobMine) = storageSpace($storageSettings, 'Mine', $bobKeyed);
+list ($driveReady, $bobDriveKeyed) = storageSpace($storageSettings, 'Drive', $bobKeyed);
+list ($vaultReady, $bobVaultKeyed) = storageSpace($storageSettings, 'Vault', $bobKeyed);
+$mineTree = $bobMine['Tree'];
+check('a personal space at the user level names the record of its user\'s keys in its own folder, & the keys their account holds & the locked ones, & a shared one names none',
+  $mineReady === TRUE && $bobMine['Level'] === 'user' && $bobMine['SpaceKeyRecord'] === $LibraryLoc.'/Mine/bbbbbbbbbbbbbbbbbb/Encryption'
+  && $bobMine['AccountKeys'] === array($bobUserId, $bobLaterId, $bobOldId) && $bobMine['LockedKeys'] === array($bobOldId) && storageUserLevelIsOffered() === TRUE
+  && storageSpace($storageSettings, 'Locked', $bobKeyed)[1]['SpaceKeyRecord'] === '' && storageSpace($storageSettings, 'Locked', $bobKeyed)[1]['AccountKeys'] === array(), json_encode($bobMine));
+list ($keylessMayWrite, $keylessEncryption) = storageWriteEncryption($bobMine);
+$TestSessionKeys = array($bobUserId => $bobUserKey, $bobLaterId => $bobLaterKey);
+$TestSessionFolder = 'aaaaaaaaaaaaaaaaaa';
+list ($strangerMayWrite, $strangerEncryption) = storageWriteEncryption($bobMine);
+$TestSessionFolder = 'bbbbbbbbbbbbbbbbbb';
+list ($mineMayWrite, $mineEncryption) = storageWriteEncryption($bobMine);
+check('a write at the user level is refused as sign-in-again where the sign in keeps no key, or keeps another account\'s, & is otherwise sealed with the newest key it keeps, which the space records first & the library never does',
+  $keylessMayWrite === FALSE && field($keylessEncryption, 'Refused') === 'sign-in-again' && $strangerMayWrite === FALSE && field($strangerEncryption, 'Refused') === 'sign-in-again'
+  && $mineMayWrite === TRUE && field($mineEncryption, 'KeyId') === $bobUserId && field($mineEncryption, 'DataKey') === $bobUserKey && field($mineEncryption, 'Keys') === array($bobUserId => $bobUserKey)
+  && field($mineEncryption, 'Refused') === '' && readStorageKeyIds($bobMine['SpaceKeyRecord']) === array(TRUE, array($bobUserId)) && readStorageKeyIds($bobMine['KeyRecord']) === array(TRUE, array()));
+storageFile($bobDriveKeyed['Tree'].'/to-mine.txt', 'plain in Drive, & bob\'s alone in Mine');
+storeEncrypted($bobVaultKeyed['Tree'].'/vault-to-mine.txt', 'the data key sealed this in Vault', $testDataKey);
+list ($plainInOutcome, $plainInName) = copyStorageItem($storageSettings, $bobKeyed, $bobDriveKeyed, array(), 'to-mine.txt', $bobMine, array(), 'refuse');
+list ($vaultInOutcome, $vaultInName) = copyStorageItem($storageSettings, $bobKeyed, $bobVaultKeyed, array(), 'vault-to-mine.txt', $bobMine, array(), 'refuse');
+check('a copy into a space at the user level is sealed with its user\'s key, whether it was plain or the data key sealed it, & opens with that key alone', $plainInOutcome === 'copied'
+  && $vaultInOutcome === 'copied' && sealedBy($mineTree.'/to-mine.txt') === $bobUserId && openStoredWith($mineTree.'/to-mine.txt', $bobUserKey) === 'plain in Drive, & bob\'s alone in Mine'
+  && sealedBy($mineTree.'/vault-to-mine.txt') === $bobUserId && openStoredWith($mineTree.'/vault-to-mine.txt', $bobUserKey) === 'the data key sealed this in Vault'
+  && openStored($mineTree.'/vault-to-mine.txt') === NULL && namesIn($bobMine['Incoming']) === array(), $plainInOutcome.' '.$vaultInOutcome);
+storeEncrypted($mineTree.'/before-reset.txt', 'sealed before a password reset locked the key', $bobOldKey);
+storeEncrypted($mineTree.'/unlocked-since.txt', 'sealed with a key unlocked after this sign in', $bobLaterKey);
+if (!recordStorageKeyId($bobMine['SpaceKeyRecord'], $bobOldId) or !recordStorageKeyId($bobMine['SpaceKeyRecord'], $bobLaterId)) testStop('The space could not record the keys its files need.');
+// A key the space records & the account no longer holds, as one a full record let go of, is locked as well.
+list ($goneMade, $goneKey, $goneId) = makeUserKey();
+storeEncrypted($mineTree.'/gone-key.txt', 'sealed with a key the account no longer holds', $goneKey);
+if (!recordStorageKeyId($bobMine['SpaceKeyRecord'], $goneId)) testStop('The space could not record the keys its files need.');
+$TestSessionKeys = array($bobUserId => $bobUserKey);
+list ($mineListed, $mineEntries) = listStorageFolder($bobMine, array());
+$lockedNames = array();
+foreach ($mineEntries as $mineEntry) if (field($mineEntry, 'Locked') === TRUE) $lockedNames[] = field($mineEntry, 'Name');
+list ($openState, $openHeader, $openKey, $openLength) = readAs($bobMine, $mineTree.'/to-mine.txt');
+list ($lockedState) = readAs($bobMine, $mineTree.'/before-reset.txt');
+list ($laterState) = readAs($bobMine, $mineTree.'/unlocked-since.txt');
+$TestSessionKeys = array();
+list ($keylessState) = readAs($bobMine, $mineTree.'/to-mine.txt');
+$TestSessionKeys = array($bobUserId => $bobUserKey);
+list ($goneState) = readAs($bobMine, $mineTree.'/gone-key.txt');
+check('a listing says which files are locked to their user without opening a key, & each is as long as what was stored', $mineListed === TRUE
+  && $lockedNames === array('before-reset.txt', 'gone-key.txt') && $goneState === 'locked'
+  && field($mineEntries[array_search('to-mine.txt', namesOf($mineEntries), TRUE)], 'Size') === strlen('plain in Drive, & bob\'s alone in Mine'), json_encode($mineEntries));
+check('a file their key seals is read with the key the sign in keeps, a locked one is locked, one the sign in keeps no key for is keyless, & neither hands on anything',
+  $openState === 'encrypted' && $openLength === strlen('plain in Drive, & bob\'s alone in Mine') && strlen($openKey) === 32 && $lockedState === 'locked' && $laterState === 'keyless'
+  && $keylessState === 'keyless', $openState.' '.$lockedState.' '.$laterState.' '.$keylessState);
+list ($lockedSent, $lockedFinding, $lockedJudged) = sendStorageFile($bobMine, array(), 'before-reset.txt', '');
+list ($laterSent, $laterFinding, $laterJudged) = sendStorageFile($bobMine, array(), 'unlocked-since.txt', '');
+check('a download of a locked file is answered locked, & of one the sign in keeps no key for sign-in-again, before anything is sent', $lockedSent === FALSE && $lockedFinding === 'locked'
+  && $lockedJudged === TRUE && $laterSent === FALSE && $laterFinding === 'sign-in-again' && $laterJudged === TRUE && headers_sent() === FALSE, $lockedFinding.' '.$laterFinding);
+list ($outToDrive, $outToDriveName) = copyStorageItem($storageSettings, $bobKeyed, $bobMine, array(), 'to-mine.txt', $bobDriveKeyed, array(), 'keep');
+list ($outToVault, $outToVaultName) = copyStorageItem($storageSettings, $bobKeyed, $bobMine, array(), 'to-mine.txt', $bobVaultKeyed, array(), 'keep');
+list ($lockedOut) = copyStorageItem($storageSettings, $bobKeyed, $bobMine, array(), 'before-reset.txt', $bobDriveKeyed, array(), 'keep');
+list ($laterOut) = copyStorageItem($storageSettings, $bobKeyed, $bobMine, array(), 'unlocked-since.txt', $bobDriveKeyed, array(), 'keep');
+check('a copy out of a space at the user level is decrypted into a library at none & sealed with the data key into one at the install level, & a locked file or one with no key kept is never copied',
+  $outToDrive === 'copied' && (string)file_get_contents($bobDriveKeyed['Tree'].'/'.$outToDriveName) === 'plain in Drive, & bob\'s alone in Mine' && $outToVault === 'copied'
+  && sealedBy($bobVaultKeyed['Tree'].'/'.$outToVaultName) === $testKeyId && openStored($bobVaultKeyed['Tree'].'/'.$outToVaultName) === 'plain in Drive, & bob\'s alone in Mine'
+  && $lockedOut === 'locked' && $laterOut === 'sign-in-again' && namesIn($bobDriveKeyed['Incoming']) === array(), $outToDrive.' '.$outToVault.' '.$lockedOut.' '.$laterOut);
+testRequest(array('StorageLibrary' => 'Mine'));
+list ($listReply) = answerStorageAction($storageSettings, 'list', $bobKeyed);
+check('a listing of a space at the user level says so, & whether it has anything left to seal', field($listReply, 'Level') === 'user' && field($listReply, 'Convert') === TRUE, json_encode($listReply));
+
+// A page seals what a space held before with its user's key, a little at a time, & a walk that stops begins again where it stopped.
+makeFolder($base.'/walk', 0700);
+foreach (array('B', 'Z/q', 'a/x', 'a/y', 'a/deeper/z', 'c') as $walkName) storageFile($base.'/walk/'.$walkName, $walkName);
+storageLink($base.'/walk/link', $base.'/walk/c');
+$walkOrder = array();
+$walkAfter = array();
+for ($walkStep = 0; $walkStep < 10; $walkStep++) {
+  list ($walkRead, $walkFiles, $walkEnded) = storageFilesAfter($base.'/walk', $walkAfter, 2);
+  foreach ($walkFiles as $walkFile) $walkOrder[] = implode('/', $walkFile);
+  if (count($walkFiles) > 0) $walkAfter = $walkFiles[count($walkFiles) - 1];
+  if ($walkEnded) break; }
+list ($goneRead, $goneFiles) = storageFilesAfter($base.'/walk', array('a', 'w'), 2);
+list ($pastRead, $pastFiles) = storageFilesAfter($base.'/walk', array('b', 'gone', 'x'), 5);
+list ($missingRead, $missingFiles, $missingEnded) = storageFilesAfter($base.'/nowhere', array(), 5);
+check('a walk meets every file in the order of the bytes of their names, a few at a time, never follows a link, & begins again after a name that is gone as though it were there',
+  $walkOrder === array('B', 'Z/q', 'a/deeper/z', 'a/x', 'a/y', 'c') && $goneFiles === array(array('a', 'x'), array('a', 'y')) && $pastFiles === array(array('c'))
+  && $goneRead === TRUE && $missingRead === TRUE && $missingFiles === array() && $missingEnded === TRUE, json_encode(array($walkOrder, $goneFiles, $pastFiles)));
+list ($aliceKeyMade, $aliceUserKey, $aliceUserId) = makeUserKey();
+$aliceKeyed = array_merge($alice, array('KeyIds' => array($aliceUserId), 'LockedKeys' => array(), 'KeysWereRead' => TRUE));
+list ($aliceReady, $aliceMine) = storageSpace($storageSettings, 'Mine', $aliceKeyed);
+$aliceTree = $aliceMine['Tree'];
+$aliceTexts = array('top.txt' => 'plain at the top', 'Docs/notes.txt' => 'plain in a folder', 'Docs/Deep/deep.txt' => 'plain deep down', 'empty.txt' => '');
+foreach ($aliceTexts as $aliceName => $aliceText) storageFile($aliceTree.'/'.$aliceName, $aliceText);
+storeEncrypted($aliceTree.'/Docs/sealed-by-data-key.txt', 'the data key sealed this while Mine was at the install level', $testDataKey);
+if (!recordStorageKeyId($aliceMine['KeyRecord'], $testKeyId)) testStop('Mine could not record the data key.');
+storeEncrypted($aliceTree.'/already-hers.txt', 'her own key sealed this', $aliceUserKey);
+if (!recordStorageKeyId($aliceMine['SpaceKeyRecord'], $aliceUserId)) testStop('Her space could not record her key.');
+storageFile($aliceTree.'/Linked/one.txt', 'a file with two names');
+if (!link($aliceTree.'/Linked/one.txt', $aliceTree.'/Linked/two.txt')) testStop('A second name could not be given.');
+storageFile($aliceTree.'/Trashed/gone.txt', 'deleted, & still hers');
+storageFile($aliceTree.'/trashed-file.txt', 'a deleted file');
+$TestSessionKeys = array($aliceUserId => $aliceUserKey);
+$TestSessionFolder = 'aaaaaaaaaaaaaaaaaa';
+list ($trashOutcome) = trashStorageItem($aliceMine, array(), 'Trashed');
+list ($trashFileOutcome) = trashStorageItem($aliceMine, array(), 'trashed-file.txt');
+storageFile($aliceTree.'/Returned/back.txt', 'set aside by a request that stopped');
+$returnedFolder = setAsideAsRunWould($aliceMine, $aliceTree.'/Returned', 'back.txt', FALSE);
+$heldAliceLock = fopen(dirname($aliceMine['Incoming']).'/Encrypting.lock', 'c');
+flock($heldAliceLock, LOCK_EX);
+$busyReply = convertUserStorage($storageSettings, $aliceMine);
+$busyLeft = is_file($returnedFolder.'/Held');
+flock($heldAliceLock, LOCK_UN);
+fclose($heldAliceLock);
+check('a page asking for its space to be sealed while something else works in it is answered busy, & asks again later, & nothing is touched', field($busyReply, 'Outcome') === 'busy'
+  && field($busyReply, 'More') === TRUE && $busyLeft && sealedBy($aliceTree.'/top.txt') === '', json_encode($busyReply));
+liftFunctionsInto('timed', $storageCoreFile, array('convertStorageSpace'), array());
+standInFor('timed', array('microtime'));
+list ($timedMayWrite, $timedEncryption) = storageWriteEncryption($aliceMine);
+$timedEncryption['Known'] = array($testKeyId, $aliceUserId);
+$timedEncryption['Reseal'] = array($testKeyId);
+$timedEncryption['Keys'][$testKeyId] = $testDataKey;
+setHooks(array('microtime' => function ($arguments, $callNumber) { return array('answer', ($callNumber > 3) ? 1000000.0 : 1.0); }));
+list ($timedSealed, $timedFailed, $timedMore, $timedFull, $timedJudged) = timed\convertStorageSpace($aliceMine, $timedEncryption, 0, 10.0);
+setHooks(array());
+list ($timedDone, $timedPlace, $timedNames) = readStorageConversion($aliceMine);
+check('a walk that runs out of time stops between files, records the last it reached, & says more is left', $timedJudged === TRUE && $timedMore === TRUE && $timedFull === FALSE
+  && $timedSealed >= 1 && $timedSealed <= 2 && $timedDone === FALSE && $timedPlace === 'Files' && count($timedNames) > 0 && is_file(dirname($aliceMine['Incoming']).'/Conversion'),
+  $timedSealed.' '.json_encode(array($timedPlace, $timedNames)));
+$GLOBALS['TestLog'] = array();
+$aliceReplies = convertUntilDone($storageSettings, $aliceMine);
+$wrongSeals = array();
+foreach ($aliceTexts as $aliceName => $aliceText) if (sealedBy($aliceTree.'/'.$aliceName) !== $aliceUserId or openStoredWith($aliceTree.'/'.$aliceName, $aliceUserKey) !== $aliceText) $wrongSeals[] = $aliceName;
+foreach (array('Docs/sealed-by-data-key.txt' => 'the data key sealed this while Mine was at the install level', 'already-hers.txt' => 'her own key sealed this', 'Returned/back.txt' => 'set aside by a request that stopped')
+  as $aliceName => $aliceText) if (sealedBy($aliceTree.'/'.$aliceName) !== $aliceUserId or openStoredWith($aliceTree.'/'.$aliceName, $aliceUserKey) !== $aliceText) $wrongSeals[] = $aliceName;
+list ($aliceTrashListed, $aliceTrash) = listStorageTrash($aliceMine);
+$trashSeals = array();
+foreach (namesIn($aliceMine['Trash']) as $trashId) {
+  if (is_file($aliceMine['Trash'].'/'.$trashId.'/Item')) $trashSeals[] = sealedBy($aliceMine['Trash'].'/'.$trashId.'/Item').' '.openStoredWith($aliceMine['Trash'].'/'.$trashId.'/Item', $aliceUserKey);
+  else $trashSeals[] = sealedBy($aliceMine['Trash'].'/'.$trashId.'/Item/gone.txt').' '.openStoredWith($aliceMine['Trash'].'/'.$trashId.'/Item/gone.txt', $aliceUserKey); }
+sort($trashSeals);
+$expectedTrash = array($aliceUserId.' a deleted file', $aliceUserId.' deleted, & still hers');
+sort($expectedTrash);
+list ($doneAfter) = readStorageConversion($aliceMine);
+$againReply = convertUserStorage($storageSettings, $aliceMine);
+list ($aliceTrashListed, $aliceTrash) = listStorageTrash($aliceMine);
+check('every file a space held, in folders & in its trash, plain or sealed by the data key, is sealed with its user\'s key as it was stored, & one a request left set aside is put back first',
+  count($wrongSeals) === 0 && $trashSeals === $expectedTrash && !is_dir($returnedFolder) && namesIn($aliceMine['Incoming']) === array(), implode(' ', $wrongSeals).' '.json_encode($trashSeals));
+check('& the trash\'s own record of each entry is left as it was, so the trash still lists both', $aliceTrashListed === TRUE && count($aliceTrash) === 2, json_encode($aliceTrash));
+check('the walk records the space as sealed, the last reply says nothing is left, & asking again does nothing', field($aliceReplies[0], 'Outcome') === 'converted' && field($aliceReplies[0], 'More') === FALSE
+  && $doneAfter === TRUE && $againReply === array('Outcome' => 'converted', 'Converted' => 0, 'Failed' => 0, 'More' => FALSE), json_encode($aliceReplies));
+check('a file with a second name is left as it was & is a warning, & does not keep the space from being recorded as sealed', sealedBy($aliceTree.'/Linked/one.txt') === ''
+  && (string)file_get_contents($aliceTree.'/Linked/one.txt') === 'a file with two names' && logHolds('WARNING!!! The file '.$aliceTree.'/Linked/one.txt was not sealed with its user\'s key, because it has a second name'),
+  implode("\n", $GLOBALS['TestLog']));
+testRequest(array('StorageLibrary' => 'Mine'));
+list ($sealedList) = answerStorageAction($storageSettings, 'list', $aliceKeyed);
+$storageSettings = testSettings(array('TestLibraries' => array_merge($userLibraries, array('Mine' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install')))));
+list ($installReady, $aliceAtInstall) = storageSpace($storageSettings, 'Mine', $aliceKeyed);
+list ($installMayWrite) = storageWriteEncryption($aliceAtInstall);
+$storageSettings = testSettings(array('TestLibraries' => $userLibraries));
+list ($loweredList) = answerStorageAction($storageSettings, 'list', $aliceKeyed);
+check('a write at another level means the space may hold something its user\'s key does not seal, so its next walk begins at the top', field($sealedList, 'Convert') === FALSE
+  && $installMayWrite === TRUE && field($loweredList, 'Convert') === TRUE && !is_file(dirname($aliceMine['Incoming']).'/Conversion'), json_encode($loweredList));
+testRequest(array('StorageLibrary' => 'Mine'));
+list ($convertReply) = answerStorageAction($storageSettings, 'convert', $aliceKeyed);
+check('a page asks for convert as for any action', field($convertReply, 'Outcome') === 'converted' && field($convertReply, 'More') === FALSE, json_encode($convertReply));
+
+// A page killed while it seals what its space held loses nothing, & the next request it sends finishes what the killed one began. Each
+// is killed in a process of its own, at the moment the file is set aside & at the moment its copy takes its name, as kill -9 would end it.
+storeEncrypted($aliceTree.'/Killed/data-sealed.txt', 'the data key sealed this, & a page was killed sealing it', $testDataKey);
+touch($aliceTree.'/Killed/data-sealed.txt', 1600000000);
+if (!forgetStorageConversion($aliceMine)) testStop('The record of how far her space was sealed could not be let go.');
+liftFunctionsInto('killseal', $storageCoreFile, array('convertUserStorage', 'convertStorageSpace', 'encryptStoredFile', 'placeEncryptedStoredFile'), array('unlink', 'rmdir', 'rename'));
+standInFor('killseal', array('rename'));
+setHooks(array('rename' => function ($arguments) { $renamed = rename($arguments[0], $arguments[1]); killThisRun(); return array('answer', $renamed); }));
+$killedSeal = runUntilKilled(function () use ($storageSettings, $aliceMine) { killseal\convertUserStorage($storageSettings, $aliceMine); });
+setHooks(array());
+$killedSealFolders = namesIn($aliceMine['Incoming']);
+$killedSealFolder = $aliceMine['Incoming'].'/'.(string)reset($killedSealFolders);
+$sealLock = fopen(dirname($aliceMine['Incoming']).'/Encrypting.lock', 'c');
+$sealLockFree = flock($sealLock, LOCK_EX | LOCK_NB);
+flock($sealLock, LOCK_UN);
+fclose($sealLock);
+check('a page killed the moment it set a file aside to seal it with its user\'s key leaves the file, its sealed copy & the record of where it goes back together, & its lock free',
+  $killedSeal === 'killed' && count($killedSealFolders) === 1 && storageEntryIsEncrypting((string)reset($killedSealFolders)) && namesIn($killedSealFolder) === array('Copy', 'Held', 'Record.json')
+  && sealedBy($killedSealFolder.'/Copy') === $aliceUserId && sealedBy($killedSealFolder.'/Held') === $testKeyId && !file_exists($aliceTree.'/Killed/data-sealed.txt') && $sealLockFree === TRUE,
+  $killedSeal.' '.json_encode($killedSealFolders));
+liftFunctionsInto('killseallate', $storageCoreFile, array('convertUserStorage', 'convertStorageSpace', 'encryptStoredFile', 'placeEncryptedStoredFile', 'placeStorageItem'), array('unlink', 'rmdir', 'rename'));
+standInFor('killseallate', array('link'));
+setHooks(array('link' => function ($arguments) { $linked = link($arguments[0], $arguments[1]); killThisRun(); return array('answer', $linked); }));
+$lateSeal = runUntilKilled(function () use ($storageSettings, $aliceMine) { killseallate\convertUserStorage($storageSettings, $aliceMine); });
+setHooks(array());
+check('the next request puts back what the killed one set aside before it walks, & one killed the moment its copy took the file\'s name leaves the copy under two names',
+  $lateSeal === 'killed' && !is_dir($killedSealFolder) && sealedBy($aliceTree.'/Killed/data-sealed.txt') === $aliceUserId
+  && openStoredWith($aliceTree.'/Killed/data-sealed.txt', $aliceUserKey) === 'the data key sealed this, & a page was killed sealing it' && sameFile($aliceTree.'/Killed/data-sealed.txt')[3] === 2
+  && count(namesIn($aliceMine['Incoming'])) === 1, $lateSeal.' '.json_encode(namesIn($aliceMine['Incoming'])));
+$GLOBALS['TestLog'] = array();
+$finishReplies = convertUntilDone($storageSettings, $aliceMine);
+check('& the one after sees the copy had taken its name, lets the file set aside go, & leaves it sealed with her key, as it was stored & when it was changed',
+  field($finishReplies[0], 'Outcome') === 'converted' && field($finishReplies[0], 'More') === FALSE && sealedBy($aliceTree.'/Killed/data-sealed.txt') === $aliceUserId
+  && openStoredWith($aliceTree.'/Killed/data-sealed.txt', $aliceUserKey) === 'the data key sealed this, & a page was killed sealing it' && filemtime($aliceTree.'/Killed/data-sealed.txt') === 1600000000
+  && sameFile($aliceTree.'/Killed/data-sealed.txt')[3] === 1 && namesIn($aliceMine['Incoming']) === array() && readStorageConversion($aliceMine)[0] === TRUE
+  && logHolds('The encrypted copy of '.$aliceTree.'/Killed/data-sealed.txt was in place before what was encrypting it stopped, so the file it took the place of was let go.'),
+  json_encode($finishReplies).implode("\n", $GLOBALS['TestLog']));
+// A walk that meets a file it cannot seal, here one another data key sealed, records nothing as sealed, so the space is walked again.
+storeEncrypted($aliceTree.'/other-key.txt', 'another data key sealed this', $otherKey);
+$aliceLibraryRecord = (string)file_get_contents($aliceMine['KeyRecord']);
+if (!recordStorageKeyId($aliceMine['KeyRecord'], $otherId) or !forgetStorageConversion($aliceMine)) testStop('Her space could not be made to hold a file it cannot seal.');
+$uncleanReplies = convertUntilDone($storageSettings, $aliceMine);
+check('a walk that meets a file it cannot seal leaves it as it was & records nothing as sealed, so the next listing asks for another walk',
+  field($uncleanReplies[0], 'Outcome') === 'converted' && field($uncleanReplies[0], 'Failed') >= 1 && field($uncleanReplies[0], 'More') === FALSE
+  && sealedBy($aliceTree.'/other-key.txt') === $otherId && readStorageConversion($aliceMine)[0] === FALSE && !is_file(dirname($aliceMine['Incoming']).'/Conversion'), json_encode($uncleanReplies));
+if (!rename($aliceTree.'/other-key.txt', $base.'/other-key-aside.txt')) testStop('The file her space cannot seal could not be moved out of it.');
+writeScratchFile($aliceMine['KeyRecord'], $aliceLibraryRecord, 0600);
+$cleanAgain = convertUntilDone($storageSettings, $aliceMine);
+// A file a sweep puts back is as it was, so a space recorded as sealed lets the record go & is walked again.
+$doneBeforeSweep = readStorageConversion($aliceMine)[0];
+storageFile($aliceTree.'/Swept/back.txt', 'set aside, & put back by a sweep');
+$sweptFolder = setAsideAsRunWould($aliceMine, $aliceTree.'/Swept', 'back.txt', FALSE);
+list ($sweptReturned) = recoverEncryptingFolders($aliceMine, TRUE);
+check('a file put back in a space recorded as sealed lets the record go, because it is as it was, so the next walk seals it', $doneBeforeSweep === TRUE && count($sweptReturned) === 1
+  && (string)file_get_contents($aliceTree.'/Swept/back.txt') === 'set aside, & put back by a sweep' && readStorageConversion($aliceMine)[0] === FALSE, json_encode($sweptReturned));
+$sweptReplies = convertUntilDone($storageSettings, $aliceMine);
+check('& the next walk seals it with her key', sealedBy($aliceTree.'/Swept/back.txt') === $aliceUserId && readStorageConversion($aliceMine)[0] === TRUE, json_encode($sweptReplies));
+
+// --storage --encrypt on a library at the user level encrypts with the data key what no user's key seals, & keeps what one does.
+storageFile($mineTree.'/by-hand.txt', 'put in place by hand');
+storageFile($aliceTree.'/alice-by-hand.txt', 'put in her space by hand');
+$aliceDoneBeforeRun = readStorageConversion($aliceMine)[0];
+$bobBeforeRun = sameFile($mineTree.'/to-mine.txt');
+$storageSettings = testSettings(array('TestLibraries' => $userLibraries));
+list ($mineStatus, $mineSaid) = encryptLibraries('Mine');
+$bobLock = fopen(dirname($bobMine['Incoming']).'/Encrypting.lock', 'c');
+$bobLockFree = flock($bobLock, LOCK_EX | LOCK_NB);
+flock($bobLock, LOCK_UN);
+fclose($bobLock);
+check('--storage --encrypt brings a library at the user level up to the data key, keeps every file a user\'s key seals as it is, & lets go of each space\'s lock',
+  sealedBy($mineTree.'/by-hand.txt') === $testKeyId && openStored($mineTree.'/by-hand.txt') === 'put in place by hand' && sameFile($mineTree.'/to-mine.txt') === $bobBeforeRun
+  && sealedBy($mineTree.'/before-reset.txt') === $bobOldId && sealedBy($aliceTree.'/top.txt') === $aliceUserId && $bobLockFree === TRUE
+  && preg_match('/^  Mine {24}2 file\(s\) encrypted, [1-9][0-9]* already were, 0 failed$/m', $mineSaid) === 1, $mineSaid);
+check('& lets go of the record of a space it encrypted something in, so its user\'s page walks it again', $aliceDoneBeforeRun === TRUE && sealedBy($aliceTree.'/alice-by-hand.txt') === $testKeyId
+  && readStorageConversion($aliceMine)[0] === FALSE);
+$TestSessionKeys = array($bobUserId => $bobUserKey);
+$TestSessionFolder = 'bbbbbbbbbbbbbbbbbb';
+$bobReplies = convertUntilDone($storageSettings, $bobMine);
+check('& the user\'s page then seals with their key what the data key sealed, & leaves a locked file as it is', sealedBy($mineTree.'/by-hand.txt') === $bobUserId
+  && openStoredWith($mineTree.'/by-hand.txt', $bobUserKey) === 'put in place by hand' && sealedBy($mineTree.'/before-reset.txt') === $bobOldId && field($bobReplies[0], 'More') === FALSE, json_encode($bobReplies));
+$TestSessionKeys = array($aliceUserId => $aliceUserKey);
+$TestSessionFolder = 'aaaaaaaaaaaaaaaaaa';
+$aliceAgain = convertUntilDone($storageSettings, $aliceMine);
+storageFile($aliceTree.'/waited.txt', 'encrypted once the page let go');
+$pageLock = fopen(dirname($aliceMine['Incoming']).'/Encrypting.lock', 'c');
+if (!is_resource($pageLock) or !flock($pageLock, LOCK_EX)) testStop('The lock of her space could not be held as a page holds it.');
+$runChild = pcntl_fork();
+if ($runChild === -1) testStop('A run could not be started beside a page.');
+// / The run is a process of its own, which ends without running anything this suite does when it ends.
+if ($runChild === 0) {
+  encryptLibraries('Mine');
+  posix_kill(posix_getpid(), SIGKILL); }
+usleep(800000);
+$runStatus = 0;
+$runEndedEarly = (pcntl_waitpid($runChild, $runStatus, WNOHANG) !== 0);
+$sealedWhileHeld = sealedBy($aliceTree.'/waited.txt');
+flock($pageLock, LOCK_UN);
+fclose($pageLock);
+pcntl_waitpid($runChild, $runStatus);
+check('a run waits for a page that holds its space\'s lock, & encrypts what the space holds once the page lets go', sealedBy($aliceTree.'/alice-by-hand.txt') === $aliceUserId
+  && $runEndedEarly === FALSE && $sealedWhileHeld === '' && sealedBy($aliceTree.'/waited.txt') === $testKeyId, json_encode($aliceAgain));
+$mineRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Mine'], 0, $secretDevice, TRUE);
+check('-v says a library at the user level is encrypted with each user\'s key', $mineRow === 'OK, personal, encrypted with each user\'s key, '.$LibraryLoc.'/Mine', $mineRow);
+$TestSessionKeys = array();
+$TestSessionFolder = '';
 
 finish('test_storage');

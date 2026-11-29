@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.0.0.
+ * v1.0.3.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same few custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -134,6 +134,11 @@ h2 { font-size: 1.2rem; }
   outline-offset: 2px;
 }
 .hrc3-code { text-transform: uppercase; letter-spacing: 0.1em; }
+/* A notice that something needs the user, & a recovery key shown once, from v1.0.3. The key is set large & spaced, so it is copied out
+ * by hand without a character mistaken for another, & breaks only between its groups. */
+.hrc3-warning { margin: 0 0 1rem 0; padding: 0.6rem 0.8rem; border-radius: calc(var(--hrc3-radius) - 4px); border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-page); }
+.hrc3-recovery { margin-block-start: 1rem; padding: 0.75rem 1rem; border: 2px solid var(--hrc3-accent); border-radius: calc(var(--hrc3-radius) - 4px); }
+.hrc3-recovery-key { margin: 0 0 0.5rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.08em; word-spacing: 0.3em; overflow-wrap: anywhere; user-select: all; }
 
 .hrc3-button {
   font: inherit;
@@ -209,6 +214,9 @@ h2 { font-size: 1.2rem; }
 .hrc3-row-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .hrc3-button-small { padding: 0.2rem 0.55rem; font-size: 0.85rem; font-weight: 600; }
 .hrc3-files-frame { display: none; }
+/* A file sealed with a key its user cannot open, from v1.0.3. */
+.hrc3-locked { display: inline-block; margin-inline-start: 0.5rem; padding: 0 0.45rem; border: 1px solid var(--hrc3-line); border-radius: 999px; font-size: 0.8rem; color: var(--hrc3-muted); cursor: help; }
+.hrc3-locked::before { content: '\1F512'; margin-inline-end: 0.25rem; }
 
 .hrc3-dialog {
   border: 1px solid var(--hrc3-line);

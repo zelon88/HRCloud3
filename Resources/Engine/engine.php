@@ -1125,7 +1125,7 @@ function getAcceptedManagers() {
     'resourceManager.php' => 'v5.0.0',
     'workerManager.php' => 'v4.0.8',
     'requestManager.php' => 'v4.1.3',
-    'authenticationManager.php' => 'v5.0.0');
+    'authenticationManager.php' => 'v5.0.0ur');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManagers is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -6720,9 +6720,9 @@ function showHelpInfo() {
   print('  --workflow --remove=ID      Remove an installed workflow. Root only.'.$Lol);
   // / The storage commands are listed only where the application keeps its libraries encrypted, from HRCloud3 v1.0.2.
   if (encryptionIsOffered()) {
-    print('  --storage --encrypt         Encrypt what the libraries at the install level hold.'.$Lol);
+    print('  --storage --encrypt         Encrypt what the libraries at the install or the user level hold.'.$Lol);
     print('                              Asks first. -y answers in advance. Root hands it to the web server account.'.$Lol);
-    print('  --storage --encrypt NAME    Encrypt what one library at the install level holds.'.$Lol);
+    print('  --storage --encrypt NAME    Encrypt what one library at the install or the user level holds.'.$Lol);
     print('  --storage --keys            Print which data keys the libraries need. -fp runs it.'.$Lol); }
   print('  --build --pins              Check every version pin against what ships.'.$Lol);
   print('  --build --pins --write      Rewrite every pin that differs. A developer step.'.$Lol);
@@ -6989,7 +6989,8 @@ function settleDataKeyForRepair() {
 // / -----------------------------------------------------------------------------------
 // / A function to run --storage, the administrator's command for what the libraries hold, from HRCloud3 v1.0.2.
 // / Accepts the argument list, the option & whether the operator confirmed in advance, in that order. Returns the exit status.
-// / --encrypt encrypts what every library at the install level holds, or what the one named holds, & --keys prints which data keys
+// / --encrypt encrypts what every library at the install or the user level holds, or what the one named holds, with the data key, &
+// / keeps every file a user's own key sealed as it is, from HRCloud3 v1.0.3, & --keys prints which data keys
 // / the libraries record their files need, which -fp reads. Every library is the web server account's, & root never works inside a
 // / folder that account can change, so root asks before --encrypt, because an administrator is at the terminal, & hands either to that
 // / account with the answer given, as it hands --account over. The library is read as it was typed, because parseArgumentVector
@@ -7007,7 +7008,7 @@ function runEngineStorageCommand($cliArguments, $cliTarget, $cliConfirmed) {
   $argumentIndex = (is_array($cliArguments) && isset($cliArguments[0]) && strpos((string)$cliArguments[0], '=') !== FALSE) ? 1 : 2;
   $libraryName = (is_array($cliArguments) && isset($cliArguments[$argumentIndex]) && is_string($cliArguments[$argumentIndex])) ? trim($cliArguments[$argumentIndex]) : '';
   if (in_array(strtolower($libraryName), array('-y', '--yes'), TRUE)) $libraryName = '';
-  $actionText = 'This encrypts every file '.($libraryName === '' ? 'the libraries at the install level hold' : 'the library '.$libraryName.' holds').' with the data key in Secrets. A file it encrypts can be read only with that key, so keep a copy of the key with every backup of the libraries.';
+  $actionText = 'This encrypts every file '.($libraryName === '' ? 'the libraries at the install or the user level hold' : 'the library '.$libraryName.' holds').' with the data key in Secrets. A file it encrypts can be read only with that key, so keep a copy of the key with every backup of the libraries.';
   if ($libraryName !== '' && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/D', $libraryName) !== 1) print($Lol.'A library\'s name is 1 to 32 letters, digits, dashes & underscores beginning with a letter or a digit.'.$Lol.$Lol);
   else if ($cliTarget !== '--encrypt' && $cliTarget !== '--keys') print($Lol.'--storage takes --encrypt, with the name of one library or without one, or --keys.'.$Lol.$Lol);
   else if (!encryptionIsOffered()) print($Lol.'This application keeps no library encrypted, so --storage has nothing to do.'.$Lol.$Lol);
@@ -7025,7 +7026,7 @@ function runEngineStorageCommand($cliArguments, $cliTarget, $cliConfirmed) {
     if ($actionIsConfirmed && (!$storageIsLoaded or !function_exists('encryptStorageLibraries'))) print($Lol.'The Storage Core is unavailable. Run  php '.engineApplicationEntryPoint().' -v  to see why.'.$Lol.$Lol);
     else if ($actionIsConfirmed && $cliTarget === '--keys') $CommandStatus = printStorageKeyRecords();
     else if ($actionIsConfirmed) {
-      logEntry('Command line invocation. Encrypting what the libraries at the install level hold.');
+      logEntry('Command line invocation. Encrypting what the libraries at the install or the user level hold.');
       $CommandStatus = encryptStorageLibraries($libraryName); } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $actionIsConfirmed, $storageIsLoaded, $libraryName, $handedCommand, $actionText, $storageOutput, $storageExit, $argumentIndex, $cliArguments, $cliTarget, $cliConfirmed);

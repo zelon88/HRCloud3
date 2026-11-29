@@ -10,12 +10,16 @@
 // / File Information ...
 // / v5.0.0ur.
 // / The Encryption Core, one of the Engine's cores, from HRCloud3 v1.0.2.
-// / It encrypts what the Storage Core keeps in a library an administrator puts at the install level, & decrypts it as it is read.
+// / It encrypts what the Storage Core keeps in a library an administrator puts at the install level or the user level, & decrypts it as it is read.
 // / A file is encrypted in chunks of 64 KiB, each sealed with XChaCha20-Poly1305 on its own, so any part of a file can be read &
 // / checked without the rest, & a Range request opens only the chunks it asks for.
 // / Each file has a random key of its own, sealed in the file's header by the installation's data key. The data key is a file of its
 // / own in Secrets beside the install secret, & is never the install secret, so rotating or replacing that secret leaves every file
 // / readable. Every function it seals & opens with is PHP's sodium extension's, which the Engine's half of the dependency manifest names.
+// / From HRCloud3 v1.0.3 it keeps each user's own key too, for a library at the user level. A file's key is sealed by that key in the
+// / same header, which names it in the same way, so the format is the same. A user's key is wrapped under their password with Argon2id,
+// / under the key a sign in's page holds for as long as it is signed in, & under their recovery key, an X25519 key pair whose secret
+// / half only the user keeps, where they made one. reencryptFileStream() moves a file from the data key to a user's key, a chunk at a time.
 // / The application pins it exactly via $RequiredEncryptionCoreVersion. The Engine loads it with loadEncryptionCore() wherever a library
 // / or a file needs it, & -fp loads it to make the data key.
 // / Error block 53000 through 53019 is reserved for the Encryption Core.
@@ -66,16 +70,33 @@ function encryptionIsAvailable() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to say whether a level an administrator gave a library is one this core knows.
-// / Accepts the level. Returns TRUE for none & install.
+// / Accepts the level. Returns TRUE for none, install & user.
 // / None keeps a library's files as they are stored. Install encrypts each with a key of its own, sealed by the installation's data key.
+// / User, from HRCloud3 v1.0.3, seals each file's key with a key of the user's own, which only their password or their recovery key
+// / opens, so a copy of the data location & the installation together opens nothing a user has not signed in to open.
 function encryptionLevelIsUsable($encryptionLevel) {
   // / Set variables.
   global $EnableMemoryProtection;
   $LevelIsUsable = FALSE;
-  $LevelIsUsable = ($encryptionLevel === 'none' or $encryptionLevel === 'install');
+  $LevelIsUsable = ($encryptionLevel === 'none' or $encryptionLevel === 'install' or $encryptionLevel === 'user');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $encryptionLevel);
   return $LevelIsUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this PHP can keep a user's keys as this core does, from HRCloud3 v1.0.3.
+// / Accepts nothing. Returns TRUE where every sodium function a user's key needs is here, as well as every one encryptionIsAvailable()
+// / names.
+// / A user's key is opened by Argon2id from their password, & sealed for their recovery key to an X25519 public key, so a key made after
+// / the recovery key was written down is sealed for it too, without it.
+function userKeysAreAvailable() {
+  // / Set variables.
+  $KeysAreAvailable = FALSE;
+  $KeysAreAvailable = (encryptionIsAvailable() && function_exists('sodium_crypto_pwhash') && defined('SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13')
+    && defined('SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE') && defined('SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE') && function_exists('sodium_crypto_box_seal')
+    && function_exists('sodium_crypto_box_seal_open') && function_exists('sodium_crypto_box_keypair_from_secretkey_and_publickey') && function_exists('sodium_crypto_scalarmult_base'));
+  return $KeysAreAvailable; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -535,6 +556,59 @@ function encryptedChunkOpens($fileHandle, $encryptionHeader, $fileKey, $chunkInd
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to encrypt an encrypted file again under another key, as this core writes every file, from HRCloud3 v1.0.3.
+// / Accepts the handle on the encrypted file, its header, its own key, the handle written to, the key it is to be sealed with now & that
+// / key's identifier. Returns whether the whole file was written, how many bytes were & a sanity check, in that order.
+// / It is how a file the data key encrypted comes to be encrypted with its user's key. Each chunk is opened, & so checked, & sealed again
+// / under a new file key at once, so no more than one chunk of what was stored is ever held, & a chunk that does not open stops it, so
+// / nothing changed is ever sealed again as though it were what was stored. The file read must be exactly as long as its header says.
+// / Returns a sanity check, because it is longer than 35 lines. The bytes written are what a file of that length takes where it is whole.
+function reencryptFileStream($sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $StreamWasReencrypted = $StreamIsJudged = FALSE;
+  $BytesWritten = 0;
+  $encryptionFormat = $encryptionHeader = array();
+  $headerBytes = $fileKey = $sealedChunk = $plainChunk = $resealedChunk = $trailingByte = '';
+  $headerWasMade = $headerIsJudged = $chunkWasOpened = $chunkWasSealed = $streamFailed = $chunkIsLast = FALSE;
+  $chunkIndex = $chunkLength = 0;
+  $plainBytes = -1;
+  $encryptionFormat = encryptionFormat();
+  if (is_array($sourceHeader) && isset($sourceHeader['Length'], $sourceHeader['Chunks'], $sourceHeader['Prefix'], $sourceHeader['Hash'])) $plainBytes = (int)$sourceHeader['Length'];
+  if ($plainBytes >= 0 && is_resource($sourceHandle) && is_resource($targetHandle) && @fseek($sourceHandle, $encryptionFormat['HeaderBytes']) === 0)
+    list ($headerWasMade, $headerBytes, $encryptionHeader, $fileKey, $headerIsJudged) = makeEncryptionHeader($plainBytes, $dataKey, $keyId);
+  if ($headerWasMade && $headerIsJudged && $encryptionHeader['Chunks'] === (int)$sourceHeader['Chunks'] && @fwrite($targetHandle, $headerBytes) === strlen($headerBytes)) {
+    $BytesWritten = strlen($headerBytes);
+    for ($chunkIndex = 0; $chunkIndex < $encryptionHeader['Chunks'] && !$streamFailed; $chunkIndex++) {
+      redeclare($chunkIsLast, ($chunkIndex === $encryptionHeader['Chunks'] - 1));
+      redeclare($chunkLength, $chunkIsLast ? $plainBytes - $chunkIndex * $encryptionFormat['ChunkBytes'] : $encryptionFormat['ChunkBytes']);
+      shredEncryptionBytes($sealedChunk);
+      $sealedChunk = readEncryptionBytes($sourceHandle, $chunkLength + $encryptionFormat['TagBytes']);
+      if (strlen($sealedChunk) !== $chunkLength + $encryptionFormat['TagBytes']) $streamFailed = TRUE;
+      else {
+        shredEncryptionBytes($plainChunk);
+        list ($chunkWasOpened, $plainChunk) = cryptEncryptionChunk(FALSE, $sealedChunk, $chunkIndex, $chunkIsLast, $sourceHeader['Prefix'], $sourceHeader['Hash'], $sourceFileKey);
+        if (!$chunkWasOpened or strlen($plainChunk) !== $chunkLength) $streamFailed = TRUE;
+        else {
+          shredEncryptionBytes($resealedChunk);
+          list ($chunkWasSealed, $resealedChunk) = cryptEncryptionChunk(TRUE, $plainChunk, $chunkIndex, $chunkIsLast, $encryptionHeader['Prefix'], $encryptionHeader['Hash'], $fileKey);
+          if (!$chunkWasSealed or @fwrite($targetHandle, $resealedChunk) !== strlen($resealedChunk)) $streamFailed = TRUE;
+          else $BytesWritten += strlen($resealedChunk); } } }
+    // / A file that holds more than its header says is not the file its header describes.
+    if (!$streamFailed) $trailingByte = readEncryptionBytes($sourceHandle, 1);
+    if ($trailingByte !== '') $streamFailed = TRUE;
+    $StreamWasReencrypted = (!$streamFailed && @fflush($targetHandle) && $BytesWritten === encryptedFileBytes($plainBytes)); }
+  $StreamIsJudged = (!$StreamWasReencrypted or $BytesWritten === encryptedFileBytes($plainBytes));
+  shredEncryptionBytes($sealedChunk);
+  shredEncryptionBytes($plainChunk);
+  shredEncryptionBytes($resealedChunk);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $encryptionFormat, $encryptionHeader, $headerBytes, $fileKey, $sealedChunk, $plainChunk, $resealedChunk, $trailingByte, $headerWasMade, $headerIsJudged, $chunkWasOpened, $chunkWasSealed,
+    $streamFailed, $chunkIsLast, $chunkIndex, $chunkLength, $plainBytes, $sourceHandle, $sourceHeader, $sourceFileKey, $targetHandle, $dataKey, $keyId);
+  return array($StreamWasReencrypted, $BytesWritten, $StreamIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to name the file the installation's data key is kept in.
 // / Accepts nothing. Returns the path, in Secrets & named for the application, or an empty string where Secrets is not known.
 // / It is named for the application's identity from its contract, as storageKeptName() names a library's own folder, so the name
@@ -640,8 +714,8 @@ function writeDataKeyAsRoot($keyPath, $keyText) {
       if ($handleIsJudged) {
         $bytesWritten = (int)@fwrite($stagedHandle, (string)$keyText);
         @fflush($stagedHandle);
-        // / The key is on the disk before it is given its name, where PHP has fsync(), from 8.1, so a power cut cannot leave the name
-        // / holding nothing, while files it encrypted a moment later survive.
+        // / The key is on the disk before it is given its name, so a power cut cannot leave the name holding nothing, while files it
+        // / encrypted a moment later survive. PHP has fsync() from 8.1, the oldest PHP this runs on from HRCloud3 v1.0.3.
         if (function_exists('fsync') && !@fsync($stagedHandle)) $bytesWritten = 0; }
       if (is_resource($stagedHandle)) @fclose($stagedHandle);
       if (!$handleIsJudged or $bytesWritten !== strlen((string)$keyText)) $WriteNotice = 'A new copy beside '.$keyPath.' could not be filled. '.$openNotice;
@@ -784,5 +858,345 @@ function describeDataKey($keyIsNeeded) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $keyWasRead, $keyIsJudged, $dataKey, $keyId, $keyFinding, $keyPath, $keyStatus, $webAccountNumber, $webGroupNumber, $keyIsNeeded);
   return array($RowText, $RowFailed); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what a user's key is wrapped with the cost of, from HRCloud3 v1.0.3.
+// / Accepts nothing. Returns the cost as operations & memory in bytes, joined by a colon, as an account keeps it.
+// / It is libsodium's interactive cost for Argon2id, which a sign in pays once beside the password's own hash, & each account keeps the
+// / cost its keys were wrapped with, so a cost changed later still opens what an older one wrapped.
+function userKeyCost() {
+  // / Set variables.
+  $KeyCost = '';
+  if (defined('SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE') && defined('SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE')) $KeyCost = (int)SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE.':'.(int)SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE;
+  return $KeyCost; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a new key for a user, from HRCloud3 v1.0.3.
+// / Accepts nothing. Returns whether it was made, the key & its identifier, in that order.
+// / A user's key is 32 random bytes, named as dataKeyId() names any key a file's key is sealed with.
+function makeUserKey() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasMade = FALSE;
+  $UserKey = $KeyId = '';
+  $makeError = NULL;
+  if (userKeysAreAvailable()) {
+    try { $UserKey = random_bytes(32); }
+    catch (Throwable $makeError) { $UserKey = ''; } }
+  if (strlen($UserKey) === 32) $KeyId = dataKeyId($UserKey);
+  $KeyWasMade = ($KeyId !== '');
+  if (!$KeyWasMade) shredEncryptionBytes($UserKey);
+  if (!$KeyWasMade) $UserKey = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasMade, $UserKey & $KeyId are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $makeError);
+  return array($KeyWasMade, $UserKey, $KeyId); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make the key a user's keys are wrapped with from their password, from HRCloud3 v1.0.3.
+// / Accepts the password, the account's salt for its keys, as hexadecimal, & the cost they are wrapped with, as userKeyCost() writes it.
+// / Returns whether it was made & the key, in that order.
+// / It is Argon2id, with a salt of the account's own that is never the salt of the password's hash, so the hash an account keeps
+// / says nothing of this key. A cost outside what libsodium allows, or below its interactive floor, is refused, so an account changed
+// / on the disk cannot have its keys wrapped more weakly.
+function passwordWrapKey($accountPassword, $keySalt, $keyCost) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasMade = FALSE;
+  $WrapKey = '';
+  $saltBytes = '';
+  $costParts = array();
+  $costOps = $costMemory = 0;
+  $deriveError = NULL;
+  if (is_string($keySalt) && preg_match('/^[a-f0-9]{32}$/D', $keySalt) === 1) $saltBytes = (string)hex2bin($keySalt);
+  if (is_string($keyCost) && preg_match('/^[0-9]{1,2}:[0-9]{7,10}$/D', $keyCost) === 1) $costParts = explode(':', $keyCost);
+  if (count($costParts) === 2) list ($costOps, $costMemory) = array((int)$costParts[0], (int)$costParts[1]);
+  if (userKeysAreAvailable() && is_string($accountPassword) && $accountPassword !== '' && strlen($saltBytes) === SODIUM_CRYPTO_PWHASH_SALTBYTES
+    && $costOps >= (int)SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE && $costOps <= 10 && $costMemory >= (int)SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE && $costMemory <= 1073741824) {
+    try { $WrapKey = sodium_crypto_pwhash(32, $accountPassword, $saltBytes, $costOps, $costMemory, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13); }
+    catch (Throwable $deriveError) { $WrapKey = ''; } }
+  $KeyWasMade = (is_string($WrapKey) && strlen($WrapKey) === 32);
+  if (!$KeyWasMade) $WrapKey = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasMade & $WrapKey are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $saltBytes, $costParts, $costOps, $costMemory, $deriveError, $accountPassword, $keySalt, $keyCost);
+  return array($KeyWasMade, $WrapKey); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to wrap a user's key, so an account can keep it, from HRCloud3 v1.0.3.
+// / Accepts the key, its identifier & what wraps it, which is a key from passwordWrapKey(). Returns the wrapped key as hexadecimal, or an
+// / empty string where it was not wrapped.
+// / It is sealed with XChaCha20-Poly1305 under a random nonce, with its identifier bound to the seal, so a wrapped key moved beside
+// / another identifier does not open.
+function wrapUserKey($userKey, $keyId, $wrapKey) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WrapText = '';
+  $wrapNonce = $sealedKey = '';
+  $wrapError = NULL;
+  if (is_string($userKey) && strlen($userKey) === 32 && is_string($keyId) && preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1 && is_string($wrapKey) && strlen($wrapKey) === 32 && userKeysAreAvailable()) {
+    try {
+      $wrapNonce = random_bytes(24);
+      $sealedKey = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($userKey, 'HRProprietary user key 1|'.$keyId, $wrapNonce, $wrapKey); }
+    catch (Throwable $wrapError) { $sealedKey = ''; } }
+  if (is_string($sealedKey) && strlen($sealedKey) === 48) $WrapText = bin2hex($wrapNonce.$sealedKey);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WrapText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $wrapNonce, $sealedKey, $wrapError, $userKey, $keyId, $wrapKey);
+  return $WrapText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open a user's key an account keeps wrapped, from HRCloud3 v1.0.3.
+// / Accepts the wrapped key, as hexadecimal, its identifier & what wraps it. Returns whether it was opened & the key, in that order.
+// / A key is opened only where its seal opens & the key inside is the one its identifier names.
+function unwrapUserKey($wrapText, $keyId, $wrapKey) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasOpened = FALSE;
+  $UserKey = '';
+  $wrapBytes = '';
+  $openError = NULL;
+  if (is_string($wrapText) && preg_match('/^[a-f0-9]{144}$/D', $wrapText) === 1) $wrapBytes = (string)hex2bin($wrapText);
+  if (strlen($wrapBytes) === 72 && is_string($keyId) && preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1 && is_string($wrapKey) && strlen($wrapKey) === 32 && userKeysAreAvailable()) {
+    try { $UserKey = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($wrapBytes, 24), 'HRProprietary user key 1|'.$keyId, substr($wrapBytes, 0, 24), $wrapKey); }
+    catch (Throwable $openError) { $UserKey = FALSE; } }
+  $KeyWasOpened = (is_string($UserKey) && strlen($UserKey) === 32 && dataKeyId($UserKey) === $keyId);
+  if (!$KeyWasOpened && is_string($UserKey)) shredEncryptionBytes($UserKey);
+  if (!$KeyWasOpened) $UserKey = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasOpened & $UserKey are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $wrapBytes, $openError, $wrapText, $keyId, $wrapKey);
+  return array($KeyWasOpened, $UserKey); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write a recovery key as the text a user keeps, from HRCloud3 v1.0.3.
+// / Accepts the recovery key's 32 secret bytes. Returns the text, or an empty string where they are not 32 bytes.
+// / The bytes & two of a check made from them are written in Crockford's base32, eleven groups of five, so a key typed back is case
+// / blind & takes O for 0 & I or L for 1, & its check refuses a key typed wrong before anything is tried, all but once in 65,536 times,
+// / when the key it is taken for opens nothing.
+function recoveryKeyText($recoverySecret) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecoveryText = '';
+  $keyBytes = $recoveryAlphabet = '';
+  $bitBuffer = $bitCount = $byteIndex = 0;
+  $recoveryAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  if (is_string($recoverySecret) && strlen($recoverySecret) === 32 && encryptionIsAvailable()) $keyBytes = $recoverySecret.substr(sodium_crypto_generichash($recoverySecret, '', 32), 0, 2);
+  for ($byteIndex = 0; $byteIndex < strlen($keyBytes); $byteIndex++) {
+    redeclare($bitBuffer, (($bitBuffer << 8) | ord($keyBytes[$byteIndex])) & 0xFFFF);
+    redeclare($bitCount, $bitCount + 8);
+    while ($bitCount >= 5) {
+      redeclare($bitCount, $bitCount - 5);
+      $RecoveryText .= $recoveryAlphabet[($bitBuffer >> $bitCount) & 31]; } }
+  if ($bitCount > 0) $RecoveryText .= $recoveryAlphabet[($bitBuffer << (5 - $bitCount)) & 31];
+  if (strlen($RecoveryText) === 55) $RecoveryText = implode('-', str_split($RecoveryText, 5));
+  else $RecoveryText = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyBytes, $recoveryAlphabet, $bitBuffer, $bitCount, $byteIndex, $recoverySecret);
+  return $RecoveryText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make a recovery key for a user, from HRCloud3 v1.0.3.
+// / Accepts nothing. Returns whether it was made, the text the user keeps & the public half an account keeps, as hexadecimal, in that order.
+// / A recovery key is an X25519 key pair. The account keeps only the public half, so each key a user is given later is sealed for the
+// / recovery key without it, & only the text the user keeps opens what was sealed.
+function makeRecoveryKey() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasMade = FALSE;
+  $RecoveryText = $RecoveryPublic = '';
+  $recoverySecret = $publicBytes = '';
+  $makeError = NULL;
+  if (userKeysAreAvailable()) {
+    try {
+      $recoverySecret = random_bytes(32);
+      $publicBytes = sodium_crypto_scalarmult_base($recoverySecret); }
+    catch (Throwable $makeError) { $publicBytes = ''; } }
+  if (is_string($publicBytes) && strlen($publicBytes) === 32) $RecoveryText = recoveryKeyText($recoverySecret);
+  if ($RecoveryText !== '') $RecoveryPublic = bin2hex($publicBytes);
+  $KeyWasMade = ($RecoveryText !== '' && $RecoveryPublic !== '');
+  shredEncryptionBytes($recoverySecret);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasMade, $RecoveryText & $RecoveryPublic are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $recoverySecret, $publicBytes, $makeError);
+  return array($KeyWasMade, $RecoveryText, $RecoveryPublic); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read a recovery key a user typed back, from HRCloud3 v1.0.3.
+// / Accepts the text. Returns whether it was read, the key's secret bytes & its public half, as hexadecimal, in that order.
+// / Case, spaces & dashes are ignored, O is read as 0 & I & L as 1. Text that is not 55 characters of the alphabet, or whose check
+// / does not match, is not read, so a key mistyped is refused rather than taken for another.
+function readRecoveryKey($recoveryText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasRead = FALSE;
+  $RecoverySecret = $RecoveryPublic = '';
+  $typedText = $recoveryAlphabet = $keyBytes = $publicBytes = '';
+  $bitBuffer = $bitCount = $characterIndex = $characterValue = 0;
+  $textIsWhole = TRUE;
+  $readError = NULL;
+  $recoveryAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  if (is_string($recoveryText) && strlen($recoveryText) <= 128) $typedText = strtr(strtoupper(str_replace(array('-', ' ', "\t"), '', $recoveryText)), array('O' => '0', 'I' => '1', 'L' => '1'));
+  if (strlen($typedText) !== 55) $textIsWhole = FALSE;
+  for ($characterIndex = 0; $textIsWhole && $characterIndex < 55; $characterIndex++) {
+    redeclare($characterValue, strpos($recoveryAlphabet, $typedText[$characterIndex]));
+    if ($characterValue === FALSE) $textIsWhole = FALSE;
+    else {
+      redeclare($bitBuffer, (($bitBuffer << 5) | (int)$characterValue) & 0xFFFF);
+      redeclare($bitCount, $bitCount + 5);
+      if ($bitCount >= 8) {
+        redeclare($bitCount, $bitCount - 8);
+        $keyBytes .= chr(($bitBuffer >> $bitCount) & 0xFF); } } }
+  // / The last character carries three bits beyond the 34 bytes, & each is zero in a key this core wrote.
+  if ($textIsWhole && ($bitCount !== 3 or ($bitBuffer & 7) !== 0)) $textIsWhole = FALSE;
+  if ($textIsWhole && strlen($keyBytes) === 34 && encryptionIsAvailable() && hash_equals(substr(sodium_crypto_generichash(substr($keyBytes, 0, 32), '', 32), 0, 2), substr($keyBytes, 32, 2)))
+    $RecoverySecret = substr($keyBytes, 0, 32);
+  if (strlen($RecoverySecret) === 32 && userKeysAreAvailable()) {
+    try { $publicBytes = sodium_crypto_scalarmult_base($RecoverySecret); }
+    catch (Throwable $readError) { $publicBytes = ''; } }
+  if (is_string($publicBytes) && strlen($publicBytes) === 32) $RecoveryPublic = bin2hex($publicBytes);
+  $KeyWasRead = ($RecoveryPublic !== '');
+  if (!$KeyWasRead) shredEncryptionBytes($RecoverySecret);
+  if (!$KeyWasRead) $RecoverySecret = '';
+  shredEncryptionBytes($keyBytes);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasRead, $RecoverySecret & $RecoveryPublic are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $typedText, $recoveryAlphabet, $keyBytes, $publicBytes, $bitBuffer, $bitCount, $characterIndex, $characterValue, $textIsWhole, $readError, $recoveryText);
+  return array($KeyWasRead, $RecoverySecret, $RecoveryPublic); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to seal a user's key for their recovery key, from HRCloud3 v1.0.3.
+// / Accepts the key & the public half of the recovery key, as hexadecimal. Returns the sealed key as hexadecimal, or an empty string
+// / where it was not sealed.
+// / It is libsodium's sealed box, which only the recovery key's secret half opens, & which the server makes without it.
+function sealUserKey($userKey, $recoveryPublic) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SealText = '';
+  $sealedKey = '';
+  $sealError = NULL;
+  if (is_string($userKey) && strlen($userKey) === 32 && is_string($recoveryPublic) && preg_match('/^[a-f0-9]{64}$/D', $recoveryPublic) === 1 && userKeysAreAvailable()) {
+    try { $sealedKey = sodium_crypto_box_seal($userKey, (string)hex2bin($recoveryPublic)); }
+    catch (Throwable $sealError) { $sealedKey = ''; } }
+  if (is_string($sealedKey) && strlen($sealedKey) === 80) $SealText = bin2hex($sealedKey);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $SealText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $sealedKey, $sealError, $userKey, $recoveryPublic);
+  return $SealText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open a user's key sealed for a recovery key, from HRCloud3 v1.0.3.
+// / Accepts the sealed key, as hexadecimal, the recovery key's secret bytes, its public half, as hexadecimal, & the key's identifier.
+// / Returns whether it was opened & the key, in that order.
+// / A key is opened only where the seal opens & the key inside is the one its identifier names.
+function openSealedUserKey($sealText, $recoverySecret, $recoveryPublic, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasOpened = FALSE;
+  $UserKey = '';
+  $keyPair = '';
+  $openError = NULL;
+  if (is_string($sealText) && preg_match('/^[a-f0-9]{160}$/D', $sealText) === 1 && is_string($recoverySecret) && strlen($recoverySecret) === 32 && is_string($recoveryPublic)
+    && preg_match('/^[a-f0-9]{64}$/D', $recoveryPublic) === 1 && is_string($keyId) && preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1 && userKeysAreAvailable()) {
+    try {
+      $keyPair = sodium_crypto_box_keypair_from_secretkey_and_publickey($recoverySecret, (string)hex2bin($recoveryPublic));
+      $UserKey = sodium_crypto_box_seal_open((string)hex2bin($sealText), $keyPair); }
+    catch (Throwable $openError) { $UserKey = FALSE; } }
+  $KeyWasOpened = (is_string($UserKey) && strlen($UserKey) === 32 && dataKeyId($UserKey) === $keyId);
+  if (!$KeyWasOpened && is_string($UserKey)) shredEncryptionBytes($UserKey);
+  if (!$KeyWasOpened) $UserKey = '';
+  shredEncryptionBytes($keyPair);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasOpened & $UserKey are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyPair, $openError, $sealText, $recoverySecret, $recoveryPublic, $keyId);
+  return array($KeyWasOpened, $UserKey); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to wrap a user's open keys for one sign in, from HRCloud3 v1.0.3.
+// / Accepts the keys, keyed by identifier with the key new files are sealed with first, the secret of the sign in's key, as the page holds
+// / it, & the sign in's identifier. Returns the wrapped keys as hexadecimal, or an empty string where they were not wrapped.
+// / What wraps them is made from the secret with BLAKE2b, keyed by it, & the server keeps only the secret's SHA-256, so the keys a sign in
+// / keeps on the disk open only for the page that holds its key. Each key is its identifier's 8 bytes & its own 32, & the sign in's
+// / identifier is bound to the seal, so keys wrapped for one sign in never open for another. A key that is not the one its identifier
+// / names is never wrapped, as it would never open.
+function wrapKeyRing($userKeys, $ringSecret, $signInId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RingText = '';
+  $ringBytes = $ringKey = $ringNonce = $sealedRing = $userKey = '';
+  $keyId = '';
+  $keysAreWhole = TRUE;
+  $wrapError = NULL;
+  if (!is_array($userKeys) or count($userKeys) === 0 or count($userKeys) > 64) $keysAreWhole = FALSE;
+  else foreach ($userKeys as $keyId => $userKey) {
+    if (!is_string($keyId) or preg_match('/^[a-f0-9]{16}$/D', $keyId) !== 1 or !is_string($userKey) or strlen($userKey) !== 32 or dataKeyId($userKey) !== $keyId) $keysAreWhole = FALSE;
+    else $ringBytes .= (string)hex2bin($keyId).$userKey; }
+  if ($keysAreWhole && is_string($ringSecret) && preg_match('/^[a-f0-9]{64}$/D', $ringSecret) === 1 && is_string($signInId) && preg_match('/^[a-f0-9]{32}$/D', $signInId) === 1 && userKeysAreAvailable()) {
+    try {
+      $ringKey = sodium_crypto_generichash('HRProprietary sign-in key ring 1', (string)hex2bin($ringSecret), 32);
+      $ringNonce = random_bytes(24);
+      $sealedRing = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($ringBytes, 'HRProprietary sign-in key ring 1|'.$signInId, $ringNonce, $ringKey); }
+    catch (Throwable $wrapError) { $sealedRing = ''; } }
+  if (is_string($sealedRing) && strlen($sealedRing) === strlen($ringBytes) + 16 && $ringBytes !== '') $RingText = bin2hex($ringNonce.$sealedRing);
+  shredEncryptionBytes($ringBytes);
+  shredEncryptionBytes($ringKey);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RingText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $ringBytes, $ringKey, $ringNonce, $sealedRing, $userKey, $keyId, $keysAreWhole, $wrapError, $userKeys, $ringSecret, $signInId);
+  return $RingText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open the keys wrapped for one sign in, from HRCloud3 v1.0.3.
+// / Accepts the wrapped keys, as hexadecimal, the secret of the key a page presented & the sign in's identifier. Returns whether they
+// / were opened & the keys, keyed by identifier in the order they were wrapped in, in that order.
+// / Keys open only for the secret they were wrapped for, & each must be the key its identifier names, so nothing is taken from a ring
+// / that was changed.
+function openKeyRing($ringText, $ringSecret, $signInId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RingWasOpened = FALSE;
+  $UserKeys = array();
+  $ringData = $ringKey = $ringBytes = $userKey = $keyId = '';
+  $keysAreWhole = FALSE;
+  $keyOffset = 0;
+  $openError = NULL;
+  if (is_string($ringText) && strlen($ringText) <= 6000 && preg_match('/^(?:[a-f0-9]{2})+$/D', $ringText) === 1) $ringData = (string)hex2bin($ringText);
+  if (strlen($ringData) >= 24 + 40 + 16 && is_string($ringSecret) && preg_match('/^[a-f0-9]{64}$/D', $ringSecret) === 1 && is_string($signInId) && preg_match('/^[a-f0-9]{32}$/D', $signInId) === 1
+    && userKeysAreAvailable()) {
+    try {
+      $ringKey = sodium_crypto_generichash('HRProprietary sign-in key ring 1', (string)hex2bin($ringSecret), 32);
+      $ringBytes = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($ringData, 24), 'HRProprietary sign-in key ring 1|'.$signInId, substr($ringData, 0, 24), $ringKey); }
+    catch (Throwable $openError) { $ringBytes = FALSE; } }
+  $keysAreWhole = (is_string($ringBytes) && strlen($ringBytes) > 0 && strlen($ringBytes) % 40 === 0);
+  for ($keyOffset = 0; $keysAreWhole && $keyOffset < strlen($ringBytes); $keyOffset += 40) {
+    redeclare($keyId, bin2hex(substr($ringBytes, $keyOffset, 8)));
+    shredEncryptionBytes($userKey);
+    $userKey = substr($ringBytes, $keyOffset + 8, 32);
+    if (dataKeyId($userKey) !== $keyId) $keysAreWhole = FALSE;
+    else $UserKeys[$keyId] = $userKey; }
+  $RingWasOpened = ($keysAreWhole && count($UserKeys) > 0);
+  if (!$RingWasOpened) {
+    purgeSensitiveMemory($EnableMemoryProtection, $UserKeys);
+    $UserKeys = array(); }
+  if (is_string($ringBytes)) shredEncryptionBytes($ringBytes);
+  shredEncryptionBytes($ringKey);
+  shredEncryptionBytes($userKey);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RingWasOpened & $UserKeys are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $ringData, $ringKey, $ringBytes, $userKey, $keyId, $keysAreWhole, $keyOffset, $openError, $ringText, $ringSecret, $signInId);
+  return array($RingWasOpened, $UserKeys); }
 // / -----------------------------------------------------------------------------------
 ?>

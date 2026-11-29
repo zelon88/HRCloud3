@@ -8983,9 +8983,59 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-43003, <SESSION_IDENTIFIER>: The encryption keys of <USERNAME> could not be written to <FILE_PATH>, so they were left as they were. The web server account must be able to write <FOLDER_PATH>!
+
+FILE
+  Resources/Engine/Cores/authenticationCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.3. An account's encryption keys are kept in Keys, in Accounts in the data location, apart from the account, & a
+  change to them could not be written there, usually because the disk is full or the web server account cannot write Keys, which is
+  <FOLDER_PATH>. The record on the disk is exactly as it was, because it is written whole under a name of its own & renamed into place.
+  As the user signed in: where they were being given their first key, or a key after a password reset left every key locked, the new
+  key is never used, because nothing could open again what it sealed, so a library at the user level answers what they write with
+  sign-in-again until they sign in once Keys can be written. Where their keys were only being wrapped again, they still open.
+  As a password reset or an administrator's new password locks their keys, they are left wrapped under the old password, which still
+  opens them, & the new password is given all the same.
+  Run  sudo php <ENTRY_POINT> -fp , which gives Accounts to the web server account, & see that the disk has room.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-43004, <SESSION_IDENTIFIER>: The encryption keys of an account, at <FILE_PATH>, cannot be read, so none of its files at the user level can be, & the record is never written over. Restore it from a backup!
+
+FILE
+  Resources/Engine/Cores/authenticationCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.3. The record of an account's keys, in Keys in Accounts, is not one the Authentication Core writes. It is not a
+  record, is larger than any, is a link, or holds a field it does not write or a wrap without the salt that made it. It may still
+  hold the only copy of the account's keys, so it is never written over. The account signs in without its keys, nothing it keeps at
+  the user level opens, & its password cannot be changed, because a key wrapped under neither password would be lost. A password reset
+  goes ahead, & leaves the record as it is.
+  Restore <FILE_PATH> from a backup of the data location taken with the libraries, which a backup of Accounts is. It is raised every
+  time the record is read, which is every request the account signs in with.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  43000 through 43019 are reserved for the Authentication Core, & 43003 through 43019 are currently unused.
-  43000 & 43001 are raised by the Authentication Core, & 43002 by the Engine for it, & are documented above.
+  43000 through 43019 are reserved for the Authentication Core, & 43005 through 43019 are currently unused.
+  43000, 43001, 43003 & 43004 are raised by the Authentication Core, & 43002 by the Engine for it, & are documented above.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -9081,6 +9131,27 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.1. While accounts are on, every response carries the policy, so a page of another site can neither name a
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
       which is usually a PHP notice shown because display_errors is on. Turn display_errors off, & put right what it printed.
+  The Authentication Core raises these about a user's own encryption keys, from HRCloud3 v1.0.3. ABOUT_AUTHENTICATION.txt says how they are kept.
+    WARNING!!! The encryption keys of <USERNAME> could not be opened as they signed in, so what they keep at the user level cannot be read.
+      The password signed them in, & what it wraps did not open, or what a new key needs could not be had. PHP's Argon2id could not have
+      the memory it asks for, which is 64 MiB, or a wrap in their record of keys was changed on the disk. They are signed in without
+      their keys, & a library at the user level answers what they ask of it with sign-in-again. The next sign in tries again.
+    WARNING!!! The sign in of <USERNAME> could not keep their encryption keys, so what they keep at the user level cannot be read or written until they sign in again.
+      Their keys opened, & their sign in could not be written with them, usually because the disk is full or Accounts cannot be written.
+    WARNING!!! The encryption keys the sign in of <USERNAME> keeps could not be opened, so its page is asked to sign in again.
+    WARNING!!! The encryption keys a sign in kept could not be opened as its key was exchanged, so its page must sign in again before anything at the user level is read or written.
+      A sign in keeps its user's keys wrapped for the key its page holds, & they did not open with that key. The sign in's record was
+      changed on the disk, or written by another installation. Nothing was read with them, & they are let go at the next exchange.
+    WARNING!!! The password of <USERNAME> was not changed, because their encryption keys could not be wrapped under the new one.
+      Their record of keys cannot be read, which is error 43004, or the Encryption Core or PHP's sodium extension is unavailable. A key
+      wrapped under neither password would be lost, so the password they have is kept. Put right what 43004 or  php <ENTRY_POINT> -v  says.
+    WARNING!!! The encryption keys of <USERNAME> were locked with their new password, & what they keep at the user level is locked until their recovery key unlocks it.
+      A password reset, or an administrator's --account --password, gave the account a password its user did not choose with the old
+      one, so nothing the old one opened is kept, & their files at the user level show as locked. Each key's seal for their recovery key
+      is kept, so their recovery key unlocks every one once they sign in, in Settings. Without one, those files can be deleted & not read.
+    WARNING!!! A recovery key could not be made for <USERNAME>, because their encryption keys could not be read or written.
+      Their record of keys cannot be read, which is error 43004, or could not be written, which is error 43003. No recovery key was made,
+      & any recovery key made before still opens what it was sealed for.
   The Email Core raises these, from Resources/Engine/Cores/emailCore.php.
     WARNING!!! The email sender <ADDRESS> set by --Email Sender-- cannot be used, so the host's mail system names the sender.
       --Email Sender-- is not one plain address. The email is still sent, from whatever address the mail system uses.
@@ -9110,6 +9181,9 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! Command line invocation. The account <USERNAME> & its files were removed by an administrator.
       A record of what --account changed, kept where the web server logs, beside the sign ins it changed. <CHANGE> is confirm,
       disable, enable, admin, user or password. Nothing was wrong.
+    WARNING!!! The encryption keys of the removed account <USERNAME> could not be taken away from <FILE_PATH>.
+      From HRCloud3 v1.0.3. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
+      record opens nothing. Take it away by hand.
   The Engine raises this, from Resources/Engine/engine.php.
     WARNING!!! A write was charged to a signed in user & their quota could not be read, because accounts are off or the Authentication Manager is unavailable. It was allowed.
       The listener was asked to keep a user's quota & cannot. Run  php convertCore.php -v  & read the Authentication Manager
@@ -10350,7 +10424,7 @@ ERROR DESCRIPTION
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR MESSAGE
-  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53006, <SESSION_IDENTIFIER>: A file set aside to be encrypted could not be put back, & is at <PATH>. Move it back by hand. Nothing takes it away, & the next --storage --encrypt or sweep tries again to put it back.
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53006, <SESSION_IDENTIFIER>: A file set aside to be encrypted could not be put back, & is at <PATH>. Move it back by hand. Nothing takes it away, & the next --storage --encrypt, sweep or page sealing its space tries again to put it back.
 
 FILE
   Resources/Engine/Cores/storageCore.php
@@ -10373,9 +10447,32 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53007, <SESSION_IDENTIFIER>: A space in the library <LIBRARY> could not record that its files need its user's key <KEY>, so nothing was written to it. The web server account must be able to write <FOLDER_PATH>.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.0.3. A personal space at the user level records which of its user's keys its files need, in Encryption in the
+  space's own folder, which is <FOLDER_PATH>, before anything one of them seals is put in place, so a file a user's key sealed is
+  never taken for plain, as error 53005 says of a library's record of data keys. The record could not be written, usually because the
+  disk is full or the web server account cannot write the space's folder, or it is a link or cannot be read, & it is never written
+  over then. Nothing was written, & the user was told it could not be done right now.
+  Run  sudo php <ENTRY_POINT> -fp , which gives the libraries to the web server account, & see that the disk has room.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  53000 through 53019 are reserved for the Encryption Core, from HRCloud3 v1.0.2. 53000 through 53006 are raised, & are documented
-  above. 53007 through 53019 are currently unused.
+  53000 through 53019 are reserved for the Encryption Core, from HRCloud3 v1.0.2. 53000 through 53007 are raised, & are documented
+  above. 53008 through 53019 are currently unused.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10404,15 +10501,16 @@ WARNINGS ABOUT ENCRYPTION
       The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which
       of the library's files are encrypted, & none is downloaded or copied out of it until it is put right. A listing still works.
     WARNING!!! A file was put back beside where it was as <PATH>, encrypted, because something took its name while it was encrypted.
-      --storage --encrypt set the file aside while its encrypted copy took its place, & a page put something under its name in that
-      moment. Nothing was replaced, & the encrypted file is beside it under a numbered name.
+      --storage --encrypt, or from HRCloud3 v1.0.3 a page sealing its space, set the file aside while its encrypted copy took its
+      place, & a page put something under its name in that moment. Nothing was replaced, & the encrypted file is beside it under a numbered name.
     WARNING!!! The file <PATH> was not encrypted, because where it is could not be recorded in <PATH>, which it would be set aside in.
-      --storage --encrypt records where a file is before it sets the file aside, so a run that stops can never leave the file nowhere
-      to go back to. The record could not be written, usually because the disk is full, so the file was left exactly as it was.
-    WARNING!!! A file a run of --storage --encrypt left set aside was put back at <PATH>.
-      A run stopped, or was stopped, while a file was set aside, or could not put one back, which was error 53006, & the next run or
-      a sweep put the file back from the record beside it, where it was, beside it under a numbered name, or at the top of its space
-      where its folder is gone. It is plain, as it was, & the next run encrypts it.
+      --storage --encrypt, & from HRCloud3 v1.0.3 a page sealing its space, record where a file is before setting it aside, so
+      neither can stop & leave the file nowhere to go back to. The record could not be written, usually because the disk is full, so the file was left exactly as it was.
+    WARNING!!! A file set aside to be encrypted was put back at <PATH>, because what was encrypting it stopped.
+      A run of --storage --encrypt, or from HRCloud3 v1.0.3 a page sealing its space with its user's key, stopped, or was stopped,
+      while a file was set aside, or could not put one back, which was error 53006, & the next run, page or sweep put the file back
+      from the record beside it, where it was, beside it under a numbered name, or at the top of its space where its folder is gone.
+      It is as it was, & the next run or page encrypts it.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put in that trash as an entry of its own, named <NAME>, because the folder was put back or deleted forever while the file was set aside.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put back at <PATH>, because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.
       The trash entry that held the folder went while the file was set aside. A folder put back & a folder deleted forever leave the
@@ -10421,6 +10519,26 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! --storage --encrypt left something in the libraries as it was. What it printed says what & why, & running it again tries each again.
       A file had a second name, changed while it was read, or is a damaged encrypted file, a folder was on another disk, a library's
       own folder could not be written, or the disk would have kept less than --Storage Reserve--. Each was left exactly as it was.
+      From HRCloud3 v1.0.3 a space whose lock could not be taken, or whose record of its user's keys cannot be read, is passed over too.
+  The Storage Core raises these about a library at the user level, from HRCloud3 v1.0.3.
+    WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was read.
+    WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was sealed with its user's key.
+    WARNING!!! The record of the data keys the files of the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was sealed with its user's key.
+      A space records which of its user's keys its files need, in Encryption in its own folder, as a library records its data keys.
+      The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which of
+      the space's files are encrypted, & none is downloaded, copied out or sealed until it is put right. A listing still works.
+    WARNING!!! The file <PATH> was not sealed with its user's key, because <REASON>.
+      <REASON> is one of these.
+        it has a second name, & encrypting one would leave the other as it was
+        it is damaged
+      A page asked for what its user's space holds to be sealed with their key, & this file was passed over, as --storage --encrypt
+      passes it over. It is left exactly as it was, & the space is still recorded as sealed, because asking again would not change it.
+      Give the file one name, or restore it from a backup, & it is sealed the next time something lets the space be walked again.
+    WARNING!!! How far a space in the library <LIBRARY> got in being sealed with its user's key could not be recorded in <PATH>, so its next walk begins at the top.
+      The record is written in the space's own folder, & could not be, usually because the disk is full. Nothing is lost by it, & the
+      walk takes longer.
+    WARNING!!! Sealing a space in the library <LIBRARY> with its user's key answered with nothing a page can read, so it was answered unavailable.
+      A walk's own sanity check failed, which nothing a page sends can cause. Report it, with the log around it.
   The Encryption Core raises this, from Resources/Engine/Cores/encryptionCore.php.
     WARNING!!! The staged copy of the data key at <PATH> could not be removed. <REASON>
       -fp makes the data key under a name of its own beside it, & takes that name away once the key has its own. It could not be

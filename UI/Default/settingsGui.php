@@ -11,12 +11,15 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.0.3.
 // / The settings page: the signed in user's account, & the interface, language & color they see.
 // / The Engine's file lifetime is not offered, because HRCloud3 keeps a user's files until the user deletes them.
 // / Each account form names the Engine's action in data-hrc3-action, & HRC3-Functions.js sends it with the page's key & says what the
 // / Engine answered in the form's status. The appearance form is an ordinary form, which posts back to this page with the choices.
 // / A form an administrator turned off is not drawn, & neither is one this server cannot carry out, as changing an address without email.
+// / A user's own encryption key has a card of its own, from v1.0.3, drawn where they have a key or a library here is at the user level.
+// / It makes a recovery key, which the Engine hands back once & HRC3-Functions.js shows in the box below the form, & unlocks the keys a
+// / password reset locked, where any are.
 // / It reads $PageData, $PageChoices, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -40,6 +43,9 @@ $settingsSignedIn = !empty($settingsState['SignedIn']);
 $settingsMinimum = (int)($settingsState['MinimumPasswordLength'] ?? 12);
 $settingsChoice = $settingsName = '';
 $settingsHasChoices = (count((array)($PageChoices['Interfaces'] ?? array())) > 1 or count((array)($PageChoices['Languages'] ?? array())) > 1 or count((array)($PageChoices['Colors'] ?? array())) > 1);
+$settingsKeys = !empty($settingsState['UserKeys']);
+$settingsRecovery = !empty($settingsState['HasRecoveryKey']);
+$settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main' id='hrc3Main'>
@@ -88,6 +94,31 @@ $settingsHasChoices = (count((array)($PageChoices['Interfaces'] ?? array())) > 1
         <p class='hrc3-note'><?php echo htmlspecialchars($TextNoEmail, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php } ?>
       </section>
+      <?php if ($settingsKeys) { ?>
+      <section class='hrc3-card' aria-labelledby='hrc3KeysHeading'>
+        <h2 id='hrc3KeysHeading'><?php echo htmlspecialchars($TextKeysHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
+        <p class='hrc3-note'><?php echo htmlspecialchars($TextKeysNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if ($settingsLocked) { ?>
+        <p class='hrc3-warning' id='hrc3LockedKeys'><?php echo htmlspecialchars($TextLockedKeys, ENT_QUOTES, 'UTF-8'); ?></p>
+        <form class='hrc3-form' data-hrc3-action='recovery-unlock' action='cloudCore.php' method='post' id='hrc3UnlockForm'>
+          <label><?php echo htmlspecialchars($TextRecoveryKeyLabel, ENT_QUOTES, 'UTF-8'); ?><input type='text' name='SignInRecoveryKey' autocomplete='off' spellcheck='false' minlength='55' maxlength='128' required dir='ltr' class='hrc3-code'></label>
+          <label><?php echo htmlspecialchars($TextCurrentPassword, ENT_QUOTES, 'UTF-8'); ?><input type='password' name='SignInPassword' autocomplete='current-password' maxlength='1024' required></label>
+          <button type='submit' class='hrc3-button'><?php echo htmlspecialchars($TextUnlockButton, ENT_QUOTES, 'UTF-8'); ?></button>
+          <p class='hrc3-status' role='status' aria-live='polite' data-hrc3-status hidden></p>
+        </form>
+        <?php } ?>
+        <p id='hrc3RecoveryState'><?php echo htmlspecialchars(($settingsRecovery ? $TextRecoveryHeld : $TextRecoveryNone), ENT_QUOTES, 'UTF-8'); ?></p>
+        <form class='hrc3-form' data-hrc3-action='recovery-make' action='cloudCore.php' method='post'>
+          <label><?php echo htmlspecialchars($TextCurrentPassword, ENT_QUOTES, 'UTF-8'); ?><input type='password' name='SignInPassword' autocomplete='current-password' maxlength='1024' required></label>
+          <button type='submit' class='hrc3-button' data-hrc3-again='<?php echo htmlspecialchars($TextMakeNewRecoveryButton, ENT_QUOTES, 'UTF-8'); ?>'><?php echo htmlspecialchars(($settingsRecovery ? $TextMakeNewRecoveryButton : $TextMakeRecoveryButton), ENT_QUOTES, 'UTF-8'); ?></button>
+          <p class='hrc3-status' role='status' aria-live='polite' data-hrc3-status hidden></p>
+        </form>
+        <div class='hrc3-recovery' id='hrc3RecoveryBox' data-hrc3-held='<?php echo htmlspecialchars($TextRecoveryHeld, ENT_QUOTES, 'UTF-8'); ?>' hidden>
+          <p class='hrc3-recovery-key' id='hrc3RecoveryKey' dir='ltr' translate='no'></p>
+          <p class='hrc3-note'><?php echo htmlspecialchars($TextRecoveryKeyShown, ENT_QUOTES, 'UTF-8'); ?></p>
+        </div>
+      </section>
+      <?php } ?>
       <?php } ?>
       <?php if ($settingsHasChoices) { ?>
       <section class='hrc3-card' aria-labelledby='hrc3AppearanceHeading'>
@@ -137,6 +168,6 @@ $settingsHasChoices = (count((array)($PageChoices['Interfaces'] ?? array())) > 1
 <?php
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
-$settingsState = $settingsSignedIn = $settingsMinimum = $settingsChoice = $settingsName = $settingsHasChoices = NULL;
-unset($settingsState, $settingsSignedIn, $settingsMinimum, $settingsChoice, $settingsName, $settingsHasChoices);
+$settingsState = $settingsSignedIn = $settingsMinimum = $settingsChoice = $settingsName = $settingsHasChoices = $settingsKeys = $settingsRecovery = $settingsLocked = NULL;
+unset($settingsState, $settingsSignedIn, $settingsMinimum, $settingsChoice, $settingsName, $settingsHasChoices, $settingsKeys, $settingsRecovery, $settingsLocked);
 ?>

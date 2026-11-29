@@ -130,8 +130,10 @@ $EngineDependsManifest = array(
 
   // / ---- Core. Nothing else can be installed or run without these. ----
   // / mbstring is the Authentication Core's, which counts the characters in a password.
+  // / PHP 8.1 is the oldest, from HRCloud3 v1.0.3, because a key & what encrypting a file sets aside are handed to the disk with fsync()
+  // / before anything depends on them, & PHP has it from 8.1.
   array('Name' => 'PHP', 'Binary' => 'php', 'Type' => 'apt', 'Package' => 'php-cli php-mbstring',
-    'MinimumVersion' => '8.0', 'VersionCommand' => 'php -v', 'VersionPattern' => '/^PHP (\d+\.\d+)/',
+    'MinimumVersion' => '8.1', 'VersionCommand' => 'php -v', 'VersionPattern' => '/^PHP (\d+\.\d+)/',
     'Required' => TRUE, 'Subsystem' => 'Core', 'Requires' => array(),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net', 'Purpose' => 'Runs the application.'),
   // / A PHP extension is not proved by the PHP binary being present. It is asked for by name, from PHP itself,
@@ -152,11 +154,12 @@ $EngineDependsManifest = array(
     'Required' => FALSE, 'Subsystem' => 'Core', 'Requires' => array('PHP'),
     'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.posix.php', 'Purpose' => 'Names accounts & lets root run a command as the web server account. Without it that command is refused.'),
   // / The Encryption Core seals & opens every file a library at the install level keeps with sodium's XChaCha20-Poly1305, from HRCloud3 v1.0.2.
+  // / From HRCloud3 v1.0.3 it keeps each user's own key for a library at the user level too, with sodium's Argon2id & sealed boxes.
   // / PHP has carried it since 7.2 & a distribution builds it in, so it is seldom missing. Without it no library is encrypted.
   array('Name' => 'PHP Sodium', 'Binary' => '', 'Type' => 'php-extension', 'Package' => 'sodium',
     'MinimumVersion' => '', 'VersionCommand' => 'php -r "exit(extension_loaded(\'sodium\') ? 0 : 1);"', 'VersionPattern' => '',
     'Required' => FALSE, 'Subsystem' => 'Encryption', 'Requires' => array('PHP'),
-    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.sodium.php', 'Purpose' => 'Encrypts & decrypts every file a library at the install level keeps. Without it nothing is written to such a library.'),
+    'License' => 'PHP-3.01', 'Source' => 'https://www.php.net/manual/en/book.sodium.php', 'Purpose' => 'Encrypts & decrypts every file a library at the install or the user level keeps, & keeps each user\'s own key. Without it nothing is written to such a library.'),
   // / The Engine tests & reloads the configuration it writes with apachectl, or apache2ctl where that is all there is, & turns
   // / off a configuration an install turned on with a2disconf. All three come with the package that brings apache2.
   array('Name' => 'Apache', 'Binary' => 'apache2', 'Programs' => array(array('apachectl', 'apache2ctl'), 'a2disconf'), 'Type' => 'apt', 'Package' => 'apache2 libapache2-mod-php',

@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.0.
+// / v1.0.3.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.0.0';
+$LanguageVersion = 'v1.0.3';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
@@ -74,6 +74,9 @@ $TextLibrary = 'Library';
 $TextLibraryPersonal = 'Only you can see this library.';
 $TextLibraryShared = 'Everybody who signs in can see this library.';
 $TextLibrarySharedReadOnly = 'Everybody who signs in can see this library. You can only read it.';
+// / What a library's level of encryption means to its user, from v1.0.3, said after who can see it.
+$TextLibraryLevelInstall = 'Its files are kept encrypted on the server.';
+$TextLibraryLevelUser = 'Its files are encrypted with your own key, which only your password or your recovery key opens.';
 $TextFolderTrail = 'Folder';
 $TextUpload = 'Upload files';
 $TextNewFolder = 'New folder';
@@ -117,6 +120,11 @@ $TextTrashKeeps = array('one' => 'What is deleted is kept here for {days} day, t
 $TextTrashKeepsForever = 'What is deleted is kept here until the trash is emptied.';
 $TextFolderCut = array('one' => 'This folder holds more than {count} item, so only the first is shown.', 'other' => 'This folder holds more than {count} items, so only the first {count} are shown.');
 $TextSizeUnits = array('B', 'KB', 'MB', 'GB', 'TB');
+// / A file sealed with a key of the user's they cannot open, & the files a library at the user level seals with their key, from v1.0.3.
+$TextLocked = 'Locked';
+$TextLockedNote = 'This file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.';
+$TextConverting = array('one' => 'Encrypting your older files with your key. {count} file is done so far.', 'other' => 'Encrypting your older files with your key. {count} files are done so far.');
+$TextConverted = array('one' => '{count} older file was encrypted with your key.', 'other' => '{count} older files were encrypted with your key.');
 // / What the Files page says when a library answers, by the outcome the Engine's Storage Core names.
 $TextFileOutcomes = array(
   'made' => 'The folder was made.',
@@ -143,6 +151,8 @@ $TextFileOutcomes = array(
   'action-invalid' => 'That could not be done.',
   'unavailable' => 'That could not be done right now. Please try again later.',
   'signed-out' => 'You have been signed out.',
+  'locked' => 'That file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.',
+  'sign-in-again' => 'Sign out and sign in again to use the files your key encrypts.',
   'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------
 
@@ -191,6 +201,17 @@ $TextLanguage = 'Language';
 $TextColor = 'Color';
 $TextColorNames = array('blue' => 'Blue', 'green' => 'Green', 'red' => 'Red', 'grey' => 'Gray', 'orange' => 'Orange', 'purple' => 'Purple', 'dark' => 'Dark');
 $TextNotSignedIn = 'Sign in to change your account.';
+// / A user's own encryption key & their recovery key, from v1.0.3.
+$TextKeysHeading = 'Your encryption key';
+$TextKeysNote = 'Files you keep in a library encrypted with your own key open only with your password. If you forget your password and reset it, they stay locked unless you have a recovery key.';
+$TextRecoveryHeld = 'You have a recovery key. Making a new one replaces it.';
+$TextRecoveryNone = 'You have no recovery key.';
+$TextMakeRecoveryButton = 'Make a recovery key';
+$TextMakeNewRecoveryButton = 'Make a new recovery key';
+$TextRecoveryKeyLabel = 'Recovery key';
+$TextRecoveryKeyShown = 'Write this recovery key down, or keep it somewhere safe that is not this server. It is shown only this once. Keep it as safe as your password, because with a copy of this server\'s files it opens yours.';
+$TextLockedKeys = 'Some of your files are locked, because your password was reset. Enter your recovery key to unlock them.';
+$TextUnlockButton = 'Unlock';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -222,5 +243,8 @@ $TextOutcomes = array(
   'password-changed' => 'Your password was changed, and you were signed out everywhere. Sign in with the new password.',
   'address-code-sent' => 'We emailed a code to the new address. Enter it below.',
   'address-unsent' => 'This server could not email a code to that address.',
-  'address-changed' => 'Your email address was changed. We let the old address know.');
+  'address-changed' => 'Your email address was changed. We let the old address know.',
+  'recovery-made' => 'Your recovery key is below.',
+  'recovery-unlocked' => 'Your files were unlocked.',
+  'recovery-wrong' => 'That recovery key does not unlock any of your files. Check it and try again.');
 // / -----------------------------------------------------------------------------------

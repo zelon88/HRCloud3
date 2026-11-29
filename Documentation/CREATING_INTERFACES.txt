@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.0.
+v1.0.3.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -101,10 +101,18 @@ tokens, the choices in use & the outcome messages.
   data-hrc3-go='<page>'          A button that posts to the page, carrying the session & the interface,
                                  the language & the color in use, so a user's choices follow them.
   data-hrc3-action='<action>'    A form sent as one of the Engine's account actions, with the page's key,
-                                 never posted as a page. password, address & address-confirm.
+                                 never posted as a page. password, address & address-confirm, & from
+                                 v1.0.3 recovery-make & recovery-unlock.
   data-hrc3-status               The element in such a form that says what the Engine answered.
   hrc3AddressConfirm             The form for the code, shown once a code was sent.
   hrc3CurrentAddress             Where the account's address is shown, & changed once it changes.
+  hrc3RecoveryBox                From v1.0.3. Where a recovery key the Engine hands back is shown once.
+                                 Its data-hrc3-held holds what hrc3RecoveryState says once there is one.
+  hrc3RecoveryKey                The element in it the key is written into, as text.
+  hrc3RecoveryState              Says whether the user has a recovery key.
+  data-hrc3-again                On the button that makes one, what it says once one is made.
+  hrc3UnlockForm & hrc3LockedKeys   The form that unlocks the user's locked keys, & the notice that asks
+                                 for it, taken away once the keys are unlocked.
 
 HRC3-SignIn.js IS THE PAGE'S HALF OF SIGNING IN, & the Engine's Authentication Core is the server's.
 It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js. footer.php starts it as HRC3SignIn.start()
@@ -136,9 +144,10 @@ form posted into a frame of its own, so a browser saves the file as it arrives. 
   hrc3FilesLibrary               The choice of library.
   hrc3FilesUpload & hrc3FilesUploadLabel   The upload, & the button around it, shown where the user may write.
   hrc3FilesNewFolder, hrc3FilesTrashToggle & hrc3FilesEmptyTrash   The tools above the list.
-  hrc3FilesLibraryNote           Says who sees the library open.
+  hrc3FilesLibraryNote           Says who sees the library open, & from v1.0.3 how it keeps its files encrypted.
   hrc3FilesTrail                 The trail of folders, each a button that opens it.
-  hrc3FilesStatus & hrc3FilesNote   What a library answered, & what the list or the trash keeps to.
+  hrc3FilesStatus & hrc3FilesNote   What a library answered, & what the list or the trash keeps to. From v1.0.3
+                                 hrc3FilesNote says how far sealing a library at the user level has got.
   hrc3FilesDrop                  The list's surroundings, which take files dropped on them.
   hrc3FilesTable, hrc3FilesCaption, hrc3FilesColumnSecond, hrc3FilesColumnThird & hrc3FilesBody   The list.
   hrc3FilesEmpty                 Says the folder or the trash is empty.
@@ -223,6 +232,13 @@ from v1.0.0, & -v says why.
 The Engine also lets a signed in user choose how long their files are kept, & HRCloud3 does not offer
 it. HRCloud3 keeps a user's files until the user deletes them, & from v1.0.0 its contract offers the
 Engine no other lifetime.
+
+From v1.0.3, where a user has an encryption key of their own or a library here is at the user level,
+which $EnginePageState says as UserKeys, a card says what their key is for & whether they have a
+recovery key, as HasRecoveryKey says, & makes one with their password. The Engine hands the key back
+once, & the card shows it once, & says to keep it apart from the server. Where a password reset left
+their keys locked, as LockedKeys counts, the card asks for their recovery key & their password, &
+unlocks them. ABOUT_AUTHENTICATION.txt describes both.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -240,4 +256,11 @@ an administrator deletes anything forever & empties the trash, & any other user 
 what they added, so the trash offers Delete forever on each entry the Storage Core says the user may.
 Every refusal is said in the page's language, from the outcome the Storage Core names. ABOUT_STORAGE.txt
 lists every outcome.
+
+From v1.0.3 a library's note says how it keeps its files encrypted, a file sealed with a key of the
+user's they cannot open carries a lock, says why, & is neither downloaded nor copied, & a library at the
+user level that still holds what the user's key does not seal is asked to convert it, a little at a time,
+while it is open, with how far it has got said under the tools. Asking stops once another library is
+opened, & a library something else is sealing is asked again ten seconds later. Any other answer, such
+as disk-full, stops it, & is said in the page's language.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

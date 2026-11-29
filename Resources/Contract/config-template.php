@@ -147,7 +147,12 @@ $MarkPageComponents = FALSE;
 // /   encrypted with the data key -fp makes in Secrets, & decrypts it as it is downloaded. A library
 // /   put at install keeps what it already holds as it is until  sudo php cloudCore.php --storage --encrypt
 // /   encrypts it. Back the data key up with the libraries, because nothing it encrypts can be read
-// /   without it. A file's name is never encrypted. Default is none.
+// /   without it. Or user, for a personal library alone, which keeps each file encrypted with its user's
+// /   own key, which only their password or the recovery key they chose to make opens. Each user's page
+// /   seals what the library already holds with their key while they have it open. Back Accounts up
+// /   with the libraries, because each user's key is kept there, wrapped. A user who forgets their
+// /   password & has no recovery key loses what their key sealed. A file's name is never encrypted.
+// /   Default is none.
 // /   A library that cannot be used is left out & the log says why. Where none can be, a personal
 // /   library named Drive is used.
 // /   Run  php cloudCore.php -v  to see each library & whether it can be used.

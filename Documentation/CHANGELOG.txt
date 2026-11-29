@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.2.
+v1.0.3.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,22 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 11/28/2026
+v1.0.3 - Libraries at the user level, sealed with each user's own key.
+
+-v1.0.3.
+-New Encryption level user, for a personal library. Each file is sealed with its user's own key, which only their sign in holds.
+-Each user is given a key as they sign in, wrapped under their password with Argon2id & kept in Accounts/Keys. A new password wraps it again.
+-A password reset, or --account --password, locks a user's keys. A recovery key the user makes in Settings unlocks them.
+-A user's page seals what their library held before with their key, a little at a time. A locked file is listed as locked & can be deleted.
+-A copy is sealed with the key of where it goes. --storage --encrypt brings a library at the user level up to the data key & keeps what a user's key sealed.
+-Whatever encrypts what a space holds takes the space's own lock, & so does the sweep. Messages about a file put back no longer say a run left it.
+-Authentication Core & Authentication Manager v5.0.0ur. The Encryption Core, the Storage Core & engine.php are changed. PHP 8.1 is the oldest PHP.
+-Interface & English language pack v1.0.3. Settings has a card for the encryption key, & Files shows a lock on a locked file.
+-Errors 43003, 43004 & 53007 & the new warnings are documented. The documents & config.php's template describe the user level.
+-New test_userkeys-cli.php. test_encryption-cli.php, test_storage-cli.php & test_hrcloud3-cli.php cover the user level.
 
 --------------------
 COMMIT 11/28/2026

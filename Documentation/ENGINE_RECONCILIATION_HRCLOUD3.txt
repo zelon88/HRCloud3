@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.2.
+v1.0.3.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2 & v1.0.3 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,8 +92,126 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.0.2 changes the Engine to add encryption at rest, at the install level, as entered first below. v1.0.1 changed nothing.
+v1.0.3 changes the Engine to add encryption at rest at the user level, with recovery, as entered first below. v1.0.2
+changes it to add encryption at rest at the install level, entered after. v1.0.1 changed nothing.
 Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+THE USER LEVEL. NEW IN v1.0.3. Resources/Engine/Cores/authenticationCore.php, v5.0.0ur.
+  What. Where a library is at the user level, each account is given a key of its own as it signs in, 32 random bytes
+  named by dataKeyId(), & kept in a record of its own, Accounts/Keys/<name>.php, apart from the account, which every
+  sign in rewrites in place. authenticationFolder() makes Keys as it makes the other folders. The record holds KeySalt
+  & KeyCost, a salt of the account's own & libsodium's interactive Argon2id cost, & each key's Wrap,
+  XChaCha20-Poly1305 under Argon2id of the password with 'HRProprietary user key 1|' & the key's identifier bound, its
+  Previous, the wrap under the password before a change not yet seen through, & its Seal, a sealed box for the
+  account's recovery key, & Recovery, that key's public half. It is written whole, fsync()ed & renamed into place,
+  only while the account's record is locked, so a power cut leaves the record before or after it, & a record that is
+  not whole is error 43004 & never written over. A key made as a user signs in is used only once the record holding it
+  is written, & one that cannot be is error 43003 & is never used. The sign in keeps the keys the password opened in
+  KeyRing, sealed under a key BLAKE2b derives from the page's secret, with the sign in's identifier bound, which the
+  record's SHA-256 of the secret cannot open, & each exchange wraps them for the new key & keeps the old ring as
+  PreviousKeyRing for the grace. signedInUserKeys() reads the page's key again, opens the ring & hands the keys to the
+  Storage Core for one request. A new password wraps every key under the new one first, keeping the old wrap as
+  Previous, & is refused where they cannot be, so no change cut short leaves a key under neither password, & the next
+  sign in wraps everything again under the password the account kept. A reset with a code, & --account --password, let
+  go of every wrap & salt & keep each Seal, so the keys are locked until the recovery key unlocks them, & the next
+  sign in where a library is at the user level gives a new key. New actions recovery-make & recovery-unlock, each with
+  the page's key & the password, counted as signing in counts failures, with outcomes recovery-made, recovery-unlocked
+  & recovery-wrong. A recovery key is an X25519 secret, shown once as Crockford base32 with a 2 byte BLAKE2b check,
+  eleven groups of five, & only its public half is kept, so every key made later is sealed for it without it. Making
+  one seals every key the password opens, by its wrap or, where a change of password was cut short, by its wrap
+  before, & a key an older recovery key unlocks is sealed for the newest as it is unlocked, so the one its user keeps
+  opens every key. $EnginePageState carries UserKeys, HasRecoveryKey & LockedKeys, & $SignedInAccount carries KeyIds,
+  LockedKeys & KeysWereRead, so a library says which files are locked without opening a key. No function's signature
+  changed. signInAccount(), exchangeSignInKey(), changeAccountPassword(), resetAccountPassword(),
+  answerAuthenticationAction(), adoptAuthenticationIdentity() & adoptWorkerIdentity() do more, & authenticationInput()
+  reads a recovery kind & the two actions. New accountKeysAreUsable(), accountKeysAreOffered(), emptyAccountKeys(),
+  accountKeysAreWhole(), readAccountKeys(), writeAccountKeys(), removeAccountKeys(), accountKeyIds(),
+  settleAccountKeys(), openAccountKeys(), rewrapAccountKeys(), lockKeysOfAccount(), keepSignInKeys(),
+  exchangeKeyRing(), signedInUserKeys(), checkKeyPassword(), makeAccountRecoveryKey() & unlockAccountKeys().
+  Why. Step 4's second half, which Justin scoped on 11/28/2026 as keys, recovery & conversion: a key per user from
+  their password, held only wrapped under their page's key while they are signed in, rewrapped on a change of
+  password, a recovery key the user opts into, personal libraries at the user level sealing new writes & each user's
+  own session converting what they held before, files kept & shown locked after a reset until the recovery key unlocks
+  them, & PHP 8.1 as the floor. Per user choices are the next step. An administrator's policy on recovery keys,
+  required or forbidden, was left out, because Justin asked for an opt in, & would raise config.php's version.
+  Errors. 43003 & 43004, in the Authentication Core's block.
+  The reference application. HRConvert2 pins no Encryption Core, so accountKeysAreUsable() is FALSE, no account is
+  given a key, no record of keys is read or made, & signing in costs what it did. $EnginePageState's three new values
+  are FALSE, FALSE & 0 for it, & no page of its reads them.
+
+encryptionCore.php, v5.0.0ur, in v1.0.3.
+  encryptionLevelIsUsable() accepts user. New userKeysAreAvailable(), which also asks for Argon2id, sealed boxes &
+  X25519, userKeyCost(), makeUserKey(), passwordWrapKey(), which refuses a cost below the interactive floor,
+  wrapUserKey(), unwrapUserKey(), recoveryKeyText(), makeRecoveryKey(), readRecoveryKey(), sealUserKey(),
+  openSealedUserKey(), wrapKeyRing() & openKeyRing(), each of which checks that a key is the one its identifier names,
+  & reencryptFileStream(), which opens each chunk of a file & seals it again at once under a new file key & prefix, so
+  no more than one chunk of what was stored is held & a chunk that does not open stops it. The header's domain stays 1
+  for a user's key: 1 now means a file key sealed with XChaCha20-Poly1305 by a key of 32 bytes the header names, the
+  data key or a user's, because the identifier & the records already say which, & a domain of its own would say
+  nothing more. ABOUT_ENCRYPTION.txt had kept the domain for the user level, & now keeps the other values for a key
+  sealed another way, such as for sharing. This is a decision for Justin.
+
+storageCore.php, v5.0.0ur, in v1.0.3.
+  A personal library may be at user. A personal space carries SpaceKeyRecord, Encryption in the space's own folder,
+  which records its user's keys as a library's record records data keys, & AccountKeys & LockedKeys from the account,
+  & a file is read as encrypted where its library or its space records its key. A write at the user level is sealed
+  with the newest key the sign in keeps, recorded in the space first, as error 53007 says where it cannot be, &
+  refused as sign-in-again where the sign in keeps none. A download opens a user's file with the keys the sign in
+  keeps, & answers locked or sign-in-again. A copy is sealed with the key of where it goes, encrypting again across
+  keys with reencryptFileStream(), & answers locked or sign-in-again for a file it cannot open. A listing says Locked
+  for each file, & Level & Convert. A write into a personal space at another level, a file a sweep puts back, & a file
+  --storage --encrypt encrypts let the space's Conversion record go. New action convert, convertUserStorage(), holds
+  the space's lock, puts back what a stopped request left, & seals files a little at a time with encryptStoredFile(),
+  which can now encrypt again what a key to reseal sealed, from where the last request stopped, walking each folder in
+  the order of the bytes of its names with storageFilesAfter(), & recording the place in Conversion. Whatever encrypts
+  what a space holds now takes the space's own lock, Encrypting.lock beside its incoming folder: --storage --encrypt
+  waits for it, a page is answered busy, & the sweep takes it without waiting & sees to every folder where it can, &
+  to a folder a day old where it cannot. Before, the sweep asked only the run's lock in Libraries, which a page
+  converting its space does not hold. --storage --encrypt takes libraries at the user level up to the data key, &
+  keeps every file a user's key sealed, because each space's record names the keys. A page sets a file aside as a run
+  does, so the warning & the log lines about a file put back, error 53006 & what --storage --encrypt prints of one no
+  longer say a run left it. No function's signature changed. storedFileLength() keeps its own & calls
+  describeStoredFile(), & copyStorageFileAt() & encryptStoredFile() take more from what they are copied & encrypted
+  with. New storageUserLevelIsOffered(), storageKeyIds(), unreadKeyRecordText(), storageUserKeys(),
+  storedKeyIsLocked(), describeStoredFile(), storageSpaceLockPath(), lockStorageSpace(), releaseStorageSpace(),
+  storageConversionPath(), readStorageConversion(), writeStorageConversion(), forgetStorageConversion(),
+  storageNamesInOrder(), storageFilesAfter(), convertStorageSpace() & convertUserStorage().
+  The reference application. HRConvert2 offers no libraries. One that does & puts none at user sees each listing carry
+  Locked, Level & Convert, each answering nothing new, & the libraries action carry each Level.
+
+authenticationManager.php, v5.0.0ur, in v1.0.3.
+  --account --password locks the account's keys first, with lockKeysOfAccount(), & --account --remove takes them away,
+  with removeAccountKeys(), which is a warning where it cannot. No signature changed.
+
+engine.php, v5.0.0ur, in v1.0.3.
+  getAcceptedManagers() accepts authenticationManager.php v5.0.0ur. The help & --storage --encrypt name the user
+  level.
+
+depends.php, the Engine's half, v5.0.0ur, in v1.0.3.
+  PHP's MinimumVersion is 8.1, because every key & record that must survive a power cut is fsync()ed, which PHP has
+  from 8.1. PHP Sodium's purpose names the user level. Documentation/DEPENDENCY_APPROVALS.txt holds both facts.
+
+The Engine's documents, in v1.0.3.
+  ABOUT_AUTHENTICATION.txt, v4.2.0ur, has --A User's Own Encryption Key--. ABOUT_ENCRYPTION.txt has --The User
+  Level--, & every section names what it does at the user level. ABOUT_STORAGE.txt, ABOUT_COMMAND_LINE_ARGUMENTS.txt &
+  ERROR_DESCRIPTIONS.txt name the user level, & 43003, 43004 & 53007 are documented.
+
+Seen working, in v1.0.3.
+  test_userkeys-cli.php, new, 36 checks, signs accounts in & out, exchanges their keys, changes, cuts short & resets
+  their passwords, & makes, refuses & uses recovery keys, & opens each key it is handed with sodium alone. Of 33
+  faults planted in the Authentication Core, 26 failed its first draft, & each of the 7 left has a check of its own
+  now. Why two survived found two faults in the core, each fixed: a key an older recovery key unlocked stayed sealed
+  for it alone, & a recovery key made while a change of password was cut short sealed none of the keys the password
+  the account kept opens. test_encryption-cli.php, 82 checks, & test_storage-cli.php, 177, hold the user level to its
+  rules, a timed walk that stops & goes on, a page killed at the two moments that matter, & --storage --encrypt
+  keeping what a user's key sealed & waiting for a page. Of 21 faults planted in the Encryption Core 15 failed the
+  first draft, & of 31 in the Storage Core 23, one more having been planted wrong, & each fault left has a check of
+  its own now. test_hrcloud3-cli.php, 187 checks, keeps a personal library at the user level through php-cgi as the
+  web server account, from a sign in giving a key to a recovery key unlocking what a reset locked, & 11 faults planted
+  in the Engine & the settings page each failed it. A browser drives the Files & Settings pages over Drive at the user
+  level, 111 of 111, sealing what root encrypted, making a recovery key, locked after a reset & unlocked, & every page
+  validates. A v1.0.2 installation upgraded as README.md says keeps its data key & its values, a sign in made under
+  v1.0.2 is used as it was, & its page seals Drive once its user signs in again.
 
 THE ENCRYPTION CORE. NEW IN v1.0.2. Resources/Engine/Cores/encryptionCore.php, v5.0.0ur.
   What. A Core that keeps every file a library at the install level holds encrypted, with XChaCha20-Poly1305 from PHP's
@@ -161,7 +279,7 @@ storageCore.php, v5.0.0ur, in v1.0.2.
   returnStoredFile() no longer lets go a file from a folder the trash held whose entry went, because a restore &
   deleting forever leave the same behind, & puts it in the trash as an entry of its own. A file the trash held as Item
   is still let go, because a restore answers missing while it is set aside. The data key & each library's record of
-  keys are fsync()ed too. fsync() is PHP 8.1's, so on 8.0 none of it is. Seen working: the real root command, killed
+  keys are fsync()ed too. fsync() is PHP 8.1's, which is the oldest PHP from v1.0.3. Seen working: the real root command, killed
   with SIGKILL 80 times over 60,000 files, 4 times with a file set aside, lost nothing, & every file opened whole,
   with its own time, by an opener written from the format alone.
   -v says which libraries are encrypted, which share a disk with the key, & how the key stands. A file that cannot be

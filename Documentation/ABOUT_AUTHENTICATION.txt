@@ -10,10 +10,10 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.2.0.
+v4.2.0ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
-account, changing a password or an address while signed in, the files a signed in user keeps, the emails, the administrator's
-commands & the settings.
+account, changing a password or an address while signed in, each user's own encryption key & recovery key, from HRCloud3 v1.0.3,
+the files a signed in user keeps, the emails, the administrator's commands & the settings.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
@@ -162,7 +162,8 @@ tells nobody which usernames exist. Only a confirmed account that may sign in is
 The code is good for --Recovery Code Lifetime-- seconds, which is 1800 & never under 300, & for
 five wrong tries. With it the user chooses a new password. A new password ends every sign in made
 with the old one, & is a WARNING, so an administrator sees an account recovered by somebody who
-reads its owner's email.
+reads its owner's email. From HRCloud3 v1.0.3 it locks the account's encryption keys too, & is a
+WARNING of its own. See --A User's Own Encryption Key--.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -178,7 +179,9 @@ or more. A wrong current password is counted as a failed sign in, for the accoun
 request's address alike, so a page left signed in cannot be used to guess the password it was
 signed in with, & --Sign In Attempt Limit-- stops it as it stops signing in. A changed password
 ends every sign in the account had, the page that asked included, & the user signs in again with
-the new one. A notice is emailed to the account's address.
+the new one. A notice is emailed to the account's address. From HRCloud3 v1.0.3 every encryption key
+the account has is wrapped under the new password first, & the password is not changed where they
+cannot be. See --A User's Own Encryption Key--.
 
 CHANGING THE ADDRESS. The page sends the address action with its key, SignInPassword & the new
 address in SignInEmail. A code is emailed to the new address, & the account keeps the address it
@@ -194,6 +197,54 @@ WARNING. Neither change touches the files the account keeps.
 The outcomes a page names are password-changed, address-code-sent, address-unsent &
 address-changed, beside the outcomes signing in already names. Any interface may offer both
 changes. HRCloud3's settings page does.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--A User's Own Encryption Key--
+
+From HRCloud3 v1.0.3. Where a library is at the user level, each user is given an encryption key of
+their own, which seals every file that library keeps for them. ABOUT_ENCRYPTION.txt says how a file
+is sealed with it. This is how it is kept.
+
+IT IS GIVEN AS THE USER SIGNS IN. A user who signs in where a library is at the user level, & has no
+key that opens, is given one, wrapped under their password with Argon2id & a salt of their own, &
+kept in Accounts/Keys, apart from their account. A key is used only once the record that holds it is
+written, so nothing is ever sealed with a key nothing keeps. A user who has keys has them opened as
+they sign in wherever they are, so what they sealed stays readable if the library's level changes.
+
+THE SIGN IN KEEPS IT FOR THE PAGE. The keys the password opened are kept with the sign in, wrapped for
+the key its page holds, & are opened again for each request a library answers & shredded once it is
+answered. A sign in keeps only a hash of the page's key, so its record opens nothing. Each exchange
+wraps them for the new key. Signing out, or a sign in ending, lets them go. A sign in made before
+the user had a key keeps none, & a library at the user level answers it sign-in-again.
+
+A NEW PASSWORD WRAPS IT AGAIN. A user who changes their own password has every key wrapped under the
+new one first, & the wrap under the old one is kept until their next sign in sees the change through,
+so a change cut short loses nothing.
+
+A RESET LOCKS IT. A password reset, & --account --password, let go of every wrap, because the old
+password may be what was lost or learned, & keep the key's seal for the user's recovery key. Their
+next sign in gives them a new key for what they write from then on, & every file a locked key seals
+is listed as locked until their recovery key unlocks it.
+
+A RECOVERY KEY IS THE USER'S OWN CHOICE. A signed in user makes one with recovery-make, the page's key
+& SignInPassword, & is handed it once, in the reply's RecoveryKey, which no other reply carries. It is
+55 characters in eleven groups of five. The account keeps only its public half, & every key the
+password opens is sealed for it, & every key the account is given later. Making another replaces it
+for every key the password opens. A user unlocks their locked keys with recovery-unlock, the page's
+key, SignInRecoveryKey & SignInPassword, & the page's sign in keeps them at once. A key a recovery key
+made before the newest unlocks is sealed for the newest as it is unlocked. A wrong password is
+counted as a failed sign in, & so is a recovery key that unlocks nothing. A notice is emailed to the
+account's address each time a recovery key is made or used. The outcomes a page names are
+recovery-made, recovery-unlocked & recovery-wrong, beside those changing a password names.
+
+WITHOUT A RECOVERY KEY, A FORGOTTEN PASSWORD LOSES WHAT THE KEY SEALED. That is what the key is for: the
+server alone cannot open it. A page should say so, as HRCloud3's settings page does.
+
+A PAGE IS TOLD what it may show of it, & nothing it could open anything with. $EnginePageState holds
+UserKeys, whether the user has or may be given a key, HasRecoveryKey & LockedKeys, how many of their
+keys a reset left locked. $SignedInAccount names each key & the locked ones, as KeyIds & LockedKeys,
+for the Storage Core, which says from them which files are locked without opening a key.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -330,9 +381,11 @@ password with --account --password.
 in & its address. It never shows a password, a hash or a key.
 --add makes an account that is confirmed already, & shows a password of 20 characters once.
 --password gives an account a new password, shows it once & ends every sign in made with the old.
+From HRCloud3 v1.0.3 it locks the account's encryption keys first, as a reset does.
 --disable ends every sign in the account has from its next request, & --enable undoes it.
 --admin & --user set the account's role.
---remove asks first, & removes the account & every file its user kept. -y answers yes.
+--remove asks first, & removes the account & every file its user kept. -y answers yes. From
+HRCloud3 v1.0.3 it takes the account's encryption keys away too.
 
 ROOT HANDS EVERY ONE OF THESE TO THE WEB SERVER ACCOUNT. Accounts & Users are that account's, & root
 never works by name inside a folder another account can change. Each change is a WARNING in the
@@ -357,6 +410,10 @@ See --Staging For Every User-- in ABOUT_WORKFLOWS.txt.
                               secret, when it was made & ends, hashes of its current & previous
                               keys & when each was issued, & the last eight keys it spent.
   Accounts/Limits/<NAME>.php  The recent failures of one kind of attempt from one subject.
+  Accounts/Keys/<NAME>.php    One account's encryption keys, from HRCloud3 v1.0.3. Each wrapped
+                              under its password & sealed for its recovery key, & the salts, & its
+                              recovery key's public half. Written whole & renamed into place, never
+                              changed in place. Named as the account is.
   Accounts/swept              The time of the last sweep.
   Users/<FOLDER>/             The files one user keeps.
 
@@ -370,7 +427,8 @@ record & its subject, lower cased, so a listing of Accounts reveals no username 
 THE ACCOUNTS SALT IS NOT THE INSTALL SECRET. --rotate-secret keeps every account, & ends every sign
 in, because each sign in carries a fingerprint of the secret it was made under. A salt that is lost
 or changed loses every account, because every record is named by it. Back up Accounts & Users
-together.
+together. From HRCloud3 v1.0.3 back up Accounts with the libraries too, because a user's keys are
+there, & nothing their keys sealed can be read without them.
 
 A GENERATION is a number each account keeps. A new password raises it, & a sign in made under an
 older one is over.
@@ -467,11 +525,14 @@ IT DEFENDS AGAINST
   A request forged by another site, because a key is never sent by the browser on its own. A page
   must present it, & another site's page cannot read it.
   A stolen accounts folder signing anybody in, because it holds hashes.
+  A stolen accounts folder & data location opening a user's encryption key, from HRCloud3 v1.0.3,
+  without their password or their recovery key.
 
 IT DOES NOT DEFEND AGAINST
   A script running inside the page itself, which can read the key as it can read anything the
   page holds. Keep every interface free of what a user can inject.
-  Somebody who controls the web server account, which can read & change every account.
+  Somebody who controls the web server account, which can read & change every account, & read the
+  encryption keys of every user who is signed in while it does.
   Somebody who reads the user's email, which is where every code goes.
   A network that can be watched. Serve this application over HTTPS. Nothing here encrypts a
   request on its own.

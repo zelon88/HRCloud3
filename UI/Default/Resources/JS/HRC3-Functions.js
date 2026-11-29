@@ -7,12 +7,14 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.0.3.
 // / The Default interface's script library. footer.php starts it on every page, with the values the page supplies.
 // / A button naming a page in data-hrc3-go posts to it, carrying the session, the interface, the language & the color in use, so a
 // / user's choices follow them from page to page. Where accounts are on, HRC3-SignIn.js adds the key to every post.
 // / A form naming one of the Engine's account actions in data-hrc3-action is sent with the page's key, & says in its status what the
 // / Engine answered, in the language the page handed in. A password change & a key that signs nobody in end the sign in.
+// / A recovery key the Engine hands back is shown once, in the box the settings page drew for it, from v1.0.3, & is never kept anywhere
+// / else. Unlocking keys with one takes away the form & the notice that asked for it.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
 // /
 // / <3 Open-Source
@@ -71,12 +73,30 @@ var HRC3 = {
       var confirmForm = document.getElementById('hrc3AddressConfirm');
       var addressForm = document.querySelector("form[data-hrc3-action='address']");
       var shownAddress = document.getElementById('hrc3CurrentAddress');
+      var recoveryBox = document.getElementById('hrc3RecoveryBox');
+      var recoveryKey = document.getElementById('hrc3RecoveryKey');
+      var recoveryState = document.getElementById('hrc3RecoveryState');
+      var unlockForm = document.getElementById('hrc3UnlockForm');
+      var lockedNotice = document.getElementById('hrc3LockedKeys');
       if (button) button.disabled = false;
-      form.querySelectorAll('input[type="password"]').forEach(function (input) { input.value = ''; });
+      form.querySelectorAll('input[type="password"], input[name="SignInRecoveryKey"]').forEach(function (input) { input.value = ''; });
       if (outcome === 'signed-out') { HRC3SignIn.end('signed-out'); return; }
       self.say(form, outcome);
       if (outcome === 'password-changed') HRC3SignIn.end('password-changed');
       else if (outcome === 'address-code-sent' && confirmForm) confirmForm.hidden = false;
+      else if (outcome === 'recovery-made' && recoveryBox && recoveryKey) {
+        // / The key is written as text, & shown this once. The page that leaves takes it with it.
+        recoveryKey.textContent = String(reply.RecoveryKey || '');
+        recoveryBox.hidden = (recoveryKey.textContent === '');
+        if (recoveryState) recoveryState.textContent = recoveryBox.getAttribute('data-hrc3-held') || recoveryState.textContent;
+        // / The button says what pressing it again does, as the page says once it is drawn again.
+        if (button && button.getAttribute('data-hrc3-again')) button.textContent = button.getAttribute('data-hrc3-again');
+      }
+      else if (outcome === 'recovery-unlocked') {
+        if (lockedNotice) lockedNotice.hidden = true;
+        if (unlockForm && unlockForm !== form) unlockForm.hidden = true;
+        if (unlockForm === form) { form.querySelectorAll('label, button').forEach(function (part) { part.hidden = true; }); }
+      }
       else if (outcome === 'address-changed') {
         // / The change is done, so the code form goes away & the address form is emptied, & says so in its own status.
         if (shownAddress && self.pendingAddress) shownAddress.textContent = self.pendingAddress;
