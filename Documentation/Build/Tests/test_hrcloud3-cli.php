@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.0.3. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.0.4. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -20,7 +20,9 @@
 // make another while a library needs it. From v1.0.3 it keeps a personal library at the user level: a sign in giving bob a key of his
 // own, what he uploads sealed with it & opened as it is sent, what the library held before sealed by root with the data key & then by
 // his page with his key, his password changed, a recovery key made, his password reset by an administrator, his files locked, & his
-// recovery key unlocking them, & it opens each key with sodium alone, as ABOUT_ENCRYPTION.txt describes it.
+// recovery key unlocking them, & it opens each key with sodium alone, as ABOUT_ENCRYPTION.txt describes it. From v1.0.4 it lets the users
+// of Drive raise it, & bob raises his space to the install level & then the user level, as his page converts what it holds, & lowers it
+// again, & it sets --Recovery Keys-- to required, forbidden & a value that is none of the three, as a user & -v see each, & -fp's exit status.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -527,7 +529,7 @@ check('bob is offered Drive, his own to write & to empty, & Shared, which he onl
   && (int)field($reply, 'UploadLimit') > 0 && field($reply, 'TrashDays') === 30, $page);
 check('asking for the libraries makes nothing', namesIn($librariesFolder) === array('swept'), implode(' ', namesIn($librariesFolder)));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('alice', array('StorageAction' => 'libraries'));
-check('alice, an administrator, may write Shared & empty its trash', strpos($page, '{"Name":"Shared","Kind":"shared","Writable":true,"Purgeable":true,"Level":"none"}') !== FALSE, $page);
+check('alice, an administrator, may write Shared & empty its trash', strpos($page, '{"Name":"Shared","Kind":"shared","Writable":true,"Purgeable":true,"Level":"none","Levels":[]}') !== FALSE, $page);
 
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive', 'StorageFolder' => ''));
 $bobSpaces = namesIn($librariesFolder.'/Drive');
@@ -851,17 +853,18 @@ list ($status, $said) = hrcloud3($installed, array('--storage', '--keys'));
 list ($driveStatus, $driveSaid) = hrcloud3($installed, array('--storage', '--encrypt', 'Drive', '-y'));
 check('--storage --keys prints the key Vault records, & encrypting Drive is refused, because it is at neither the install nor the user level', $status === 0
   && strpos($said, 'KeyId '.$dataKeyId." Vault\n") !== FALSE && strpos($said, "Records read\n") !== FALSE && $driveStatus === 1
-  && strpos($driveSaid, 'The library Drive is at neither the install nor the user level, so nothing in it is encrypted.') !== FALSE, $said.$driveSaid);
+  && strpos($driveSaid, 'The library Drive is at neither the install nor the user level, & its users may raise it to neither, so nothing in it is encrypted.') !== FALSE, $said.$driveSaid);
 
 $keyAside = mustBeInstallFolder('/DATA/HRCloud3/data-key-aside');
 if (!rename($dataKeyPath, $keyAside)) testStop('The data key could not be set aside.');
 list ($status, $said) = hrcloud3($installed, array('-fp'));
-check('-fp makes no new key where a library records one that is not there, & names the library & the key, with error 53002',
-  strpos($said, '  Data key NOT made. The library Vault needs the key '.$dataKeyId.'. Restore it from the backup that holds it.'."\n") !== FALSE && !file_exists($dataKeyPath)
+check('-fp makes no new key where a library records one that is not there, & names the library & the key, with error 53002, & from v1.0.4 exits 1, & says the repair is not finished',
+  strpos($said, '  Data key NOT made. The library Vault needs the key '.$dataKeyId.'. Restore it from the backup that holds it.'."\n") !== FALSE && !file_exists($dataKeyPath) && $status === 1
+  && preg_match('/\nCorrected [0-9]+ path\(s\), & the repair is not finished\. See the lines above\.\n/', $said) === 1
   && engineLogSays(array('HRCloud3-53002, ', 'No data key was made, because the library Vault records that its files need the data key '.$dataKeyId)) && !phpComplained($said), $said);
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('-v says the key is missing & a library needs it, & counts it as failed', strpos($said, '  '.str_pad('Data key', 28)
-  .'FAILED, missing, & a library is at the install level. Run -fp as root, which makes it or names the backup to restore'."\n") !== FALSE
+  .'FAILED, missing, & a library needs it. Run -fp as root, which makes it or names the backup to restore'."\n") !== FALSE
   && $failedIn($said) === $failedBefore + 1, $said);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
 list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Vault'), array(array('while-missing.txt', 'no key')));
@@ -870,8 +873,8 @@ check('without it nothing in Vault is sent & nothing is kept, & the log says why
 if (!rename($keyAside, $dataKeyPath)) testStop('The data key could not be put back.');
 list ($status, $said) = hrcloud3($installed, array('-fp'));
 list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
-check('put back, the key is kept as it was, & Vault is read again', strpos($said, '  Data key in /DATA/HRCloud3/Secrets, key '.$dataKeyId.'. Group www-data may read it.'."\n") !== FALSE
-  && (string)file_get_contents($dataKeyPath) === $dataKeyText && $getPage === $hello, $said.$getPage);
+check('put back, the key is kept as it was, & Vault is read again, & -fp exits 0', strpos($said, '  Data key in /DATA/HRCloud3/Secrets, key '.$dataKeyId.'. Group www-data may read it.'."\n") !== FALSE
+  && (string)file_get_contents($dataKeyPath) === $dataKeyText && $getPage === $hello && $status === 0 && preg_match('/\nCorrected [0-9]+ path\(s\)\.\n/', $said) === 1, $said.$getPage);
 check('no request to an encrypted library made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
@@ -929,8 +932,8 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
 check('a sign in made before Mine was at the user level keeps no key, so a write to Mine is answered sign-in-again, & nothing is kept', field($reply, 'Outcome') === 'sign-in-again'
   && !file_exists($bobMine.'/Files/early.txt') && namesIn($keysFolder) === array(), $page);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
-check('the libraries say each one\'s level', strpos($page, '{"Name":"Mine","Kind":"personal","Writable":true,"Purgeable":true,"Level":"user"}') !== FALSE
-  && strpos($page, '{"Name":"Vault","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install"}') !== FALSE, $page);
+check('the libraries say each one\'s level', strpos($page, '{"Name":"Mine","Kind":"personal","Writable":true,"Purgeable":true,"Level":"user","Levels":[]}') !== FALSE
+  && strpos($page, '{"Name":"Vault","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[]}') !== FALSE, $page);
 
 signInFor('bob', $bobPassword);
 $keyNames = namesIn($keysFolder);
@@ -1091,25 +1094,217 @@ check('& nothing is listed as locked', lockedIn($reply) === array('Old' => FALSE
 check('no request to Mine made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 12. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
+// Part 12. A level each user chooses, & what an administrator allows of recovery keys, from v1.0.4. Drive is given an EncryptionUpTo in
+// the copy of config.php in memory, & --Recovery Keys-- is set to required, forbidden & a value that is none of the three, & each is put back.
+if (substr_count($mineConfig, "  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n") !== 1 or substr_count($mineConfig, "\$RecoveryKeys = 'offered';") !== 1)
+  testStop('The installed config.php does not list Drive, or --Recovery Keys--, as HRCloud3 ships them.');
+$choiceConfig = str_replace("  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n",
+  "  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),\n", $mineConfig);
+rewriteInstalled($configPath, $choiceConfig);
+
+// Gives the key each file beneath a folder is sealed with, by its path beneath the folder, an empty string for one that is not encrypted.
+function sealsBeneath($folderPath) {
+  $seals = array();
+  if (!is_dir($folderPath)) return $seals;
+  $walker = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folderPath, FilesystemIterator::SKIP_DOTS));
+  foreach ($walker as $walkedFile) if (!$walkedFile->isLink() && $walkedFile->isFile()) $seals[substr($walkedFile->getPathname(), strlen($folderPath) + 1)] = sealedWith($walkedFile->getPathname());
+  ksort($seals, SORT_STRING);
+  return $seals; }
+
+// Asks a space to be converted until it says nothing more is left, as a page asks, & gives back the replies, the last first.
+function convertFor($username, $library) {
+  $replies = array();
+  for ($asked = 0; $asked < 30; $asked++) {
+    list ($status, $headers, $page, $complaint, $reply) = storageAsk($username, array('StorageAction' => 'convert', 'StorageLibrary' => $library));
+    array_unshift($replies, $reply);
+    if (field($reply, 'More') !== TRUE) break; }
+  return $replies; }
+
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says Drive\'s users may raise it to the user level, on the disk the data key is on, & that recovery keys are offered, & fails nothing more',
+  strpos($said, '  '.str_pad('Drive', 28).'OK, personal, users may raise it to the user level, /DATA/HRCloud3/Libraries/Drive, on the disk its data key is on'."\n") !== FALSE
+  && strpos($said, '  '.str_pad('Recovery keys', 28).'Offered'."\n") !== FALSE && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
+check('the libraries tell bob the level his space in Drive is at, & the levels he may choose', strpos($page,
+  '{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":["none","install","user"]}') !== FALSE, $page);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
+check('settings draws the card a choice of level is drawn in, hidden until its script finds one, with each level\'s words, & says nothing of a recovery key being required or forbidden',
+  strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' hidden>") !== FALSE
+  && strpos($page, "<div id='hrc3Levels'></div>") !== FALSE && strpos($page, 'hrc3RecoveryRequired') === FALSE && strpos($page, 'hrc3RecoveryForbidden') === FALSE
+  && strpos($page, "data-hrc3-action='recovery-make'") !== FALSE && $complaint === '' && !phpComplained($page), $page);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'files', 'SignInKey' => keyFor('bob')));
+check('the Files page hands its script the words for encrypting a space raised to the install level, & for writes held for a recovery key',
+  strpos($page, '"convertingInstall":{"one":"Encrypting your older files.') !== FALSE && strpos($page, '"convertedInstall":{"one":"') !== FALSE
+  && strpos($page, '"recovery-needed":"Make a recovery key in Settings first.') !== FALSE && !phpComplained($page), $page);
+
+// bob raises his space in Drive to the install level, & his page encrypts what it holds with the data key.
+$drivePlainBefore = sealsBeneath($bobSpace.'/Files');
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'install'));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+check('bob raises his space in Drive to the install level, which his space records, & the listing says so & asks for what it holds to be converted',
+  field($reply, 'Outcome') === 'level-set' && field($reply, 'Level') === 'install' && (string)@file_get_contents($bobSpace.'/Level') === "install\n" && webOwns($bobSpace.'/Level', 0600)
+  && field($listReply, 'Level') === 'install' && field($listReply, 'Convert') === TRUE && field($listReply, 'Held') === '' && count($drivePlainBefore) > 0
+  && array_unique(array_values($drivePlainBefore)) === array(''), $page.$listPage.json_encode($drivePlainBefore));
+$installReplies = convertFor('bob', 'Drive');
+$driveAtInstall = sealsBeneath($bobSpace.'/Files');
+$firstDriveFile = (string)array_key_first(array_filter($drivePlainBefore, function ($seal, $name) { return strpos($name, '/') === FALSE; }, ARRAY_FILTER_USE_BOTH));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Drive', 'StorageName' => $firstDriveFile));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+check('& his page encrypts every file it held with the data key, a download is decrypted as it was, & the listing asks for nothing more',
+  field($installReplies[0], 'Outcome') === 'converted' && field($installReplies[0], 'More') === FALSE && array_keys($driveAtInstall) === array_keys($drivePlainBefore)
+  && array_unique(array_values($driveAtInstall)) === array($dataKeyId) && $firstDriveFile !== '' && $getStatus === 200 && strlen($getPage) > 0 && field($listReply, 'Convert') === FALSE
+  && webLogSays(array('file(s) in a space in the library Drive were encrypted with the data key.')), json_encode(array($installReplies, $driveAtInstall)).$getPage);
+$firstDriveText = $getPage;
+// & then to the user level, & his page seals with his own key what the data key encrypted.
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'user'));
+$userReplies = convertFor('bob', 'Drive');
+$driveAtUser = sealsBeneath($bobSpace.'/Files');
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Drive', 'StorageName' => $firstDriveFile));
+check('raised to the user level, his page seals with his own key every file the data key encrypted, & a download is as it was', field($reply, 'Outcome') === 'level-set'
+  && field($reply, 'Level') === 'user' && field($userReplies[0], 'More') === FALSE && array_unique(array_values($driveAtUser)) === array($newKeyId) && $getPage === $firstDriveText
+  && (string)@file_get_contents($bobSpace.'/Encryption') === 'KeyId '.$newKeyId."\n", json_encode(array($userReplies, $driveAtUser)));
+// & lowered to none, what he adds after is kept as it was given, & nothing already there is kept less encrypted.
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'none'));
+list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive'), array(array('after-none.txt', 'added at none')));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Drive', 'StorageName' => $firstDriveFile));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+check('lowered to none, what he adds after is kept as it was given, every file sealed before is still sealed with his key, & nothing asks to be converted',
+  field($reply, 'Outcome') === 'level-set' && field($reply, 'Level') === 'none' && field($upReply, 'Outcome') === 'uploaded'
+  && (string)@file_get_contents($bobSpace.'/Files/after-none.txt') === 'added at none' && sealedWith($bobSpace.'/Files/'.$firstDriveFile) === $newKeyId && $getPage === $firstDriveText
+  && field($listReply, 'Convert') === FALSE && !file_exists($bobSpace.'/Conversion'), $page.$upPage.$listPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Vault', 'StorageLevel' => 'user'));
+list ($oddStatus, $oddHeaders, $oddPage, $oddComplaint, $oddReply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'everything'));
+check('a level a library does not offer, or anything that is not a level, is refused', field($reply, 'Outcome') === 'level-refused' && field($oddReply, 'Outcome') === 'level-refused'
+  && !file_exists($bobVault.'/Level') && (string)@file_get_contents($bobSpace.'/Level') === "none\n", $page.$oddPage);
+
+// --Recovery Keys-- is required. alice holds no recovery key, so nothing is sealed with her key until she makes one.
+rewriteInstalled($configPath, str_replace("\$RecoveryKeys = 'offered';", "\$RecoveryKeys = 'required';", $choiceConfig));
+$aliceNowPassword = 'correct-horse-battery-staple';
+signInFor('alice', $aliceNowPassword);
+$aliceKeysPath = '';
+foreach (namesIn($keysFolder) as $keyRecordName) if ($keysFolder.'/'.$keyRecordName !== $bobKeysPath) $aliceKeysPath = $keysFolder.'/'.$keyRecordName;
+$aliceSpace = $librariesFolder.'/Drive/'.(string)(array_values(preg_grep('/^[a-f0-9]{18}$/D', array_diff(namesIn($librariesFolder.'/Drive'), array($bobFolder))))[0] ?? 'none');
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('alice', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'user'));
+list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('alice', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive'), array(array('held.txt', 'held for a recovery key')));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('alice', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+list ($pageStatus, $pageHeaders, $settingsPage, $pageComplaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('alice')));
+$aliceKeys = keysIn($aliceKeysPath);
+check('where a recovery key is required, alice may raise her space to the user level, but nothing is kept there until she makes one, & the listing & settings say why',
+  $aliceKeysPath !== '' && count($aliceKeys['Keys'] ?? array()) === 1 && ($aliceKeys['Recovery'] ?? 'x') === '' && field($reply, 'Outcome') === 'level-set'
+  && field($upReply, 'Outcome') === 'recovery-needed' && !file_exists($aliceSpace.'/Files/held.txt') && namesIn($aliceSpace.'/Incoming') === array()
+  && field($listReply, 'Held') === 'recovery-needed' && field($listReply, 'Convert') === FALSE
+  && strpos($settingsPage, "<p class='hrc3-warning' id='hrc3RecoveryRequired'>This server keeps nothing encrypted with your own key until you have a recovery key. Make one below.</p>") !== FALSE
+  && strpos($settingsPage, "data-hrc3-needs-recovery='1'") !== FALSE && !phpComplained($settingsPage), $page.$upPage.$listPage.$settingsPage);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'recovery-make', 'SignInKey' => keyFor('alice'), 'SignInPassword' => $aliceNowPassword));
+list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('alice', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive'), array(array('held.txt', 'held for a recovery key')));
+list ($pageStatus, $pageHeaders, $settingsPage, $pageComplaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('alice')));
+$aliceKeys = keysIn($aliceKeysPath);
+check('once she makes one, what she adds is sealed with her key, & settings no longer asks for one', outcomeIn($page) === 'recovery-made' && field($upReply, 'Outcome') === 'uploaded'
+  && sealedWith($aliceSpace.'/Files/held.txt') === (string)($aliceKeys['Keys'][0]['Id'] ?? 'x') && strpos($settingsPage, 'hrc3RecoveryRequired') === FALSE
+  && strpos($settingsPage, "data-hrc3-needs-recovery='0'") !== FALSE, $page.$upPage);
+
+// --Recovery Keys-- is forbidden. None is made or used, & bob's is let go of as he signs in, & he is told.
+rewriteInstalled($configPath, str_replace("\$RecoveryKeys = 'offered';", "\$RecoveryKeys = 'forbidden';", $choiceConfig));
+$sealedBefore = keysIn($bobKeysPath);
+list ($pageStatus, $pageHeaders, $settingsPage, $pageComplaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'recovery-make', 'SignInKey' => keyFor('bob'), 'SignInPassword' => $resetPassword));
+check('where recovery keys are forbidden, settings says what a reset loses & offers neither to make one nor to use one, & none is made',
+  strpos($settingsPage, "<p class='hrc3-warning' id='hrc3RecoveryForbidden'>This server makes no recovery keys.") !== FALSE && strpos($settingsPage, "data-hrc3-action='recovery-make'") === FALSE
+  && strpos($settingsPage, "data-hrc3-action='recovery-unlock'") === FALSE && strpos($settingsPage, "id='hrc3RecoveryBox'") === FALSE && outcomeIn($page) === 'recovery-forbidden'
+  && strpos($page, 'RecoveryKey') === FALSE && keysIn($bobKeysPath) === $sealedBefore && ($sealedBefore['Recovery'] ?? '') !== '' && !phpComplained($settingsPage), $settingsPage.$page);
+signInFor('bob', $resetPassword);
+$letGoKeys = keysIn($bobKeysPath);
+$mailed = (string)file_get_contents($mailbox);
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Drive', 'StorageName' => $firstDriveFile));
+check('as bob signs in, his recovery key & every seal made for it are let go, he is mailed a notice, the log says so, & his key opens his files as before',
+  ($letGoKeys['Recovery'] ?? 'x') === '' && count($letGoKeys['Keys'] ?? array()) === 2 && array_unique(array_column($letGoKeys['Keys'], 'Seal')) === array('')
+  && array_column($letGoKeys['Keys'], 'Wrap') === array_column($sealedBefore['Keys'], 'Wrap')
+  && strpos($mailed, 'Recovery keys are turned off here, so the recovery key of your account was let go & no longer opens its files.') !== FALSE
+  && webLogSays(array('The recovery key of bob was let go as they signed in, because --Recovery Keys-- is forbidden, so it opens none of their keys.')) && $getPage === $firstDriveText,
+  json_encode($letGoKeys));
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says recovery keys are forbidden, & what that loses', strpos($said, '  '.str_pad('Recovery keys', 28).'Forbidden, so a password reset loses what a user\'s key seals'."\n") !== FALSE
+  && $failedIn($said) === $failedBefore, $said);
+// A value that is none of the three is offered, with a warning, & -v says why, & fails nothing.
+rewriteInstalled($configPath, str_replace("\$RecoveryKeys = 'offered';", "\$RecoveryKeys = 'sometimes';", $choiceConfig));
+list ($status, $said) = hrcloud3($installed, array('-v'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'recovery-make', 'SignInKey' => keyFor('bob'), 'SignInPassword' => $resetPassword));
+check('a --Recovery Keys-- that is none of the three is offered, with a warning, & -v says why & fails nothing',
+  strpos($said, '  '.str_pad('Recovery keys', 28).'Offered, because --Recovery Keys-- is not offered, required or forbidden'."\n") !== FALSE && $failedIn($said) === $failedBefore
+  && outcomeIn($page) === 'recovery-made' && webLogSays(array('--Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default.')), $said.$page);
+rewriteInstalled($configPath, $mineConfig);
+// -fp exits 1 where it leaves the install secret, or a data key a library may need, unsettled, & 0 where nothing it needs is left.
+// PHP is started with sodium_memzero() disabled, which leaves the Encryption Core without sodium, as a PHP without the extension would.
+if (!chdir($installed)) testStop($installed.' could not be entered.');
+rewriteInstalled($configPath, $shippedConfig);
+list ($plainStatus, $plainSaid) = runCommand(array(PHP_BINARY, '-d', 'disable_functions=sodium_memzero', 'cloudCore.php', '-fp'));
+rewriteInstalled($configPath, $choiceConfig);
+list ($raisedStatus, $raisedSaid) = runCommand(array(PHP_BINARY, '-d', 'disable_functions=sodium_memzero', 'cloudCore.php', '-fp'));
+rewriteInstalled($configPath, $mineConfig);
+check('without sodium, -fp exits 0 where no library encrypts or may be raised to a level that does, & says none is needed, & 1 where one may be, & says the repair is not finished',
+  $plainStatus === 0 && strpos($plainSaid, "  No data key. The Encryption Core or PHP's sodium extension is unavailable, & no library encrypts, so none is needed.\n") !== FALSE
+  && preg_match('/\nCorrected [0-9]+ path\(s\)\.\n/', $plainSaid) === 1 && $raisedStatus === 1
+  && strpos($raisedSaid, "  Data key NOT settled. The Encryption Core or PHP's sodium extension is unavailable. Run -v.\n") !== FALSE
+  && preg_match('/\nCorrected [0-9]+ path\(s\), & the repair is not finished\. See the lines above\.\n/', $raisedSaid) === 1 && !phpComplained($plainSaid.$raisedSaid), $plainSaid.$raisedSaid);
+$secretPath = '/DATA/HRCloud3/Secrets/HRCloud3-secret.php';
+$secretAside = mustBeInstallFolder('/DATA/HRCloud3/secret-aside');
+$secretFolderAside = mustBeInstallFolder('/DATA/HRCloud3/secret-folder-aside');
+if (!rename($secretPath, $secretAside) or !mkdir($secretPath, 0700)) testStop('A folder could not be put where the install secret is kept.');
+list ($heldStatus, $heldSaid) = hrcloud3($installed, array('-fp'));
+if (!rename($secretPath, $secretFolderAside) or !rename($secretAside, $secretPath)) testStop('The install secret could not be put back.');
+list ($backStatus, $backSaid) = hrcloud3($installed, array('-fp'));
+check('-fp exits 1 where something else holds the install secret\'s name in Secrets, & says the repair is not finished, & 0 once the secret is back',
+  $heldStatus === 1 && strpos($heldSaid, "  Install secret NOT in /DATA/HRCloud3/Secrets yet. See the lines above & root's log.\n") !== FALSE
+  && preg_match('/\nCorrected [0-9]+ path\(s\), & the repair is not finished\. See the lines above\.\n/', $heldSaid) === 1 && $backStatus === 0
+  && strpos($backSaid, "  Install secret in /DATA/HRCloud3/Secrets. Group www-data may read it.\n") !== FALSE && !phpComplained($heldSaid.$backSaid), $heldSaid.$backSaid);
+// A config.php from v1.0.3 has no --Recovery Keys--, which --config --repair adds at its default. Where accounts are off, --config names it only
+// once it is changed from its default, because it has no effect without them.
+$recoveryStart = strpos($shippedConfig, "// /  --Recovery Keys--\n");
+$recoveryEnd = strpos($shippedConfig, "\n\$RecoveryKeys = 'offered';\n");
+if ($recoveryStart === FALSE or $recoveryEnd === FALSE or $recoveryEnd < $recoveryStart) testStop('The installed config.php has no --Recovery Keys-- as HRCloud3 ships it.');
+$olderRecoveryConfig = str_replace("\$ConfigVersion = 'v".$configVersion."';", "\$ConfigVersion = 'v1.0.3';",
+  substr($shippedConfig, 0, $recoveryStart).substr($shippedConfig, $recoveryEnd + strlen("\n\$RecoveryKeys = 'offered';\n")));
+rewriteInstalled($configPath, $olderRecoveryConfig);
+list ($olderStatus, $olderSaid) = hrcloud3($installed, array('-v'));
+list ($repairStatus, $repairSaid) = hrcloud3($installed, array('--config', '--repair', '-y'));
+$repairedConfig = (string)file_get_contents($configPath);
+check('a config.php from v1.0.3 is refused for want of --Recovery Keys--, & --config --repair adds it, offered, & raises its version', $olderStatus !== 0
+  && strpos($olderSaid, 'Missing Variables: RecoveryKeys') !== FALSE && $repairStatus === 0 && substr_count($repairedConfig, "\n\$RecoveryKeys = 'offered';\n") === 1
+  && strpos($repairedConfig, "\$ConfigVersion = 'v".$configVersion."';") !== FALSE && !phpComplained($olderSaid.$repairSaid),
+  $olderSaid.$repairSaid);
+if (substr_count($shippedConfig, "\n\$EnableAuthentication = TRUE;\n") !== 1) testStop('The installed config.php does not turn accounts on as the suite wrote it.');
+$accountsOffConfig = str_replace("\n\$EnableAuthentication = TRUE;\n", "\n\$EnableAuthentication = FALSE;\n", $shippedConfig);
+rewriteInstalled($configPath, $accountsOffConfig);
+list ($offStatus, $offSaid) = hrcloud3($installed, array('--config'));
+rewriteInstalled($configPath, str_replace("\$RecoveryKeys = 'offered';", "\$RecoveryKeys = 'forbidden';", $accountsOffConfig));
+list ($changedStatus, $changedSaid) = hrcloud3($installed, array('--config'));
+rewriteInstalled($configPath, $mineConfig);
+check('where accounts are off, --config names --Recovery Keys-- as having no effect only once it is changed from offered', strpos($offSaid, '$RecoveryKeys has no effect') === FALSE
+  && strpos($changedSaid, '$RecoveryKeys has no effect, because $EnableAuthentication is FALSE.') !== FALSE && !phpComplained($offSaid.$changedSaid), $offSaid.$changedSaid);
+check('no request made PHP complain while users chose their levels & recovery keys were required & forbidden', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 13. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
 // among them, & the record of each one's keys.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
-  && !file_exists($bobSpace) && !is_link($bobSpace) && count(namesIn($librariesFolder.'/Drive')) === 1 && is_dir('/etc') && is_file('/etc/passwd') && !phpComplained($said), $said);
+  && !file_exists($bobSpace) && !is_link($bobSpace) && count(preg_grep('/^[a-f0-9]{18}$/D', namesIn($librariesFolder.'/Drive'))) === 1 && is_dir('/etc') && is_file('/etc/passwd')
+  && !phpComplained($said), $said);
 check('& his space in Vault, & leaves the record of the keys Vault needs, which is the library\'s', !file_exists($bobVault) && namesIn($vaultFolder) === array('.hrcloud3')
   && (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n", implode(' ', namesIn($vaultFolder)));
-check('& his space in Mine, & the record of his keys, & leaves Mine\'s own record of the data key', !file_exists($bobMine) && namesIn($mineFolder) === array('.hrcloud3')
-  && !file_exists($bobKeysPath) && namesIn($keysFolder) === array() && (string)@file_get_contents($mineFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n",
+check('& his space in Mine, & the record of his keys, & leaves Mine\'s own record of the data key, & alice\'s keys', !file_exists($bobMine) && namesIn($mineFolder) === array('.hrcloud3')
+  && !file_exists($bobKeysPath) && namesIn($keysFolder) === array(basename($aliceKeysPath)) && (string)@file_get_contents($mineFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n",
   implode(' ', namesIn($mineFolder)).' '.implode(' ', namesIn($keysFolder)));
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'alice', '-y'));
 list ($listStatus, $listSaid) = hrcloud3($installed, array('--account', '--list'));
-check('--account --remove -y removes alice, & Users & Drive are left empty, & Shared keeps what she wrote there, because a shared library is nobody\'s', $status === 0
-  && strpos($listSaid, 'alice') === FALSE && namesIn('/DATA/HRCloud3/Users') === array() && namesIn($librariesFolder.'/Drive') === array() && is_dir($librariesFolder.'/Shared/Team')
+check('--account --remove -y removes alice, & Users & Drive are left empty but for Drive\'s record of the data key bob\'s space needed, & Shared keeps what she wrote there, because a shared library is nobody\'s', $status === 0
+  && strpos($listSaid, 'alice') === FALSE && namesIn('/DATA/HRCloud3/Users') === array() && namesIn($librariesFolder.'/Drive') === array('.hrcloud3') && namesIn($keysFolder) === array()
+  && (string)@file_get_contents($librariesFolder.'/Drive/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n" && is_dir($librariesFolder.'/Shared/Team')
   && !phpComplained($said), $said.$listSaid);
 rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 13. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 14. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);

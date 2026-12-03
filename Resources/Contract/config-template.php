@@ -34,7 +34,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / File Information ...
-// / v1.0.1.
+// / v1.0.4.
 // / This file contains the configuration information for HRCloud3.
 // / Fill out this file completely & accurately before running the application.
 // / Serious filesystem damage could occur from incorrect directory settings.
@@ -64,7 +64,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 // /   The version of HRCloud3 in which this config file last gained or lost a setting.
 // /   The core refuses to run against a config file that is missing settings it requires.
 // /   Do not change this value by hand. An update & --config --repair keep it current.
-$ConfigVersion = 'v1.0.1';
+$ConfigVersion = 'v1.0.4';
 // / ------------------------------
 
 // / ------------------------------
@@ -153,6 +153,11 @@ $MarkPageComponents = FALSE;
 // /   with the libraries, because each user's key is kept there, wrapped. A user who forgets their
 // /   password & has no recovery key loses what their key sealed. A file's name is never encrypted.
 // /   Default is none.
+// /   EncryptionUpTo, for a personal library alone, lets each user raise the encryption of their own
+// /   space in Settings, from its Encryption, the lowest they may choose, up to the level it names.
+// /   Each user's page encrypts what their space already holds once they raise it, & a file is never
+// /   kept less encrypted than it was, so a level lowered later changes only what is added after.
+// /   Default is the library's Encryption, which lets its users choose nothing.
 // /   A library that cannot be used is left out & the log says why. Where none can be, a personal
 // /   library named Drive is used.
 // /   Run  php cloudCore.php -v  to see each library & whether it can be used.

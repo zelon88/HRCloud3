@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.0.3.
+ * v1.0.4.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same few custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -134,6 +134,12 @@ h2 { font-size: 1.2rem; }
   outline-offset: 2px;
 }
 .hrc3-code { text-transform: uppercase; letter-spacing: 0.1em; }
+/* How a library keeps a user's files, from v1.0.4. Each library is a group of radio buttons, each on a line of its own beside
+ * its words. */
+.hrc3-levels { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.hrc3-levels legend { padding: 0; margin-block-end: 0.4rem; font-weight: 600; }
+.hrc3-form .hrc3-levels label { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
+.hrc3-form .hrc3-levels input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; accent-color: var(--hrc3-accent); cursor: pointer; }
 /* A notice that something needs the user, & a recovery key shown once, from v1.0.3. The key is set large & spaced, so it is copied out
  * by hand without a character mistaken for another, & breaks only between its groups. */
 .hrc3-warning { margin: 0 0 1rem 0; padding: 0.6rem 0.8rem; border-radius: calc(var(--hrc3-radius) - 4px); border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-page); }

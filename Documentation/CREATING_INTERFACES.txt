@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.3.
+v1.0.4.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -113,6 +113,16 @@ tokens, the choices in use & the outcome messages.
   data-hrc3-again                On the button that makes one, what it says once one is made.
   hrc3UnlockForm & hrc3LockedKeys   The form that unlocks the user's locked keys, & the notice that asks
                                  for it, taken away once the keys are unlocked.
+  hrc3RecoveryRequired           From v1.0.4. The notice that a recovery key is required, taken away once
+                                 one is made.
+  hrc3LevelsCard & hrc3Levels    From v1.0.4. The card, drawn hidden, a choice of level for each library
+                                 is drawn in, & where. Its data-hrc3-level-none, -install & -user hold each
+                                 level's words, & data-hrc3-needs-recovery is 1 where a recovery key is
+                                 required & the user has none. The library asks the Storage Core's
+                                 libraries action once the page has begun, draws a group of radio buttons
+                                 for each library whose Levels offers more than one, & shows the card only
+                                 where there is one. Choosing sends the level action, & a choice that was
+                                 not saved goes back to the level the library is at.
 
 HRC3-SignIn.js IS THE PAGE'S HALF OF SIGNING IN, & the Engine's Authentication Core is the server's.
 It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js. footer.php starts it as HRC3SignIn.start()
@@ -147,7 +157,9 @@ form posted into a frame of its own, so a browser saves the file as it arrives. 
   hrc3FilesLibraryNote           Says who sees the library open, & from v1.0.3 how it keeps its files encrypted.
   hrc3FilesTrail                 The trail of folders, each a button that opens it.
   hrc3FilesStatus & hrc3FilesNote   What a library answered, & what the list or the trash keeps to. From v1.0.3
-                                 hrc3FilesNote says how far sealing a library at the user level has got.
+                                 hrc3FilesNote says how far sealing a library at the user level has got, &
+                                 from v1.0.4 how far encrypting one raised to the install level has got, &
+                                 first why the library's writes are held, while they are.
   hrc3FilesDrop                  The list's surroundings, which take files dropped on them.
   hrc3FilesTable, hrc3FilesCaption, hrc3FilesColumnSecond, hrc3FilesColumnThird & hrc3FilesBody   The list.
   hrc3FilesEmpty                 Says the folder or the trash is empty.
@@ -239,6 +251,14 @@ recovery key, as HasRecoveryKey says, & makes one with their password. The Engin
 once, & the card shows it once, & says to keep it apart from the server. Where a password reset left
 their keys locked, as LockedKeys counts, the card asks for their recovery key & their password, &
 unlocks them. ABOUT_AUTHENTICATION.txt describes both.
+
+From v1.0.4 the card says what the administrator's --Recovery Keys-- means for the user, as RecoveryKeys
+says. Where one is required & the user has none, it says so above the form that makes one. Where they
+are forbidden, it says what a reset loses, & draws neither form, & a notice of keys a reset locked says
+they are locked for good. A card of its own lets the user choose how each library that offers a choice
+keeps the files in their own space, none, install or user, in the words the language pack gives each.
+The card is drawn hidden, & the script library draws a choice for each library that offers more than one
+level, from the libraries the Storage Core lists, & shows the card only where there is one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -263,4 +283,9 @@ user level that still holds what the user's key does not seal is asked to conver
 while it is open, with how far it has got said under the tools. Asking stops once another library is
 opened, & a library something else is sealing is asked again ten seconds later. Any other answer, such
 as disk-full, stops it, & is said in the page's language.
+
+From v1.0.4 a library its user raised to the install level is asked to convert what it holds in the
+same way, & says how far it has got in words of its own, because it is encrypted with the server's key
+rather than the user's. A library whose writes are held, because a recovery key is required & the user
+has none, says why under the tools for as long as it is open, & is asked to convert nothing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

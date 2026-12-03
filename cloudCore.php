@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.0.3.
+// / v1.0.4.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -46,7 +46,8 @@
 // / because the Page Core loads it over a baseline pack string by string.
 // / An application that keeps its users' files in libraries pins the Storage Core, as $RequiredStorageCoreVersion, from v1.0.0.
 // / One that keeps a library's files encrypted pins the Encryption Core too, as $RequiredEncryptionCoreVersion, from v1.0.2, & from v1.0.3
-// / the Authentication Core it pins keeps each user's own key, for a library at the user level.
+// / the Authentication Core it pins keeps each user's own key, for a library at the user level. From v1.0.4 a user may raise their own
+// / space in a library as far as its EncryptionUpTo lets them, & --Recovery Keys-- says whether they may make a recovery key.
 // / A pin ending ur names an Engine component HRCloud3 changed, which Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt says how.
 function verifyInstallation() {
   // / Set variables.
@@ -57,12 +58,13 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.0.3';
+  $HRCloud3Version = 'v1.0.4';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
-  // / Raise it only when this application adds or removes a setting of its own, with $ConfigVersion in its half of the template.
-  $RequiredConfigVersion = 'v1.0.1';
+  // / Raise it whenever a setting is added to or taken from either half of the template, this application's or the Engine's, with
+  // / $ConfigVersion in this application's half, because a repair that adds what a config.php lacks raises its stamp to this.
+  $RequiredConfigVersion = 'v1.0.4';
   $RequiredConfigVersion = ltrim($RequiredConfigVersion, 'vV');
   // / Each Engine core, & this application's half of the dependency manifest, is an exact match.
   // / A component built for another release may not be called safely, so it is judged before it is loaded.
@@ -90,9 +92,9 @@ function verifyInstallation() {
   $RequiredEncryptionCoreVersion = 'v5.0.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.0.3';
+  $RequiredInterfaceVersion = 'v1.0.4';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.0.3';
+  $RequiredLanguageVersion = 'v1.0.4';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the

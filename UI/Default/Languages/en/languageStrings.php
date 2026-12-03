@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.3.
+// / v1.0.4.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.0.3';
+$LanguageVersion = 'v1.0.4';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
@@ -125,6 +125,9 @@ $TextLocked = 'Locked';
 $TextLockedNote = 'This file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.';
 $TextConverting = array('one' => 'Encrypting your older files with your key. {count} file is done so far.', 'other' => 'Encrypting your older files with your key. {count} files are done so far.');
 $TextConverted = array('one' => '{count} older file was encrypted with your key.', 'other' => '{count} older files were encrypted with your key.');
+// / What a library raised to the install level says as it encrypts what it held, from v1.0.4.
+$TextConvertingInstall = array('one' => 'Encrypting your older files. {count} file is done so far.', 'other' => 'Encrypting your older files. {count} files are done so far.');
+$TextConvertedInstall = array('one' => '{count} older file was encrypted.', 'other' => '{count} older files were encrypted.');
 // / What the Files page says when a library answers, by the outcome the Engine's Storage Core names.
 $TextFileOutcomes = array(
   'made' => 'The folder was made.',
@@ -153,6 +156,7 @@ $TextFileOutcomes = array(
   'signed-out' => 'You have been signed out.',
   'locked' => 'That file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.',
   'sign-in-again' => 'Sign out and sign in again to use the files your key encrypts.',
+  'recovery-needed' => 'Make a recovery key in Settings first. This library encrypts your files with your own key, and this server keeps nothing encrypted with it until you have a recovery key.',
   'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------
 
@@ -212,6 +216,14 @@ $TextRecoveryKeyLabel = 'Recovery key';
 $TextRecoveryKeyShown = 'Write this recovery key down, or keep it somewhere safe that is not this server. It is shown only this once. Keep it as safe as your password, because with a copy of this server\'s files it opens yours.';
 $TextLockedKeys = 'Some of your files are locked, because your password was reset. Enter your recovery key to unlock them.';
 $TextUnlockButton = 'Unlock';
+// / What an administrator's choice of recovery keys means to a user, from v1.0.4.
+$TextRecoveryRequired = 'This server keeps nothing encrypted with your own key until you have a recovery key. Make one below.';
+$TextRecoveryForbidden = 'This server makes no recovery keys. If you forget your password and reset it, the files your own key encrypts are lost.';
+$TextLockedForGood = 'Some of your files are locked for good, because your password was reset and this server makes no recovery keys. They can only be deleted.';
+// / How each library a user may choose for keeps the files in their own space, from v1.0.4.
+$TextLevelsHeading = 'How your files are kept';
+$TextLevelsNote = 'Choose how each library keeps the files in your own space. Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.';
+$TextLevelNames = array('none' => 'Not encrypted', 'install' => 'Encrypted with the server\'s key', 'user' => 'Encrypted with your own key');
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -246,5 +258,9 @@ $TextOutcomes = array(
   'address-changed' => 'Your email address was changed. We let the old address know.',
   'recovery-made' => 'Your recovery key is below.',
   'recovery-unlocked' => 'Your files were unlocked.',
-  'recovery-wrong' => 'That recovery key does not unlock any of your files. Check it and try again.');
+  'recovery-wrong' => 'That recovery key does not unlock any of your files. Check it and try again.',
+  'recovery-forbidden' => 'This server makes no recovery keys.',
+  'level-set' => 'Saved.',
+  'level-set-recovery' => 'Saved. Make a recovery key below before you add files to it, because this server requires one.',
+  'level-refused' => 'That level cannot be chosen for this library.');
 // / -----------------------------------------------------------------------------------

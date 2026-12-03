@@ -92,7 +92,12 @@ WHAT IS HERE.
                                      sealed with its user's key a little at a time, in folders & in the trash, by a walk in
                                      the order of the bytes of its names that stops when its time runs out & goes on after a
                                      name that is gone, begun again by a write at another level, & --storage --encrypt keeping
-                                     what a user's key sealed.
+                                     what a user's key sealed. From HRCloud3 v1.0.4, a level each user chooses: EncryptionUpTo
+                                     read & refused, each space's Level held between its library's Encryption & its
+                                     EncryptionUpTo, a record that cannot be read or is a link read as the highest, every record
+                                     written whole, the level action & the levels a library offers, writes held where a recovery
+                                     key is required, a space converted at the level its user chose, & --storage --encrypt by
+                                     space.
   test_encryption-cli.php            The Encryption Core, from HRCloud3 v1.0.2: the format, read back by an opener of the
                                      suite's own, files of every length that matters, ranges, a file damaged, cut, spliced or
                                      swapped, what a stored file is taken for, short reads, shredding, & the data key made,
@@ -100,13 +105,16 @@ WHAT IS HERE.
                                      name, or a group or a mode not given, at the moment that matters. From HRCloud3 v1.0.3,
                                      a user's key wrapped under a password & refused under any other, a cost below the floor
                                      refused, recovery keys written & read back typed every way a user might, sealed boxes, a
-                                     sign in's ring of keys, & a file encrypted again from one key to another.
+                                     sign in's ring of keys, & a file encrypted again from one key to another. From HRCloud3
+                                     v1.0.4, a ring holding a key whose identifier is only digits.
   test_userkeys-cli.php              Each user's own key, from HRCloud3 v1.0.3, through the Authentication Core's own functions
                                      against accounts it makes: a key given as a user signs in, & only where a library is at
                                      the user level, kept by the sign in & by each exchange of its key, wrapped again by a new
                                      password & by a change cut short, locked by a reset & by --account --password, a recovery
                                      key made, refused & used, & a record of keys that cannot be read, never written over.
-                                     Every key it is handed is opened again with sodium alone.
+                                     Every key it is handed is opened again with sodium alone. From HRCloud3 v1.0.4,
+                                     --Recovery Keys-- read, required & forbidden, what a sign in lets go & when it mails its
+                                     user, & a key whose identifier is only digits kept by a sign in & an exchange.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -199,17 +207,49 @@ HRCLOUD3'S OWN.
                                      level: a sign in giving a user a key of their own, which it opens with sodium alone, what he
                                      uploads sealed with it, what the library held sealed by root with the data key & then by his
                                      page with his key, his password changed, a recovery key made & found written nowhere, his
-                                     password reset by an administrator, his files locked, & his recovery key unlocking them. It
-                                     reads every version it checks from the tree, the
-                                     kernel's, the Engine's & each core's among them from v1.0.1, so a release changes it only
-                                     where its checks change. It installs, so it runs inside contained-install.sh, from the root
-                                     of the HRCloud3 tree.
+                                     password reset by an administrator, his files locked, & his recovery key unlocking them.
+                                     From v1.0.4 it raises & lowers Drive, requires & forbids recovery keys, runs -fp without
+                                     sodium & with something else holding the install secret's name, & repairs a config.php from
+                                     v1.0.3. It reads every version it checks from the tree, the kernel's, the Engine's & each
+                                     core's among them from v1.0.1, so a release changes it only where its checks change. It
+                                     installs, so it runs inside contained-install.sh, from the root of the HRCloud3 tree.
 
     cd /path/to/HRCloud3
     sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+From the root of the HRCloud3 v1.0.4 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
+  test_hrcloud3-cli.php              207 checks, every one passed, inside contained-install.sh. Thirteen planted faults in
+                                     engine.php, each failed it. Two survived its first draft, which now holds a check for each:
+                                     a config.php from v1.0.3 repaired, & --Recovery Keys-- named as having no effect only once
+                                     it is changed. Six faults in the Authentication Core that test_userkeys-cli.php's first
+                                     draft let through failed it. Running -fp without sodium, & with a folder holding the
+                                     install secret's name, found that -fp exited 0 while it said the secret was not in Secrets,
+                                     which is fixed & checked.
+  test_userkeys-cli.php              45 checks, every one passed, inside contained.sh. Thirty six planted faults in the
+                                     Authentication Core, each failed it or test_hrcloud3-cli.php. Six survived both first
+                                     drafts, & it now holds a check for each: a recovery key, & a seal, let go & written where
+                                     nothing else in the record changes, a wrong password at an unlock left uncounted, a notice
+                                     mailed only where a recovery key was let go, by either of two faults, & the page refusing
+                                     to make one with no password typed. Its Part 9 keeps a key whose identifier is only digits,
+                                     which the browser found a sign in could not keep, & which is fixed.
+  test_encryption-cli.php            83 checks, every one passed, inside contained.sh. Its new check failed on the Encryption
+                                     Core before the fix for a key whose identifier is only digits, as test_userkeys-cli.php's
+                                     did.
+  test_storage-cli.php               199 checks, every one passed, inside contained.sh. Of seventy one faults planted in what
+                                     the Storage Core does from v1.0.4, fifty six failed its first draft. Of the fifteen left,
+                                     it now holds a check for fourteen: a shared record never offering a choice, what install &
+                                     user each need to be usable, a record in a library that offers no choice never read, a link
+                                     leading nowhere, a short write & a file that would not close, a level the disk would not
+                                     take, never recorded & warned of, a raise to user giving a key, the data key needed &
+                                     recovery keys named for a library its users may only raise, a walk that answered nothing
+                                     readable, & the spaces a run leaves counted by library. The last cannot fail it, because at
+                                     the install level the walk never reseals with the data key, the key every file there is
+                                     already encrypted with.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, test_install-cli.php inside contained-install.sh,
+  1,632 checks with test_storage-cli.php's, test_encryption-cli.php's & test_userkeys-cli.php's.
 
 From the root of the HRCloud3 v1.0.3 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_hrcloud3-cli.php              187 checks, every one passed, inside contained-install.sh. Eleven planted faults, in the

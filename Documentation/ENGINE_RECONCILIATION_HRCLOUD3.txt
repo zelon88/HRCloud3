@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.3.
+v1.0.4.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2 & v1.0.3 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3 & v1.0.4 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,9 +92,137 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.0.3 changes the Engine to add encryption at rest at the user level, with recovery, as entered first below. v1.0.2
-changes it to add encryption at rest at the install level, entered after. v1.0.1 changed nothing.
+v1.0.4 changes the Engine to let each user raise their own space, to add an administrator's choice of recovery keys,
+& to make -fp's exit status say what it left unsettled, & fixes the keys a sign in keeps, as entered first below.
+v1.0.3 changes it to add encryption at rest at the user level, with recovery, entered after. v1.0.2 changes it to add
+encryption at rest at the install level, entered after that. v1.0.1 changed nothing.
 Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+A LEVEL EACH USER CHOOSES. NEW IN v1.0.4. Resources/Engine/Cores/storageCore.php, v5.0.0ur.
+  What. A personal library may name an EncryptionUpTo, none, install or user, above its Encryption, which is then the
+  lowest level each of its users may raise their own space from, & EncryptionUpTo the highest. readLibraryChoice()
+  reads it into each library's record as UpTo, with UpToProblem saying why one that cannot be used is not, which
+  storageSettings() warns of & leaves the library used without it. Each space records the level its user chose in
+  Level in its own folder, written whole & fsync()ed by writeStorageRecord(), which recordStorageKeyId() &
+  writeStorageConversion() now write with too. storageSpaceLevel() reads it, holds it between the two, & takes a record
+  that cannot be read as the highest, with a warning once in a process, & storageSpace() & storageLibrarySpaces() put it
+  in each personal space's Level, so every write, copy, listing & conversion works at it unchanged. New action level,
+  chooseStorageLevel(), with StorageLevel, answers level-set & the Level now, or level-refused, & refuses a level
+  storageLevelIsUsable() says this server cannot keep files at. librariesForAccount() gives each library the Level of
+  the account's own space & Levels, the usable levels it may choose. convertUserStorage() converts a personal space at
+  the install level too, encrypting each plain file with the data key & keeping what a user's key sealed. The
+  Conversion record names its Level, & readStorageConversion() reads one of another level as not done, & one written
+  before v1.0.4, which names none, as one of the user level. A write at a level below the one the record names lets it
+  go, where before any write below the user level did. storageUserLevelIsOffered() is TRUE where a library lets its
+  users raise it to user, so they are given keys as they sign in. --storage --encrypt walks a library whose users may
+  raise it, & each space at its own level, leaving one at none as it is & counting it. -v says how far a library's
+  users may raise it, fails one they may raise to a level that cannot be used, & names recovery keys among the
+  libraries where a user level is offered. No function's signature changed. New storageLevelRank(),
+  readLibraryChoice(), libraryLevelChoices(), storageLevelIsUsable(), storageLevelPath(), storageSpaceLevel(),
+  writeStorageRecord(), storageWritesAreHeld(), readStorageConversionRecord(), storageConversionLevel(),
+  storageSealingText(), storageLibraryEncrypts() & chooseStorageLevel().
+  Why. The per user choice that was next after v1.0.3, which Justin scoped on 11/29/2026 as per library & raise only:
+  a library's Encryption is the administrator's floor, & a setting of each library's own names the highest level a user
+  may choose for their own space, with no choice offered by default, so every configuration before is unchanged.
+  The reference application. HRConvert2 offers no libraries. One that does & names no EncryptionUpTo sees the
+  libraries action carry an empty Levels for each library, & each listing carry an empty Held.
+
+RECOVERY KEYS AN ADMINISTRATOR ALLOWS. NEW IN v1.0.4. Resources/Engine/Cores/authenticationCore.php, v5.0.0ur, &
+Resources/Engine/config-template.php, the Engine's half, v5.0.0ur.
+  What. A new setting of the Engine's, --Recovery Keys--, $RecoveryKeys = 'offered' in the Engine's half of the template
+  & RecoveryKeys in engineConfigModel(), offered, required or forbidden, read through applicationSetting() as
+  RecoveryKeys, which HRCloud3's contract maps. readRecoveryKeySetting() reads it & logs nothing, recoveryKeyPolicy()
+  falls back to offered with a warning once in a process where it is anything else, & describeRecoveryKeys() says it
+  for -v, which the Storage Core shows among the libraries. authenticationSettings() carries RecoveryKeys, & so does
+  $EnginePageState, & $SignedInAccount carries HasRecoveryKey. Where they are required, the Storage Core's
+  storageWritesAreHeld() refuses every write, copy & conversion sealed with a user's key as recovery-needed until the
+  user holds one, & a listing says so as Held & asks for no conversion. Where they are forbidden, recovery-make &
+  recovery-unlock are answered recovery-forbidden before a password is checked or counted, settleAccountKeys() lets go
+  of the record's Recovery & every Seal, openAccountKeys() settles a record that holds a recovery key for that alone,
+  with a warning, signInAccount() mails the account a notice, & lockKeysOfAccount() lets go of every Seal & the Recovery
+  with the wraps, with a warning that the keys are locked for good. No function's signature changed.
+  answerAuthenticationAction(), adoptAuthenticationIdentity(), adoptWorkerIdentity(), signInAccount(),
+  openAccountKeys(), settleAccountKeys(), lockKeysOfAccount(), makeAccountRecoveryKey() & unlockAccountKeys() do more.
+  New readRecoveryKeySetting(), recoveryKeyPolicy() & describeRecoveryKeys().
+  Why. v1.0.3 left an administrator's policy out, because Justin asked for an opt in & it would raise config.php's
+  version. On 11/29/2026 Justin asked for it, with the version raised: required holds writes until a recovery key is
+  made, & forbidden lets every recovery key go, with its seals, as its user next signs in, so an old one opens nothing
+  in a later copy of the server, & a key a reset already locked is lost.
+  config.php. Adding a setting the Engine reads raises HRCloud3's $ConfigVersion & $RequiredConfigVersion to v1.0.4, &
+  --config --repair adds $RecoveryKeys at offered & raises the stamp, as it raises it for any setting a release adds.
+  The reference application. HRConvert2 pins no Encryption Core, so no account has keys, & --Recovery Keys-- changes
+  nothing it does. Its contract maps no RecoveryKeys, so it reads offered. Canon taking the setting adds it to every
+  application's config.php through --config --repair.
+
+-fp's EXIT STATUS. CHANGED IN v1.0.4. Resources/Engine/engine.php, v5.0.0ur.
+  What. repairInstallation() reports success only where, besides root being able to run the tree & the application's
+  repair finishing, the install secret was settled in Secrets & the data key was settled wherever it is needed, which
+  is wherever the Encryption Core can encrypt here or libraryNeedsDataKey() finds a library at, or that lets its users
+  raise it to, the install or the user level. -fp then exits 1, & its last line says the repair is not finished. Where
+  sodium is unavailable & nothing needs a key, settleDataKeyForRepair() says no key is needed rather than raising
+  53000, which before named a library that needed it where none did. The install secret is settled once it is a file
+  in Secrets, as the line -fp prints says. One read only from where an older release kept it, because something else
+  holds its name in Secrets, leaves the repair unfinished. New libraryNeedsDataKey(). No signature changed.
+  Why. Justin left it to HRCloud3 on 11/29/2026, open since v1.0.2: -fp printed & logged an unsettled data key, & the
+  install secret before it, & exited 0, so a script that ran it was told it succeeded. A repair that leaves the secret
+  unsettled has not finished, so this is a change to canon's behavior for the install secret as well, which canon
+  should weigh for every application.
+  The reference application. HRConvert2's -fp exits 1 where it leaves its install secret out of Secrets. It pins no
+  Encryption Core, so the data key is never judged for it.
+  Seen working. test_hrcloud3-cli.php runs -fp without sodium, with no library that encrypts & with one its users may
+  raise, & with a folder holding the install secret's name, & each exits as entered here.
+
+A KEY WHOSE IDENTIFIER IS ONLY DIGITS. FIXED IN v1.0.4. Resources/Engine/Cores/encryptionCore.php, v5.0.0ur.
+  What. wrapKeyRing() reads an identifier PHP hands it as an integer as the text it was, before it judges it. PHP turns
+  an array key that is a whole number written in decimal digits into an integer, so a key whose 16 hexadecimal digits
+  are all decimal, & do not begin with 0, about one in 2,000, reached wrapKeyRing() keyed by an integer, which it took
+  for no identifier at all, & it wrapped nothing. No function's signature changed.
+  Why. A sign in, an unlock & every exchange keep a user's keys through wrapKeyRing(), so a user whose key was such a
+  key could never keep it. Every sign in warned that the keys could not be kept, & every write & read at the user level
+  was answered sign-in-again, however often they signed in, until a reset gave them another key. Nothing was lost:
+  the key stayed wrapped under their password & sealed for their recovery key, & opens from the next sign in. It
+  showed itself in the browser run of v1.0.4, where the key a sign in gave after a reset was 3047331833695265. Every
+  other place a map of keys is read looks each key up by its identifier, which PHP turns into the same integer, or
+  reads the identifier back as text, so nothing else was wrong. It is fixed at once, as a fault in the Engine is.
+  The reference application. HRConvert2 pins no Encryption Core, so no account has keys, & nothing it does changes.
+  Seen working. test_encryption-cli.php wraps, opens & wraps again a ring holding such a key, & test_userkeys-cli.php
+  signs in an account whose key is one & exchanges the sign in's key. Each check failed on the Encryption Core before
+  the fix, & passes with it.
+
+A MISSING DATA KEY'S ROW. CHANGED IN v1.0.4. Resources/Engine/Cores/encryptionCore.php, v5.0.0ur.
+  What. describeDataKey() says a missing data key fails because a library needs it, where it said one is at the install
+  level. When it fails is unchanged. No function's signature changed.
+  Why. A library at the user level has needed the data key since v1.0.3, & one its users may raise does from v1.0.4,
+  so the row gave a reason that was not always the one.
+  The reference application. HRConvert2 pins no Encryption Core, & -v prints no data key for it.
+
+The Engine's documents, in v1.0.4.
+  ABOUT_ENCRYPTION.txt has --Recovery Keys--, & --Levels--, --The User Level--, --Encrypting What A Library Holds-- &
+  --What -v & -fp Say-- describe the choice & the exit status. ABOUT_AUTHENTICATION.txt names --Recovery Keys-- & what
+  a page is told of it. ABOUT_STORAGE.txt names EncryptionUpTo, Level, the level action, Levels, Held & recovery-needed.
+  ABOUT_COMMAND_LINE_ARGUMENTS.txt names -fp's exit status & --storage --encrypt by space. ERROR_DESCRIPTIONS.txt
+  documents each new warning, the conversion warnings by level, & that -fp exits 1 for 53000, 53002, 53003 & 53004.
+
+Seen working, in v1.0.4.
+  test_storage-cli.php, 199 checks, holds each space's level between its library's Encryption & its EncryptionUpTo,
+  reads a record that cannot be read, or is a link, as the highest level, writes each record whole, holds writes where
+  a recovery key is required, converts a space at the level its user chose, & walks each space with --storage
+  --encrypt at that level. Of 71 faults planted in what the Storage Core does from v1.0.4, 56 failed its first draft,
+  14 of the 15 left have a check of their own now, & the last cannot fail it, because the data key it would read at
+  the install level is the key every file there is already encrypted with, which the walk never reseals.
+  test_userkeys-cli.php, 45 checks, reads --Recovery Keys--, & where they are forbidden makes & uses none, lets one go
+  as its user signs in, & mails a notice only then. Of 36 faults planted in the Authentication Core, 24 failed its
+  first draft, 6 more failed test_hrcloud3-cli.php, & each of the 6 left has a check of its own now.
+  test_hrcloud3-cli.php, 207 checks, raises & lowers Drive through php-cgi as the web server account, requires &
+  forbids recovery keys, runs -fp without sodium & with something else holding the install secret's name, & repairs a
+  config.php from v1.0.3. Of 13 faults planted in engine.php, 11 failed its first draft, & the 2 left have a check of
+  their own now. Running -fp that way found that it exited 0 while it said the install secret was not in Secrets,
+  which is fixed & entered above. test_encryption-cli.php, 83 checks, & test_userkeys-cli.php keep a key whose
+  identifier is only digits, which a browser found & is entered above. A browser drives Settings & Files over Drive
+  with a choice, 130 of 130, choosing each level & seeing what each one keeps on the disk, & under required & forbidden,
+  & at none, install & user as before, & every page validates. Each of 11 faults planted in the two scripts failed it.
+  A v1.0.3 installation upgraded as README.md says gains --Recovery Keys--, its sign ins are used as they were, & its
+  users choose levels, 14 of 14.
 
 THE USER LEVEL. NEW IN v1.0.3. Resources/Engine/Cores/authenticationCore.php, v5.0.0ur.
   What. Where a library is at the user level, each account is given a key of its own as it signs in, 32 random bytes

@@ -1,6 +1,7 @@
 <?php
 // HRProprietary Engine v5.0.0ur. The unit suite of the encryption keys the Authentication Core keeps for each user, from HRCloud3 v1.0.3, held
-// to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have.
+// to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From HRCloud3 v1.0.4 it holds the core to what --Recovery Keys--
+// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -40,7 +41,9 @@ $AccountLoc = makeFolder($base.'/Accounts', 0700);
 $UserLoc = makeFolder($base.'/Users', 0700);
 $TestAuthenticationOn = TRUE;
 $TestRequireConfirmation = FALSE;
-$EngineSettingNames = array('EnableAuthentication' => 'TestAuthenticationOn', 'AccountLocation' => 'AccountLoc', 'UserLocation' => 'UserLoc', 'RequireEmailConfirmation' => 'TestRequireConfirmation');
+$TestRecoveryKeys = 'offered';
+$EngineSettingNames = array('EnableAuthentication' => 'TestAuthenticationOn', 'AccountLocation' => 'AccountLoc', 'UserLocation' => 'UserLoc', 'RequireEmailConfirmation' => 'TestRequireConfirmation',
+  'RecoveryKeys' => 'TestRecoveryKeys');
 $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'printableText', 'applicationSetting', 'sanitizeString', 'sanitize', 'redeclare'), array());
@@ -55,7 +58,8 @@ liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenti
   'signInFingerprint', 'startSignIn', 'signInAccount', 'signInIsLive', 'presentSignInKey', 'sendAccountNotice', 'changeAccountPassword', 'accountFolderPath', 'answerAuthenticationAction',
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
-  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys'), array());
+  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
+  'describeRecoveryKeys'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 
@@ -366,6 +370,186 @@ list ($unwrappedRecord, $unwrappedKeys, $unwrappedId, $unwrappedChanged, $unwrap
 setHooks(array());
 check('a key the record would no longer wrap is never handed back, so nothing is sealed with a key nothing keeps', $cutJudged === TRUE && $unwrappedJudged === FALSE
   && $unwrappedKeys === array() && $unwrappedId === '' && $unwrappedChanged === FALSE && $unwrappedRecord === $cutRecord);
-check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose', count(preg_grep('/^ERROR!!! (?!43004)/', $TestLog)) === 0, implode("\n", $TestLog));
+
+
+// Part 8. What an administrator allows of recovery keys, from HRCloud3 v1.0.4. A value that is none of the three is offered, with one warning
+// in a process. Where they are forbidden, none is made or used, & one made before is let go, with every seal made for it, as its user signs in.
+$readSettings = array();
+foreach (array('offered', 'required', 'forbidden', 'sometimes', TRUE, NULL) as $testedValue) {
+  $TestRecoveryKeys = $testedValue;
+  $readSettings[] = readRecoveryKeySetting(); }
+$TestRecoveryKeys = 'sometimes';
+$RecoveryPolicyWasWarned = FALSE;
+$TestLog = array();
+$wrongPolicies = array(recoveryKeyPolicy(), recoveryKeyPolicy());
+$wrongWarnings = count(preg_grep('/^WARNING!!! --Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered/', $TestLog));
+$describedRows = array();
+foreach (array('offered', 'required', 'forbidden', 'sometimes') as $testedValue) {
+  $TestRecoveryKeys = $testedValue;
+  $describedRows[] = describeRecoveryKeys(); }
+$TestRecoveryKeys = 'required';
+$settingsRead = authenticationSettings();
+check('--Recovery Keys-- is read as offered, required or forbidden, & anything else is offered, with one warning in a process, & -v says which',
+  $readSettings === array(array('offered', TRUE), array('required', TRUE), array('forbidden', TRUE), array('offered', FALSE), array('offered', FALSE), array('offered', FALSE))
+  && $wrongPolicies === array('offered', 'offered') && $wrongWarnings === 1 && $settingsRead['RecoveryKeys'] === 'required'
+  && $describedRows === array('Offered', 'Required, so nothing is sealed with a user\'s key until they make one', 'Forbidden, so a password reset loses what a user\'s key seals',
+  'Offered, because --Recovery Keys-- is not offered, required or forbidden'), json_encode(array($readSettings, $wrongPolicies, $wrongWarnings, $describedRows)));
+// carol makes a recovery key while they are offered, & they are forbidden before she signs in again.
+$TestRecoveryKeys = 'offered';
+$TestUserLevel = TRUE;
+$carolName = makeAccount('carol', 'carol password');
+list ($carolOutcome, $carolSignInKey) = signIn('carol', 'carol password');
+list ($carolMade, $carolText) = makeAccountRecoveryKey($carolSignInKey, 'carol password');
+$carolBefore = keysOnDisk($carolName);
+$TestRecoveryKeys = 'forbidden';
+list ($attemptsAllowed, $attemptsBefore) = attemptIsAllowed('signin', $carolName);
+list ($forbiddenMake, $forbiddenText, $forbiddenMakeJudged) = makeAccountRecoveryKey($carolSignInKey, 'carol password');
+list ($forbiddenUnlock, $forbiddenUnlocked, $forbiddenUnlockJudged) = unlockAccountKeys($carolSignInKey, $carolText, 'carol password');
+list ($wrongForbidden) = makeAccountRecoveryKey($carolSignInKey, 'not carol\'s password');
+list ($wrongUnlockForbidden) = unlockAccountKeys($carolSignInKey, $carolText, 'not carol\'s password');
+list ($attemptsStillAllowed, $attemptsAfter) = attemptIsAllowed('signin', $carolName);
+$_POST = array('SignInKey' => $carolSignInKey, 'SignInPassword' => 'not carol\'s password');
+$forbiddenMakeReply = answerAuthenticationAction('recovery-make');
+$_POST = array('SignInKey' => $carolSignInKey, 'SignInPassword' => '');
+$emptyMakeReply = answerAuthenticationAction('recovery-make');
+$_POST = array('SignInKey' => $carolSignInKey, 'SignInPassword' => 'carol password', 'SignInRecoveryKey' => 'not a recovery key');
+$forbiddenUnlockReply = answerAuthenticationAction('recovery-unlock');
+$_POST = array();
+check('where recovery keys are forbidden, none is made or used, whatever the password or the recovery key, nothing is counted as a failure, & nothing changes until a sign in',
+  $carolOutcome === 'signed-in' && $carolMade === 'recovery-made' && $carolBefore['Recovery'] !== '' && $carolBefore['Keys'][0]['Seal'] !== ''
+  && $forbiddenMake === 'recovery-forbidden' && $forbiddenText === '' && $forbiddenMakeJudged === TRUE && $forbiddenUnlock === 'recovery-forbidden' && $forbiddenUnlocked === 0
+  && $forbiddenUnlockJudged === TRUE && $wrongForbidden === 'recovery-forbidden' && $wrongUnlockForbidden === 'recovery-forbidden' && $attemptsAfter === $attemptsBefore
+  && field($forbiddenMakeReply, 'Outcome') === 'recovery-forbidden' && !isset($forbiddenMakeReply['RecoveryKey']) && field($emptyMakeReply, 'Outcome') === 'recovery-forbidden'
+  && field($forbiddenUnlockReply, 'Outcome') === 'recovery-forbidden' && keysOnDisk($carolName) === $carolBefore,
+  json_encode(array($forbiddenMake, $forbiddenUnlock, $wrongForbidden, $wrongUnlockForbidden, $attemptsBefore, $attemptsAfter, $forbiddenMakeReply, $emptyMakeReply, $forbiddenUnlockReply)));
+$carolKeyId = (string)$carolBefore['Keys'][0]['Id'];
+$TestLog = array();
+list ($forbiddenSignIn, $forbiddenSignInKey) = signIn('carol', 'carol password');
+$carolAfter = keysOnDisk($carolName);
+list ($carolOpened, $carolRing) = keysFor($forbiddenSignInKey);
+$letGoWarnings = count(preg_grep('/^WARNING!!! The recovery key of carol was let go as they signed in, because --Recovery Keys-- is forbidden, so it opens none of their keys\./', $TestLog));
+list ($againSignIn) = signIn('carol', 'carol password');
+$letGoAgain = count(preg_grep('/^WARNING!!! The recovery key of carol was let go/', $TestLog));
+list ($oldStillOpens) = openSealedUserKey((string)$carolBefore['Keys'][0]['Seal'], readRecoveryKey($carolText)[1], readRecoveryKey($carolText)[2], $carolKeyId);
+check('& as she signs in, her recovery key & every seal made for it are let go, once, with a warning, while her key opens with her password as before',
+  $forbiddenSignIn === 'signed-in' && $carolAfter['Recovery'] === '' && array_column($carolAfter['Keys'], 'Seal') === array('') && $carolAfter['Keys'][0]['Id'] === $carolKeyId
+  && $carolAfter['Keys'][0]['Wrap'] === $carolBefore['Keys'][0]['Wrap'] && $carolOpened === TRUE && array_keys($carolRing) === array($carolKeyId) && $letGoWarnings === 1
+  && $againSignIn === 'signed-in' && $letGoAgain === 1 && $oldStillOpens === TRUE && count(filesHolding($AccountLoc, (string)$carolBefore['Keys'][0]['Seal'])) === 0,
+  json_encode(array($carolAfter, $letGoWarnings, $letGoAgain)));
+// dave keeps a recovery key & no key at all, where no library is at the user level, & then they are forbidden.
+$TestRecoveryKeys = 'offered';
+$TestUserLevel = FALSE;
+$daveName = makeAccount('dave', 'dave password');
+$daveRecovery = makeRecoveryKey();
+if (!$daveRecovery[0] or !writeAccountKeys($daveName, array_merge(emptyAccountKeys(), array('Recovery' => (string)$daveRecovery[2])))) testStop('dave\'s recovery key could not be kept.');
+$TestRecoveryKeys = 'forbidden';
+list ($daveSignIn) = signIn('dave', 'dave password');
+$daveAfter = keysOnDisk($daveName);
+check('a record holding a recovery key & no key is let go of it too, where no library is at the user level', $daveSignIn === 'signed-in' && is_array($daveAfter) && $daveAfter['Recovery'] === ''
+  && $daveAfter['Keys'] === array(), json_encode($daveAfter));
+// erin has a key & a recovery key, & her password is reset while they are forbidden.
+$TestRecoveryKeys = 'offered';
+$TestUserLevel = TRUE;
+$erinName = makeAccount('erin', 'erin password');
+list ($erinOutcome, $erinSignInKey) = signIn('erin', 'erin password');
+list ($erinMade, $erinText) = makeAccountRecoveryKey($erinSignInKey, 'erin password');
+$TestRecoveryKeys = 'forbidden';
+$TestLog = array();
+list ($erinCodeKept, $erinCode) = issueAccountCode($erinName, 'recover', 1800);
+$erinReset = resetAccountPassword('erin', $erinCode, 'erin password reset');
+$erinLocked = keysOnDisk($erinName);
+list ($erinAfterReset, $erinAfterKey) = signIn('erin', 'erin password reset');
+$erinNow = keysOnDisk($erinName);
+check('a reset while recovery keys are forbidden lets go of every seal & the recovery key with every wrap, so her old key is locked for good, & she is given a new one',
+  $erinMade === 'recovery-made' && $erinReset === 'reset-done' && $erinLocked['Recovery'] === '' && array_column($erinLocked['Keys'], 'Seal') === array('')
+  && array_column($erinLocked['Keys'], 'Wrap') === array('') && logHolds('WARNING!!! The encryption keys of erin were locked with their new password, & recovery keys are forbidden, so what they keep at the user level is locked for good.')
+  && $erinAfterReset === 'signed-in' && count($erinNow['Keys']) === 2 && $erinNow['Keys'][1]['Wrap'] === '' && $erinNow['Keys'][1]['Seal'] === '' && $erinNow['Keys'][0]['Seal'] === ''
+  && unlockAccountKeys($erinAfterKey, $erinText, 'erin password reset')[0] === 'recovery-forbidden', json_encode(array($erinLocked, $erinNow)));
+// A sign in mails its user only where it let their recovery key go. carol's was let go before, & gina's record cannot be written as she signs in.
+liftFunctionsInto('letgo', $authenticationCoreFile, array('signInAccount', 'openAccountKeys', 'settleAccountKeys'), array());
+liftFunctionsInto('letgo', $authenticationCoreFile, array('writeAccountKeys'), array('unlink', 'rename'));
+standInFor('letgo', array('sendAccountNotice', 'rename'));
+$TestRecoveryKeys = 'offered';
+$TestUserLevel = TRUE;
+forgetFailedAttempts('register', requestAddress());
+$ginaName = makeAccount('gina', 'gina password');
+list ($ginaOutcome, $ginaSignInKey) = signIn('gina', 'gina password');
+list ($ginaMade) = makeAccountRecoveryKey($ginaSignInKey, 'gina password');
+$ginaBefore = keysOnDisk($ginaName);
+$TestRecoveryKeys = 'forbidden';
+setHooks(array('sendAccountNotice' => function ($arguments) { return array('answer', TRUE); }));
+forgetFailedAttempts('signin', requestAddress());
+list ($carolQuiet) = letgo\signInAccount('carol', 'carol password');
+$carolNotices = (int)($TestHookCalls['sendAccountNotice'] ?? 0);
+setHooks(array('sendAccountNotice' => function ($arguments) { return array('answer', TRUE); },
+  'rename' => function ($arguments) { return (strpos((string)$arguments[1], '/Keys/') !== FALSE) ? array('answer', FALSE) : NULL; }));
+forgetFailedAttempts('signin', requestAddress());
+list ($ginaUnwritten) = letgo\signInAccount('gina', 'gina password');
+$ginaUnwrittenNotices = (int)($TestHookCalls['sendAccountNotice'] ?? 0);
+$ginaKept = keysOnDisk($ginaName);
+setHooks(array('sendAccountNotice' => function ($arguments) { return array('answer', TRUE); }));
+forgetFailedAttempts('signin', requestAddress());
+list ($ginaLetGo) = letgo\signInAccount('gina', 'gina password');
+$ginaNotices = (int)($TestHookCalls['sendAccountNotice'] ?? 0);
+$ginaAfter = keysOnDisk($ginaName);
+setHooks(array());
+check('a sign in mails its user a notice where it lets their recovery key go, & not where they held none or it could not be let go',
+  $ginaMade === 'recovery-made' && $ginaBefore['Recovery'] !== '' && $carolQuiet === 'signed-in' && $carolNotices === 0 && $ginaUnwritten === 'signed-in' && $ginaUnwrittenNotices === 0
+  && $ginaKept === $ginaBefore && logHolds('ERROR!!! 43003, The encryption keys of gina could not be written') && $ginaLetGo === 'signed-in' && $ginaNotices === 1 && $ginaAfter['Recovery'] === '' && array_column($ginaAfter['Keys'], 'Seal') === array(''),
+  json_encode(array($carolNotices, $ginaUnwrittenNotices, $ginaNotices, $ginaKept, $ginaAfter)));
+// What is let go is written even where nothing else in a record changes. dave's holds a salt & a recovery key & no key, & ivy's a seal & no recovery key.
+$TestRecoveryKeys = 'offered';
+$TestUserLevel = FALSE;
+$daveSalt = bin2hex(random_bytes(16));
+$daveRecoveryAgain = makeRecoveryKey();
+if (!$daveRecoveryAgain[0] or !writeAccountKeys($daveName, array_merge(emptyAccountKeys(), array('KeySalt' => $daveSalt, 'KeyCost' => userKeyCost(), 'Recovery' => (string)$daveRecoveryAgain[2]))))
+  testStop('dave\'s recovery key could not be kept again.');
+$TestUserLevel = TRUE;
+$ivyName = makeAccount('ivy', 'ivy password');
+list ($ivyOutcome, $ivySignInKey) = signIn('ivy', 'ivy password');
+list ($ivyMade) = makeAccountRecoveryKey($ivySignInKey, 'ivy password');
+$ivyBefore = keysOnDisk($ivyName);
+if (!is_array($ivyBefore) or !writeAccountKeys($ivyName, array_merge($ivyBefore, array('Recovery' => '')))) testStop('ivy\'s record could not be left with a seal & no recovery key.');
+$TestRecoveryKeys = 'forbidden';
+$TestUserLevel = FALSE;
+list ($daveAgain) = signIn('dave', 'dave password');
+$daveAgainKeys = keysOnDisk($daveName);
+$TestUserLevel = TRUE;
+list ($ivyForbidden) = signIn('ivy', 'ivy password');
+$ivyAfter = keysOnDisk($ivyName);
+check('a recovery key, or a seal, let go is written even where nothing else in the record changes', $daveAgain === 'signed-in' && $daveAgainKeys['Recovery'] === ''
+  && $daveAgainKeys['KeySalt'] === $daveSalt && $daveAgainKeys['Keys'] === array() && $ivyMade === 'recovery-made' && $ivyForbidden === 'signed-in' && $ivyAfter['Recovery'] === ''
+  && array_column($ivyAfter['Keys'], 'Seal') === array('') && array_column($ivyAfter['Keys'], 'Wrap') === array_column($ivyBefore['Keys'], 'Wrap'),
+  json_encode(array($daveAgainKeys, $ivyAfter)));
+$TestRecoveryKeys = 'required';
+list ($fullRequired, $fullRequiredKeys, $fullRequiredId) = settleAccountKeys(array_merge(emptyAccountKeys(), array('Recovery' => $recoveryPublic)), 'a password', TRUE);
+check('where a recovery key is required, a key made for an account is sealed for the one it holds, as where they are offered', $fullRequiredId !== ''
+  && openSealedUserKey($fullRequired['Keys'][0]['Seal'], $recoverySecret, $recoveryPublic, $fullRequiredId) === array(TRUE, $fullRequiredKeys[$fullRequiredId]));
+$TestRecoveryKeys = 'offered';
+
+// Part 9. An identifier PHP keeps as an integer, from HRCloud3 v1.0.4. PHP turns an array key that is a whole number written in decimal
+// digits into an integer, & about one identifier in 2,000 is one. A key such as that was never wrapped for a sign in before, so its user
+// could never keep it. frank's record holds one, wrapped under his password, as a sign in would have made it.
+$TestUserLevel = TRUE;
+$digitKey = $digitId = '';
+for ($digitTries = 0; $digitTries < 200000 && preg_match('/^[1-9][0-9]{15}$/D', $digitId) !== 1; $digitTries++) list ($digitMade, $digitKey, $digitId) = makeUserKey();
+// Each account this suite makes is registered from one address, which may register only so many, so what it registered before is forgotten.
+forgetFailedAttempts('register', requestAddress());
+$frankName = makeAccount('frank', 'frank password');
+$frankSalt = bin2hex(random_bytes(16));
+$frankCost = userKeyCost();
+list ($frankWrapMade, $frankWrapKey) = passwordWrapKey('frank password', $frankSalt, $frankCost);
+$frankWritten = writeAccountKeys($frankName, array_merge(emptyAccountKeys(), array('KeySalt' => $frankSalt, 'KeyCost' => $frankCost,
+  'Keys' => array(array('Id' => $digitId, 'Wrap' => wrapUserKey($digitKey, $digitId, $frankWrapKey), 'Previous' => '', 'Seal' => '')))));
+$logBeforeFrank = count($TestLog);
+list ($frankOutcome, $frankSignIn) = signIn('frank', 'frank password');
+list ($frankExchange, $frankExchanged) = exchangeSignInKey($frankSignIn);
+$frankLog = array_slice($TestLog, $logBeforeFrank);
+check('a key whose identifier is a whole number in decimal digits is kept by a sign in & handed on at an exchange, as any other is',
+  preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $frankWrapMade && $frankWritten === TRUE && $frankOutcome === 'signed-in' && keysFor($frankSignIn)[1] === array($digitId => $digitKey)
+  && $frankExchange === 'exchanged' && keysFor($frankExchanged)[1] === array($digitId => $digitKey) && count(preg_grep('/^(WARNING|ERROR)!!! /', $frankLog)) === 0,
+  $digitId.' '.implode("\n", $frankLog));
+check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose, & the one it kept from being written',
+  count(preg_grep('/^ERROR!!! (?!43004|43003, The encryption keys of gina could not be written)/', $TestLog)) === 0, implode("\n", $TestLog));
 
 finish('test_userkeys');

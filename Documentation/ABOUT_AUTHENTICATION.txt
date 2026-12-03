@@ -203,8 +203,9 @@ changes. HRCloud3's settings page does.
 --A User's Own Encryption Key--
 
 From HRCloud3 v1.0.3. Where a library is at the user level, each user is given an encryption key of
-their own, which seals every file that library keeps for them. ABOUT_ENCRYPTION.txt says how a file
-is sealed with it. This is how it is kept.
+their own, which seals every file that library keeps for them, & from HRCloud3 v1.0.4 so they are
+where a library lets its users raise it to the user level. ABOUT_ENCRYPTION.txt says how a file is
+sealed with it. This is how it is kept.
 
 IT IS GIVEN AS THE USER SIGNS IN. A user who signs in where a library is at the user level, & has no
 key that opens, is given one, wrapped under their password with Argon2id & a salt of their own, &
@@ -241,10 +242,25 @@ recovery-made, recovery-unlocked & recovery-wrong, beside those changing a passw
 WITHOUT A RECOVERY KEY, A FORGOTTEN PASSWORD LOSES WHAT THE KEY SEALED. That is what the key is for: the
 server alone cannot open it. A page should say so, as HRCloud3's settings page does.
 
+AN ADMINISTRATOR SAYS WHETHER RECOVERY KEYS ARE MADE, from HRCloud3 v1.0.4, with --Recovery Keys--.
+  offered    A user may make one, & need not. The default, & what every installation before did.
+  required   Nothing is sealed with a user's key until they hold one, which the Storage Core holds to,
+             & what they write to their space at the user level is answered recovery-needed.
+  forbidden  recovery-make & recovery-unlock are each answered recovery-forbidden, before a password
+             is checked or counted. A recovery key the account held, & every seal of its keys made for
+             it, are let go as its user next signs in, which is a warning, & a notice is emailed to
+             the account's address. A reset then lets go of every seal with the wraps, so its keys are
+             locked for good.
+Any other value is offered, with a warning once in a process. readRecoveryKeySetting() reads it, &
+logs nothing, recoveryKeyPolicy() warns where it is wrong, & describeRecoveryKeys() says it for -v.
+
 A PAGE IS TOLD what it may show of it, & nothing it could open anything with. $EnginePageState holds
 UserKeys, whether the user has or may be given a key, HasRecoveryKey & LockedKeys, how many of their
-keys a reset left locked. $SignedInAccount names each key & the locked ones, as KeyIds & LockedKeys,
-for the Storage Core, which says from them which files are locked without opening a key.
+keys a reset left locked, & from HRCloud3 v1.0.4 RecoveryKeys, which recovery keys an administrator
+allows. $SignedInAccount names each key & the locked ones, as KeyIds & LockedKeys, for the Storage
+Core, which says from them which files are locked without opening a key, & from HRCloud3 v1.0.4 says
+whether the user holds a recovery key, as HasRecoveryKey, which the Storage Core reads where one is
+required.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -471,6 +487,7 @@ the application calls it. After unpacking a drop in, run --config --repair befor
   --Sign In Attempt Window--         $SignInAttemptWindow = 900. Seconds failures are counted for. Never under 60.
   --Unconfirmed Account Lifetime--   $UnconfirmedAccountLifetime = 86400. Seconds to confirm. Never under 600.
   --Recovery Code Lifetime--         $RecoveryCodeLifetime = 1800. Seconds a recovery code lives. Never under 300.
+  --Recovery Keys--                  $RecoveryKeys = 'offered'. offered, required or forbidden, from HRCloud3 v1.0.4.
   --Email Sender--                   $EmailSender = ''. The address emails are from.
   --Email Confirmation Subject--     $EmailConfirmationSubject = ''. Empty keeps the application's.
   --Email Confirmation Body--        $EmailConfirmationBody = ''. Empty keeps the application's.

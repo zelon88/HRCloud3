@@ -13,11 +13,13 @@ FILE INFORMATION ...
 v5.0.0ur.
 This file documents the Encryption Core, which keeps every file a library at the install level holds encrypted with the installation's
 data key, & from HRCloud3 v1.0.3 every file a personal library at the user level holds encrypted with its user's own key. It describes
-the levels, the data key & where it is kept, a user's own key, their recovery key & where each is kept, the format every encrypted
-file is written in, what each library & each space records, what an upload, a download & a copy do, --storage --encrypt & how a user's
-page seals what their library held before, backing up & restoring, what -v & -fp say, & what each level does not protect against.
+the levels & the level each user may choose, the data key & where it is kept, a user's own key, their recovery key & where each is
+kept, what an administrator allows of recovery keys, the format every encrypted file is written in, what each library & each space
+records, what an upload, a download & a copy do, --storage --encrypt & how a user's page converts what their library held before,
+backing up & restoring, what -v & -fp say, & what each level does not protect against.
 The Encryption Core is new in HRCloud3 v1.0.2, which changed the Engine to add it, so it carries ur until the Engine takes it.
 HRCloud3 v1.0.3 changed it again, & the Authentication Core with it, which keeps each user's key. See ABOUT_AUTHENTICATION.txt.
+HRCloud3 v1.0.4 changed the Storage Core & the Authentication Core, for the level each user chooses & --Recovery Keys--.
 For how a library is kept, see ABOUT_STORAGE.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -53,6 +55,9 @@ A PERSONAL LIBRARY AT THE USER LEVEL KEEPS EVERY FILE ENCRYPTED WITH ITS USER'S 
 key of their own as they sign in, wrapped under their password, & only their sign in holds it open. A copy of the data location &
 the installation together, Secrets & the data key included, opens nothing a user's key sealed. A user who forgets their password &
 resets it has their key locked, & only the recovery key they chose to make unlocks it. See --The User Level--.
+
+A USER MAY RAISE THEIR OWN SPACE, from HRCloud3 v1.0.4, as far as an administrator lets them, & an administrator says whether a user
+may make a recovery key, must make one, or may not. See --Levels-- & --Recovery Keys--.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -71,6 +76,25 @@ A LIBRARY'S LEVEL IS ITS Encryption SETTING, beside its Kind & its Location. HRC
                 user level, because only a space of its own is sealed with one user's key, & a shared library is read by everybody.
   A library with any other value, or a shared library at user, is not used, & -v & the log say why.
 
+A USER MAY RAISE THEIR OWN SPACE, from HRCloud3 v1.0.4, where a personal library names an EncryptionUpTo above its Encryption. Its
+Encryption is then the lowest level each of its users may choose for their own space, & its EncryptionUpTo the highest. Each chooses
+in Settings, & where a library names none, its users choose nothing, as before.
+
+    'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),
+
+  Each space records the level its user chose in Level, in its own folder, as one word, written whole & on the disk before it takes
+  its name. A space whose user chose nothing is at Encryption.
+  A level an administrator no longer allows is held between Encryption & EncryptionUpTo, so nothing is ever written below one or
+  above the other.
+  A record that cannot be read, a link among them, is taken as EncryptionUpTo, with a warning, so a damaged one never leaves a file
+  less encrypted than its user may have chosen. Choosing again writes it again.
+  A level this server cannot keep files at is never offered: install where the Encryption Core cannot encrypt, & user where sodium
+  offers no Argon2id or no sealed boxes. -v fails a library whose users may raise it to such a level.
+  An EncryptionUpTo that is not a level, is below Encryption, or is a shared library's, is a warning, & the library is used as it
+  would be without one, so its users choose nothing.
+  Where a user may raise a library to the user level, every user is given a key of their own as they sign in, so a user who raises
+  it has a key to seal with.
+
 A LEVEL DECIDES HOW A FILE IS WRITTEN, & NEVER HOW ONE IS READ. A file is read as encrypted wherever its library records the key
 it names, whatever the library's level is now, so a library taken back to none still reads every file it encrypted. Nothing is
 decrypted on the disk by changing a level.
@@ -82,6 +106,12 @@ A LIBRARY PUT AT USER IS SEALED WITH EACH USER'S KEY AS EACH OPENS IT. What it i
 What it held before, plain or sealed by the data key, is sealed with it a little at a time while its user has the library open, &
 --storage --encrypt seals with the data key what no user has opened yet. A library taken from user back to another level keeps every
 file a user's key sealed as it is, & its user still reads it, because the level never decides how a file is read.
+
+A SPACE ITS USER RAISES IS CONVERTED AS THEY OPEN IT, from HRCloud3 v1.0.4. What it is given from then on is kept at the new level.
+What it held before is converted a little at a time while its user has the library open, as a library put at user is: at the install
+level each plain file is encrypted with the data key, & at the user level each plain file, & each the data key encrypted, is sealed
+with their key. A FILE IS NEVER KEPT LESS ENCRYPTED THAN IT WAS. A space its user lowers keeps every file as it is, & only what it is
+given after is kept at the lower level.
 
 A FILE'S NAME IS NEVER ENCRYPTED. Its contents are. A folder's names, a file's name, its size to within a few bytes & when it
 was last changed can be read from the disk.
@@ -134,8 +164,8 @@ could never be read from one. A record that cannot be read makes no key either. 
 --The User Level--
 
 A USER'S KEY IS 32 RANDOM BYTES, named as the data key is named, by an identifier BLAKE2b makes from the key itself. A user is given
-their first key as they sign in where a library is at the user level, & a sign in where none is costs nothing more. A key is never
-given to an account that has never signed in, & never made by an administrator.
+their first key as they sign in where a library is at the user level, or from HRCloud3 v1.0.4 lets its users raise it there, & a sign
+in where none is costs nothing more. A key is never given to an account that has never signed in, & never made by an administrator.
 
 IT IS KEPT WRAPPED, NEVER AS IT IS. Each account's keys are a record of their own in Keys, in Accounts in the data location, apart
 from the account, which every sign in rewrites, so a sign in never risks them. The record is written whole under a name of its own,
@@ -191,6 +221,34 @@ sealed.
 
 A KEY SEALS A FILE AS THE DATA KEY DOES. The file's own key is sealed by the user's key in the same header, which names the user's
 key by its identifier, so the format is the same, & the header's domain is 1 for both. See --The File Format--.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Recovery Keys--
+
+AN ADMINISTRATOR SAYS WHETHER A USER MAY MAKE A RECOVERY KEY, with --Recovery Keys-- in config.php, from HRCloud3 v1.0.4.
+
+  offered       A user may make one in Settings, & need not. The default, & what every installation before v1.0.4 did.
+  required      Nothing is sealed with a user's key until they hold one. An upload, a copy & a conversion into their space at the user
+                level are each answered recovery-needed, & their pages say why. What is there already is read, renamed, moved &
+                deleted as before, & every other level is written as before. A user is still given their key, & may still choose a
+                level, so making a recovery key is all that is left to do.
+  forbidden     None is made or used, & each is answered recovery-forbidden, before a password is checked or counted. A recovery key
+                made before is let go the next time its user signs in, with every seal made for it, & they are mailed a notice, so
+                it opens nothing in a copy of the server made after. A password reset then locks their keys for good, & every seal
+                is let go with the wraps, so what their keys sealed can be deleted & never read again.
+  Any other value is offered, with a warning once in a process, & -v says why, & fails nothing.
+
+REQUIRED IS FOR A SERVER WHERE A LOST FILE COSTS MORE THAN A COPIED KEY. A user who never makes a recovery key keeps nothing at the user
+level, so a forgotten password can never lose a file their key sealed.
+
+FORBIDDEN IS FOR A SERVER WHERE A KEY TO EVERYTHING MUST NOT EXIST. A recovery key opens every key it was sealed for wherever a copy of
+the server's files is, so a server whose copies are kept where they could be read is safer without one, at the price of every file
+its users' keys seal being lost with a forgotten password. A user who has not signed in since recovery keys were forbidden keeps
+theirs until they do, so a copy of the server made in between still holds their seals.
+
+THE SETTINGS PAGE SAYS WHICH. Where a recovery key is required & a user has none, it says so above the form that makes one, & the
+Files page says why their writes are held. Where they are forbidden, it says what a reset loses, & draws neither form.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -308,8 +366,10 @@ See ABOUT_DEFENSIVE_MEMORY_MANAGEMENT.md.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Encrypting What A Library Holds--
 
-  sudo php cloudCore.php --storage --encrypt            Every library at the install level or the user level.
-  sudo php cloudCore.php --storage --encrypt Vault      The library Vault, which must be at the install level or the user level.
+  sudo php cloudCore.php --storage --encrypt            Every library at the install level or the user level, or that lets its
+                                                        users raise it to either, from HRCloud3 v1.0.4.
+  sudo php cloudCore.php --storage --encrypt Vault      The library Vault, which must be at, or let its users raise it to, the
+                                                        install level or the user level.
 
 IT ASKS FIRST, because a file it encrypts can be read only with the data key. -y answers in advance. Root hands it to the web server
 account, because every library is that account's, as it hands --account over, & prints what it says.
@@ -360,16 +420,27 @@ AT THE USER LEVEL A RUN ENCRYPTS WITH THE DATA KEY, because no user's key is her
 encrypted with the data key, so nothing is left plain on the disk however long a user stays away, & a file any of its users' keys
 sealed is kept as it is, because each space's record names their keys. Each user's page seals the rest with their own key.
 
+EACH SPACE IS WALKED AT THE LEVEL ITS USER CHOSE, from HRCloud3 v1.0.4, where its library lets them choose. A space at the install or
+the user level is encrypted as one in a library at that level is, & a space whose user chose none, or chose nothing where the library
+is at none, is left as it is, & the run counts it, as 1 space(s) at no encryption were left as they are.
+
 A USER'S PAGE SEALS WHAT THEIR LIBRARY HELD BEFORE, from HRCloud3 v1.0.3. A listing of a personal library at the user level says
 whether anything in it is not yet sealed with its user's key, & the page asks the library to convert it, a little at a time, while
-the library is open, & says how far it has got. Each request walks for about two seconds, holding the space's lock, & seals each plain
-file with the user's key & each file the data key sealed again with it, in the same way a run encrypts a file, setting it aside &
-putting its copy in its place, so nothing is lost if a request stops. Each folder is walked in the order of the bytes of its names, &
-the space records the last file reached in Conversion in its own folder, so the next request goes on from there, whatever was added
-or taken away since. Files first, then what the trash holds. A walk that reaches the end having passed nothing over that may yet be
-sealed records the space as done, & the page asks nothing more. A file with a second name or a damaged one is passed over for good &
-is a warning. A write at another level, a file a sweep put back, & a file a run encrypted with the data key let the record go, so
-the next walk begins at the top. A file put in a space by anything but HRCloud3 is found once --storage --encrypt has encrypted it.
+the library is open, & says how far it has got. From HRCloud3 v1.0.4 a space at the install level is converted in the same way, &
+each plain file is encrypted with the data key, & a file the user's key sealed is kept as it is. Each request walks for about two
+seconds, holding the space's lock, & seals each plain file with the user's key & each file the data key sealed again with it, in the
+same way a run encrypts a file, setting it aside & putting its copy in its place, so nothing is lost if a request stops. Each folder
+is walked in the order of the bytes of its names, & the space records the last file reached in Conversion in its own folder, so the
+next request goes on from there, whatever was added or taken away since. Files first, then what the trash holds. A walk that reaches
+the end having passed nothing over that may yet be sealed records the space as done, & the page asks nothing more. A file with a
+second name or a damaged one is passed over for good & is a warning. A file a sweep put back, & a file a run encrypted with the data
+key, let the record go, so the next walk begins at the top. A file put in a space by anything but HRCloud3 is found once
+--storage --encrypt has encrypted it.
+
+THE RECORD NAMES THE LEVEL IT WAS WALKED AT, from HRCloud3 v1.0.4, & says nothing of any other, so a space raised or lowered is
+walked from the top at its new level. A record written before v1.0.4 names none, & is read as one of the user level. A write at a
+level below the one the record names lets it go, because it may put in the space what that level would have encrypted, & one at that
+level or above keeps it. A space whose writes are held, because a recovery key is required, asks for nothing to be converted.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -404,23 +475,34 @@ ARE ENCRYPTED & WHERE THE DATA KEY IS.
 
   Libraries
     Drive                       OK, personal, made on first use at /DATA/HRCloud3/Libraries/Drive
+    Home                        OK, personal, users may raise it to the user level, /srv/home
     Vault                       OK, personal, encrypted, /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on
     Mine                        OK, personal, encrypted with each user's key, /DATA/HRCloud3/Libraries/Mine
     Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
+    Recovery keys               Offered
     Trash                       Emptied after 30 day(s)
 
   A library at the install level on the disk Secrets is on says so, because a copy of that disk carries the key & the files.
   A library at the install level where the Encryption Core or sodium is unavailable fails.
   A library at the user level fails there too, & where sodium offers no Argon2id or no sealed boxes, which a user's key needs. It
   needs the data key as well, for what --storage --encrypt encrypts in it, & for what it held at the install level.
-  The data key fails where it is missing & a library is at the install level, where it cannot be used, & where its mode or group
-  is wrong. Only root & the web server account may look in Secrets, so for any other account it is not judged.
+  The data key fails where it is missing & a library needs it, which a library at the install or the user level does, & from
+  HRCloud3 v1.0.4 one its users may raise to either, where it cannot be used, & where its mode or group is wrong. Only root & the
+  web server account may look in Secrets, so for any other account it is not judged.
+  From HRCloud3 v1.0.4 a library says how far its users may raise it, & is judged at that level as well as its own, & says why where
+  its EncryptionUpTo cannot be used. Recovery keys say what --Recovery Keys-- is, where a library is at, or lets its users raise it to,
+  the user level, & never fail.
 
 -fp SAYS WHAT IT DID WITH THE KEY, after the install secret.
 
   Data key made in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it. Back it up with the libraries.
   Data key in /DATA/HRCloud3/Secrets, key 0123456789abcdef. Group www-data may read it.
   Data key NOT made. The library Vault needs the key 0123456789abcdef. Restore it from the backup that holds it.
+  No data key. The Encryption Core or PHP's sodium extension is unavailable, & no library encrypts, so none is needed.
+
+-fp EXITS 1 WHERE IT LEAVES THE KEY UNSETTLED, from HRCloud3 v1.0.4, as it does where it leaves the install secret unsettled, & its
+last line says the repair is not finished. A key that is not needed, because sodium is unavailable & no library is at, or lets its
+users raise it to, the install or the user level, is not judged.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -456,9 +538,9 @@ These are its limits.
                           the server, or beside their password, keeps nothing apart.
   Names & sizes           As at the install level, a file's name, its folder's names, its size & when it was changed are not.
   Until it is sealed      What a library held before it was put at the user level is plain, or sealed by the data key, until its
-                          user opens the library & their page seals it.
+                          user opens the library & their page seals it. So is what a space held before its user raised it.
   A forgotten password    Without a recovery key, a password reset leaves a user's files locked for good. That is what the user
-                          level is for, & it cannot be both.
+                          level is for, & it cannot be both. --Recovery Keys-- may require one, or forbid it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -470,12 +552,17 @@ AN APPLICATION KEEPS ITS LIBRARIES ENCRYPTED with these, beside what ABOUT_STORA
   'Encryption' => 'install'                       In a library's settings, in the setting StorageLibraries names.
   'Encryption' => 'user'                          In a personal library's settings, from HRCloud3 v1.0.3, where the application
                                                   pins the Authentication Core at v5.0.0ur too, which keeps each user's key.
+  'EncryptionUpTo' => 'user'                      In a personal library's settings, from HRCloud3 v1.0.4, to let each user raise
+                                                  their own space from its Encryption up to the level it names.
+  RecoveryKeys                                    The setting the application's $EngineSettingNames maps to --Recovery Keys--,
+                                                  from HRCloud3 v1.0.4, in the Engine's half of config.php.
 
 AN APPLICATION THAT PINS NO ENCRYPTION CORE OFFERS NO ENCRYPTION, & a library its administrator puts at install is never written.
 
 THE ENGINE LOADS IT ITSELF, with loadEncryptionCore(), wherever a library needs it, & -fp settles the data key with
 settleDataKeyForRepair(). An application calls none of it. A page at the user level asks for convert, & makes & uses a recovery key
-with the Authentication Core's recovery-make & recovery-unlock, as ABOUT_STORAGE.txt & ABOUT_AUTHENTICATION.txt say.
+with the Authentication Core's recovery-make & recovery-unlock, as ABOUT_STORAGE.txt & ABOUT_AUTHENTICATION.txt say. From HRCloud3
+v1.0.4 a page chooses a user's level with the Storage Core's level action, which the libraries action says the levels of.
 
 ERROR BLOCK 53000 THROUGH 53019 IS THE ENCRYPTION CORE'S. See ERROR_DESCRIPTIONS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -483,7 +570,6 @@ ERROR BLOCK 53000 THROUGH 53019 IS THE ENCRYPTION CORE'S. See ERROR_DESCRIPTIONS
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What It Does Not Do Yet--
 
-  Choosing          A user choosing, for themselves, whether a library keeps their files with their own key.
   Sharing           A file sealed for another user's public key. The header's domain is kept for it.
   Names             Encrypting a file's name & its folders' names.
   Decrypting        A command that decrypts what a library holds back to plain files. Copying each into a library at none does.

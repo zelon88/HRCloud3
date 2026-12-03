@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v1.0.1.
+// / v1.0.4.
 // / HRCloud3's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -237,6 +237,7 @@ $EngineSettingNames = array(
   'SignInAttemptWindow' => 'SignInAttemptWindow',
   'UnconfirmedAccountLifetime' => 'UnconfirmedAccountLifetime',
   'RecoveryCodeLifetime' => 'RecoveryCodeLifetime',
+  'RecoveryKeys' => 'RecoveryKeys',
   'EmailSender' => 'EmailSender',
   'EmailConfirmationSubject' => 'EmailConfirmationSubject',
   'EmailConfirmationBody' => 'EmailConfirmationBody',

@@ -50,6 +50,8 @@ $SecretLoc = $DataRootLoc.'/Secrets';
 $EngineSettingNames = array('LibraryLocation' => 'LibraryLoc', 'UserLocation' => 'UserLoc', 'StorageLibraries' => 'TestLibraries', 'TrashLifetime' => 'TestTrashLifetime',
   'UserStorageQuota' => 'TestQuota', 'StorageReserveMegabytes' => 'TestReserve', 'DocumentRoot' => 'TestDocumentRoot');
 $TestDocumentRoot = $documentRoot;
+// What --Recovery Keys-- says, from HRCloud3 v1.0.4, as recoveryKeyPolicy() stands in for the Authentication Core's in Part 15.
+$TestRecoveryPolicy = 'offered';
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'printableText', 'applicationSetting', 'sanitizeString', 'sanitize', 'sanitizePath', 'redeclare',
   'findAccountDatabaseEntry', 'identifyRunningAccount', 'pathIsTrustedByRoot', 'folderIsHeldForRoot', 'readFileWithoutFollowing', 'webServerAccountNumbers'), array());
@@ -66,11 +68,13 @@ liftFunctions($storageCoreFile, array('storageNameIsUsable', 'libraryNameIsUsabl
   'storageCopyEncryption', 'copyStorageFileAt', 'copyStorageTreeAt', 'encryptStorageFolder', 'storageLibrarySpaces', 'encryptStorageSpace', 'encryptStorageLibraries',
   'printStorageKeyRecords', 'describeStorageLibrary', 'storageEntryIsEncrypting', 'encryptingNameIsWhole', 'readEncryptingRecord', 'recoverEncryptingFolders', 'sweptStorageSpaces',
   'recoverSweptStorage', 'storageUserLevelIsOffered', 'storageKeyIds', 'storageUserKeys', 'storedKeyIsLocked', 'describeStoredFile', 'storageSpaceLockPath', 'lockStorageSpace', 'releaseStorageSpace',
-  'storageConversionPath', 'readStorageConversion', 'storageNamesInOrder', 'storageFilesAfter', 'convertStorageSpace', 'convertUserStorage', 'unreadKeyRecordText'), array());
+  'storageConversionPath', 'readStorageConversion', 'storageNamesInOrder', 'storageFilesAfter', 'convertStorageSpace', 'convertUserStorage', 'unreadKeyRecordText',
+  'storageLevelRank', 'readLibraryChoice', 'libraryLevelChoices', 'storageLevelPath', 'storageSpaceLevel', 'storageLevelIsUsable', 'storageWritesAreHeld', 'readStorageConversionRecord',
+  'storageConversionLevel', 'storageSealingText', 'storageLibraryEncrypts', 'chooseStorageLevel'), array());
 liftFunctions($storageCoreFile, array('placeStorageItem', 'renameStorageItem', 'moveStorageItem', 'removeStorageTree', 'trashStorageItem', 'restoreStorageItem', 'purgeStorageTrash',
   'sweepStorageFolders', 'removeAccountStorage', 'answerStorageAction', 'storeUploadedFile', 'writeStorageAuthors', 'forgetStorageAuthors', 'recordStorageKeyId', 'encryptStorageUpload',
-  'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion'),
-  array('unlink', 'rmdir', 'rename'));
+  'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion',
+  'writeStorageRecord'), array('unlink', 'rmdir', 'rename'));
 // The Encryption Core, from HRCloud3 v1.0.2, but for the three functions that make a data key as root, which test_encryption-cli.php tests.
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
 if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core, which the Storage Core uses from HRCloud3 v1.0.2.');
@@ -559,7 +563,7 @@ check('each action answers what its fields allow, & a name is used exactly as it
 testRequest(array());
 list ($storageReply, $fileWasSent, $replyIsJudged) = answerStorageAction($storageSettings, 'libraries', $bob);
 check('the libraries are listed with what each user may do, & how long the trash keeps what it holds', field($storageReply, 'Outcome') === 'libraries' && field($storageReply, 'TrashDays') === 30
-  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none"},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none"}]',
+  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":[]},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none","Levels":[]}]',
   json_encode($storageReply));
 testRequest(array('StorageAction' => 'list', 'StorageName' => "name\0", 'StorageTrashId' => '20261127061500-1a2b3c4d5e6f7a8b', 'StorageWhenTaken' => 'keep '));
 check('a field is read only where it is exactly what it must be', storageInput('StorageAction', 'action') === array('list', TRUE) && storageInput('StorageName', 'name') === array('', FALSE)
@@ -968,7 +972,7 @@ list ($driveStatus, $driveSaid) = encryptLibraries('Drive');
 list ($nowhereStatus, $nowhereSaid) = encryptLibraries('Nowhere');
 list ($vaultStatus, $vaultSaid) = encryptLibraries('Vault');
 check('one library is named to encrypt it alone, & one not at the install level, or not there, is refused', $driveStatus === 1
-  && trim($driveSaid) === 'The library Drive is at neither the install nor the user level, so nothing in it is encrypted. Set its Encryption to install or user first.' && $nowhereStatus === 1
+  && trim($driveSaid) === 'The library Drive is at neither the install nor the user level, & its users may raise it to neither, so nothing in it is encrypted. Set its Encryption or its EncryptionUpTo to install or user first.' && $nowhereStatus === 1
   && trim($nowhereSaid) === 'There is no library named Nowhere that can be used. Run -v to see each library.' && $vaultStatus === 0 && strpos($vaultSaid, '  Vault') !== FALSE
   && strpos($vaultSaid, 'Locked') === FALSE, $driveSaid.$nowhereSaid.$vaultSaid);
 $heldLock = fopen($LibraryLoc.'/encrypting.lock', 'c');
@@ -995,7 +999,7 @@ $storageSettings = testSettings(array('TestLibraries' => array_merge($encryptedL
 list ($jammedStatus, $jammedSaid) = encryptLibraries('');
 check('nothing is encrypted without the data key, there is nothing to do where no library is at the install level, & a library that cannot record the key is passed over whole',
   $keylessStatus === 1 && trim($keylessSaid) === 'The data key cannot be read, so nothing was encrypted. Run -fp as root, which makes it or says what is wrong with it.'
-  && $moreWithoutKey === 'more' && $noneStatus === 1 && strpos($noneSaid, 'No library is at the install or the user level.') !== FALSE && $jammedStatus === 1
+  && $moreWithoutKey === 'more' && $noneStatus === 1 && strpos($noneSaid, 'No library is at the install or the user level, or lets its users raise it to either.') !== FALSE && $jammedStatus === 1
   && strpos($jammedSaid, '  '.str_pad('Jammed', 28).'FAILED, the web server account cannot write its own folder in '.$LibraryLoc.'/Jammed, so nothing in it was encrypted'.PHP_EOL) !== FALSE
   && strpos($jammedSaid, '  '.str_pad('Fresh', 28).'NOTHING TO ENCRYPT, it is made on first use'.PHP_EOL) !== FALSE && openStored($vaultTree.'/more.txt') === 'more',
   $keylessSaid.$noneSaid.$jammedSaid);
@@ -1299,7 +1303,7 @@ check('the copy & the record of where its file goes back are each on the disk be
   && sameFile($vaultTree.'/unsynced-record.txt') === $unsyncedRecordBefore && namesIn($bobVault['Incoming']) === array()
   && logHolds('WARNING!!! The file '.$vaultTree.'/unsynced-record.txt was not encrypted, because where it is could not be recorded in '),
   $syncedOutcome.' '.$syncsBeforeAside.' '.$unsyncedOutcome.' '.$unsyncedRecordOutcome);
-liftFunctionsInto('unrecorded', $storageCoreFile, array('recordStorageKeyId'), array('unlink', 'rename'));
+liftFunctionsInto('unrecorded', $storageCoreFile, array('recordStorageKeyId', 'writeStorageRecord'), array('unlink', 'rename'));
 standInFor('unrecorded', array('fsync'));
 $unrecordedPath = makeFolder($base.'/records/unsynced', 0700).'/Encryption';
 setHooks(array('fsync' => function ($arguments) { return array('answer', FALSE); }));
@@ -1696,6 +1700,337 @@ check('a run waits for a page that holds its space\'s lock, & encrypts what the 
   && $runEndedEarly === FALSE && $sealedWhileHeld === '' && sealedBy($aliceTree.'/waited.txt') === $testKeyId, json_encode($aliceAgain));
 $mineRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Mine'], 0, $secretDevice, TRUE);
 check('-v says a library at the user level is encrypted with each user\'s key', $mineRow === 'OK, personal, encrypted with each user\'s key, '.$LibraryLoc.'/Mine', $mineRow);
+$TestSessionKeys = array();
+$TestSessionFolder = '';
+
+
+// Part 15. A level each user chooses, from HRCloud3 v1.0.4. A personal library's Encryption is the lowest level its users may choose, & its
+// EncryptionUpTo the highest. Each space records the level its user chose in Level, which is held between the two, & what the space holds is
+// converted to it as its user's page asks. No file is ever kept less encrypted than it was, & a write at a level below the one its record of
+// conversion names lets that record go. Where a recovery key is required, nothing is sealed with a user's key until they hold one.
+// The Authentication Core is not lifted here. recoveryKeyPolicy() & describeRecoveryKeys() stand in for it, & say what TestRecoveryPolicy says.
+function recoveryKeyPolicy() {
+  return (string)$GLOBALS['TestRecoveryPolicy']; }
+function describeRecoveryKeys() {
+  return 'Recovery keys are '.(string)$GLOBALS['TestRecoveryPolicy']; }
+
+// Reads a space's record of conversion as it is on the disk, without the core.
+function conversionOnDisk($storageSpace) {
+  $recordText = @file_get_contents(dirname($storageSpace['Incoming']).'/Conversion');
+  $record = is_string($recordText) ? json_decode($recordText, TRUE) : NULL;
+  return is_array($record) ? $record : NULL; }
+
+$choiceLibraries = array('Choose' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'user'),
+  'Raise' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'EncryptionUpTo' => 'user'),
+  'Fixed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'EncryptionUpTo' => 'install'),
+  'Lower' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user', 'EncryptionUpTo' => 'none'),
+  'Cased' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'User'),
+  'Common' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'EncryptionUpTo' => 'install'));
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+$readChoices = array();
+foreach ($storageSettings['Libraries'] as $libraryName => $libraryRecord) $readChoices[$libraryName] = array($libraryRecord['Level'], $libraryRecord['UpTo'], $libraryRecord['UpToProblem'], libraryLevelChoices($libraryRecord));
+check('a library\'s EncryptionUpTo is the highest level its users may choose, & one that cannot be used is a warning, & leaves the library used as it would be without it',
+  count($storageSettings['Refused']) === 0 && $readChoices === array('Choose' => array('none', 'user', '', array('none', 'install', 'user')), 'Raise' => array('install', 'user', '', array('install', 'user')),
+  'Fixed' => array('install', 'install', '', array()), 'Lower' => array('user', 'user', 'its EncryptionUpTo is below its Encryption', array()),
+  'Cased' => array('none', 'none', 'its EncryptionUpTo is not none, install or user', array()), 'Common' => array('none', 'none', 'it has an EncryptionUpTo, which only a personal library may have', array()))
+  && logHolds('WARNING!!! The users of the library Lower may choose no level of encryption, because its EncryptionUpTo is below its Encryption.')
+  && logHolds('WARNING!!! The users of the library Cased may choose no level of encryption, because its EncryptionUpTo is not none, install or user.')
+  && logHolds('WARNING!!! The users of the library Common may choose no level of encryption, because it has an EncryptionUpTo, which only a personal library may have.')
+  && array(storageLevelRank('none'), storageLevelRank('install'), storageLevelRank('user'), storageLevelRank('User'), storageLevelRank(NULL)) === array(0, 1, 2, -1, -1)
+  && storageUserLevelIsOffered() === TRUE && storageLibraryEncrypts($storageSettings['Libraries']['Choose']) === TRUE && storageLibraryEncrypts($storageSettings['Libraries']['Cased']) === FALSE,
+  json_encode($readChoices));
+$storageSettings = testSettings(array('TestLibraries' => array('Plain' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install'))));
+$installOnlyOffered = storageUserLevelIsOffered();
+$storageSettings = testSettings(array('TestLibraries' => array('Choose' => $choiceLibraries['Choose'])));
+$userOnlyRaised = storageUserLevelIsOffered();
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+check('a user is given a key of their own where a library lets its users raise it to the user level, & not where it lets them raise it only to install',
+  $installOnlyOffered === FALSE && $userOnlyRaised === TRUE && storageUserLevelIsOffered() === TRUE);
+liftFunctionsInto('levelusable', $storageCoreFile, array('storageLevelIsUsable'), array());
+standInFor('levelusable', array('storageEncryptionIsLoaded', 'userKeysAreAvailable'));
+$usableLevels = array();
+foreach (array(array(), array('userKeysAreAvailable'), array('storageEncryptionIsLoaded')) as $missingParts) {
+  $missingHooks = array();
+  foreach ($missingParts as $missingPart) $missingHooks[$missingPart] = function ($arguments) { return array('answer', FALSE); };
+  setHooks($missingHooks);
+  $usableLevels[] = array(levelusable\storageLevelIsUsable('none'), levelusable\storageLevelIsUsable('install'), levelusable\storageLevelIsUsable('user'), levelusable\storageLevelIsUsable('User')); }
+setHooks(array());
+check('only a personal library offers a choice, even where a record names a higher level, & each level is usable only where what it needs is there',
+  libraryLevelChoices(array('Kind' => 'shared', 'Level' => 'none', 'UpTo' => 'user')) === array() && libraryLevelChoices(array('Kind' => 'personal', 'Level' => 'none', 'UpTo' => 'user')) === array('none', 'install', 'user')
+  && $usableLevels === array(array(TRUE, TRUE, TRUE, FALSE), array(TRUE, TRUE, FALSE, FALSE), array(TRUE, FALSE, FALSE, FALSE)), json_encode($usableLevels));
+
+// bob chooses for his space in Choose. What he may not choose is refused, & nothing is recorded.
+list ($chooseReady, $bobChoose) = storageSpace($storageSettings, 'Choose', $bob);
+$chooseFolder = dirname($bobChoose['Incoming']);
+testRequest(array('StorageLibrary' => 'Choose', 'StorageLevel' => 'install'));
+list ($installReply) = answerStorageAction($storageSettings, 'level', $bob);
+$installRecord = (string)@file_get_contents($chooseFolder.'/Level');
+$installMode = fileperms($chooseFolder.'/Level') & 0777;
+$bobChooseInstall = storageSpace($storageSettings, 'Choose', $bob)[1];
+$refusedReplies = array();
+foreach (array(array('Choose', 'secret'), array('Choose', 'Install'), array('Raise', 'none'), array('Fixed', 'user'), array('Common', 'install'), array('Lower', 'user')) as $refusedAsk) {
+  testRequest(array('StorageLibrary' => $refusedAsk[0], 'StorageLevel' => $refusedAsk[1]));
+  $refusedReplies[] = field(answerStorageAction($storageSettings, 'level', $bob)[0], 'Outcome'); }
+testRequest(array('StorageLibrary' => 'Choose'));
+$missingReply = field(answerStorageAction($storageSettings, 'level', $bob)[0], 'Outcome');
+testRequest(array());
+check('a user chooses a level their library offers, which their space records & is written at, & a level it does not offer, or anything that is not a level, is refused',
+  $chooseReady === TRUE && $bobChoose['Level'] === 'none' && field($installReply, 'Outcome') === 'level-set' && field($installReply, 'Level') === 'install' && $installRecord === "install\n"
+  && $installMode === 0600 && $bobChooseInstall['Level'] === 'install' && $refusedReplies === array_fill(0, 6, 'level-refused') && $missingReply === 'level-refused'
+  && namesIn($chooseFolder) === array('Files', 'Incoming', 'Level', 'Trash') && !file_exists($LibraryLoc.'/Raise/bbbbbbbbbbbbbbbbbb/Level')
+  && !file_exists($LibraryLoc.'/Fixed/bbbbbbbbbbbbbbbbbb/Level') && logHolds('A space in the library Choose was set to the install level.'), json_encode(array($installReply, $refusedReplies, $missingReply)));
+list ($librariesReply) = answerStorageAction($storageSettings, 'libraries', $bob);
+$listedLevels = array();
+foreach ((array)field($librariesReply, 'Libraries') as $listedLibrary) $listedLevels[$listedLibrary['Name']] = array($listedLibrary['Level'], $listedLibrary['Levels']);
+list ($aliceLibrariesReply) = answerStorageAction($storageSettings, 'libraries', $alice);
+liftFunctionsInto('nousable', $storageCoreFile, array('librariesForAccount', 'chooseStorageLevel'), array());
+standInFor('nousable', array('storageLevelIsUsable'));
+setHooks(array('storageLevelIsUsable' => function ($arguments) { return array('answer', $arguments[0] !== 'user'); }));
+$withoutUser = nousable\librariesForAccount($storageSettings, $bob);
+$unusableReply = nousable\chooseStorageLevel($storageSettings, $bobChooseInstall, 'user');
+setHooks(array());
+check('the libraries say the level of each user\'s own space & the levels they may choose, offer none this server cannot keep files at, & listing them makes nothing',
+  $listedLevels === array('Choose' => array('install', array('none', 'install', 'user')), 'Raise' => array('install', array('install', 'user')), 'Fixed' => array('install', array()),
+  'Lower' => array('user', array()), 'Cased' => array('none', array()), 'Common' => array('none', array())) && field(field($aliceLibrariesReply, 'Libraries')[0], 'Level') === 'none'
+  && !is_dir($LibraryLoc.'/Choose/aaaaaaaaaaaaaaaaaa') && $withoutUser[0]['Levels'] === array('none', 'install') && $withoutUser[1]['Levels'] === array()
+  && field($unusableReply, 'Outcome') === 'unavailable' && (string)file_get_contents($chooseFolder.'/Level') === "install\n", json_encode(array($listedLevels, $withoutUser, $unusableReply)));
+
+// What an administrator changes later holds the level a user chose between the two, & a library that offers no choice reads no record.
+chooseStorageLevel($storageSettings, $bobChoose, 'user');
+$cappedSettings = testSettings(array('TestLibraries' => array_merge($choiceLibraries, array('Choose' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install')))));
+$cappedLevel = storageSpace($cappedSettings, 'Choose', $bob)[1]['Level'];
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+chooseStorageLevel($storageSettings, $bobChoose, 'none');
+$flooredSettings = testSettings(array('TestLibraries' => array_merge($choiceLibraries, array('Choose' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'EncryptionUpTo' => 'user')))));
+$flooredLevel = storageSpace($flooredSettings, 'Choose', $bob)[1]['Level'];
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+list ($fixedReady, $bobFixed) = storageSpace($storageSettings, 'Fixed', $bob);
+writeScratchFile(dirname($bobFixed['Incoming']).'/Level', "none\n", 0600);
+$fixedLevel = storageSpace($storageSettings, 'Fixed', $bob)[1]['Level'];
+check('a level an administrator no longer allows is held between the library\'s Encryption & its EncryptionUpTo, & a library that offers no choice reads no record',
+  $cappedLevel === 'install' && $flooredLevel === 'install' && $fixedLevel === 'install' && storageSpace($storageSettings, 'Choose', $bob)[1]['Level'] === 'none');
+writeScratchFile(dirname($bobFixed['Incoming']).'/Level', "secret\n", 0600);
+$TestLog = array();
+$fixedDamaged = storageSpace($storageSettings, 'Fixed', $bob)[1]['Level'];
+check('a record that cannot be read in a library that offers no choice is never read, so it is no warning', $fixedDamaged === 'install' && !logHolds('chosen for a space in the library Fixed'),
+  implode("\n", $TestLog));
+
+// A record that cannot be read is taken as the highest level its users may choose, & choosing writes it again, never through a link.
+writeScratchFile($chooseFolder.'/Level', "secret\n", 0600);
+$TestLog = array();
+$damagedLevels = array(storageSpace($storageSettings, 'Choose', $bob)[1]['Level'], storageSpace($storageSettings, 'Choose', $bob)[1]['Level']);
+$damagedWarnings = count(preg_grep('/^WARNING!!! The level of encryption chosen for a space in the library Choose, at '.preg_quote($chooseFolder, '/').'\/Level, cannot be read, so its files are written at the user level, the highest its users may choose\./', $TestLog));
+if (!rename($chooseFolder.'/Level', $base.'/level-aside')) testStop('The damaged record of a level could not be moved aside.');
+writeScratchFile($base.'/level-target', "none\n", 0600);
+storageLink($chooseFolder.'/Level', $base.'/level-target');
+$linkedLevel = storageSpace($storageSettings, 'Choose', $bob)[1]['Level'];
+$relinkedReply = chooseStorageLevel($storageSettings, $bobChoose, 'install');
+check('a record of a level that cannot be read, or is a link, is taken as the highest level its users may choose, with one warning, & choosing replaces it without writing through it',
+  $damagedLevels === array('user', 'user') && $damagedWarnings === 1 && $linkedLevel === 'user' && field($relinkedReply, 'Outcome') === 'level-set' && !is_link($chooseFolder.'/Level')
+  && (string)file_get_contents($chooseFolder.'/Level') === "install\n" && (string)file_get_contents($base.'/level-target') === "none\n", json_encode(array($damagedLevels, $damagedWarnings, $linkedLevel)));
+if (!rename($chooseFolder.'/Level', $base.'/level-aside-again')) testStop('The record of a level could not be moved aside.');
+storageLink($chooseFolder.'/Level', $base.'/level-nowhere');
+$danglingLevel = storageSpace($storageSettings, 'Choose', $bob)[1]['Level'];
+$danglingReply = chooseStorageLevel($storageSettings, $bobChoose, 'install');
+check('a record of a level that is a link leading nowhere is taken as the highest level its users may choose too, & choosing replaces it without making what it leads to',
+  $danglingLevel === 'user' && field($danglingReply, 'Outcome') === 'level-set' && !is_link($chooseFolder.'/Level') && (string)file_get_contents($chooseFolder.'/Level') === "install\n"
+  && !file_exists($base.'/level-nowhere'), json_encode(array($danglingLevel, $danglingReply)));
+liftFunctionsInto('levelrecord', $storageCoreFile, array('writeStorageRecord'), array('unlink', 'rename'));
+standInFor('levelrecord', array('fsync'));
+makeFolder($base.'/records-level', 0700);
+setHooks(array('fsync' => function ($arguments) { return array('answer', FALSE); }));
+$unsyncedLevel = levelrecord\writeStorageRecord($base.'/records-level/Level', "user\n", TRUE);
+$unsyncedCalls = (int)($TestHookCalls['fsync'] ?? 0);
+setHooks(array());
+$walkRecord = levelrecord\writeStorageRecord($base.'/records-level/Walk', 'walked', FALSE);
+check('a record that must be on the disk before it takes its name is never put in place where the disk would not take it, & one that need not be is never handed to it',
+  $unsyncedLevel === FALSE && $unsyncedCalls === 1 && $walkRecord === TRUE && namesIn($base.'/records-level') === array('Walk') && (string)file_get_contents($base.'/records-level/Walk') === 'walked'
+  && (int)($TestHookCalls['fsync'] ?? 0) === 0, json_encode(namesIn($base.'/records-level')));
+liftFunctionsInto('shortrecord', $storageCoreFile, array('writeStorageRecord'), array('unlink', 'rename'));
+standInFor('shortrecord', array('fwrite', 'fclose'));
+makeFolder($base.'/records-short', 0700);
+setHooks(array('fwrite' => function ($arguments) { return array('answer', max(0, strlen((string)$arguments[1]) - 1)); }));
+$shortRecord = shortrecord\writeStorageRecord($base.'/records-short/Level', "user\n", TRUE);
+$shortNames = namesIn($base.'/records-short');
+setHooks(array('fclose' => function ($arguments) { fclose($arguments[0]); return array('answer', FALSE); }));
+$unclosedRecord = shortrecord\writeStorageRecord($base.'/records-short/Level', "user\n", TRUE);
+$unclosedNames = namesIn($base.'/records-short');
+setHooks(array());
+$wholeRecord = shortrecord\writeStorageRecord($base.'/records-short/Level', "user\n", TRUE);
+check('a record written short, or whose file would not close, is never put in place, & leaves nothing beside where it would be',
+  $shortRecord === FALSE && $shortNames === array() && $unclosedRecord === FALSE && $unclosedNames === array() && $wholeRecord === TRUE && namesIn($base.'/records-short') === array('Level')
+  && (string)file_get_contents($base.'/records-short/Level') === "user\n", json_encode(array($shortNames, $unclosedNames)));
+liftFunctionsInto('levelrecord', $storageCoreFile, array('chooseStorageLevel'), array());
+setHooks(array('fsync' => function ($arguments) { return array('answer', FALSE); }));
+$TestLog = array();
+$unsyncedChoice = levelrecord\chooseStorageLevel($storageSettings, $bobChoose, 'none');
+$unsyncedChoiceCalls = (int)($TestHookCalls['fsync'] ?? 0);
+setHooks(array());
+check('a level the disk would not take is never recorded, is a warning, & is answered unavailable, & the level chosen before stands', field($unsyncedChoice, 'Outcome') === 'unavailable'
+  && $unsyncedChoiceCalls === 1 && (string)file_get_contents($chooseFolder.'/Level') === "install\n" && namesIn($chooseFolder) === array('Files', 'Incoming', 'Level', 'Trash')
+  && logHolds('WARNING!!! The level of encryption chosen for a space in the library Choose could not be recorded in '.$chooseFolder.'/Level, so it was left as it was. The web server account must be able to write '.$chooseFolder.'.'),
+  json_encode($unsyncedChoice).' '.implode("\n", $TestLog));
+
+// Where a recovery key is required, nothing is sealed with a user's key until they hold one. Reading, & every level but the user level, go on.
+list ($chooserMade, $chooserKey, $chooserId) = makeUserKey();
+$chooser = array_merge($bob, array('KeyIds' => array($chooserId), 'LockedKeys' => array(), 'KeysWereRead' => TRUE, 'HasRecoveryKey' => FALSE));
+$TestSessionKeys = array($chooserId => $chooserKey);
+$TestSessionFolder = 'bbbbbbbbbbbbbbbbbb';
+$TestRecoveryPolicy = 'required';
+chooseStorageLevel($storageSettings, $bobChoose, 'user');
+$heldSpace = storageSpace($storageSettings, 'Choose', $chooser)[1];
+list ($heldGoesAhead, $heldEncryption) = storageWriteEncryption($heldSpace);
+testRequest(array('StorageLibrary' => 'Choose'));
+list ($heldList) = answerStorageAction($storageSettings, 'list', $chooser);
+testRequest(array());
+$heldConvert = convertUserStorage($storageSettings, $heldSpace);
+$raiseHeld = storageWritesAreHeld(storageSpace($storageSettings, 'Raise', $chooser)[1]);
+list ($freeGoesAhead) = storageWriteEncryption(storageSpace($storageSettings, 'Choose', array_merge($chooser, array('HasRecoveryKey' => TRUE)))[1]);
+$TestRecoveryPolicy = 'offered';
+list ($offeredGoesAhead) = storageWriteEncryption($heldSpace);
+$TestRecoveryPolicy = 'forbidden';
+list ($forbiddenGoesAhead) = storageWriteEncryption($heldSpace);
+$TestRecoveryPolicy = 'offered';
+check('where a recovery key is required & its user holds none, nothing is sealed with their key, a listing says why & asks for nothing to be sealed, & every other level goes on',
+  $heldGoesAhead === FALSE && $heldEncryption['Refused'] === 'recovery-needed' && field($heldList, 'Outcome') === 'listed' && field($heldList, 'Held') === 'recovery-needed'
+  && field($heldList, 'Convert') === FALSE && field($heldConvert, 'Outcome') === 'recovery-needed' && $raiseHeld === '' && $freeGoesAhead === TRUE && $offeredGoesAhead === TRUE
+  && $forbiddenGoesAhead === TRUE && $heldSpace['RecoveryHeld'] === FALSE, json_encode(array($heldEncryption, $heldList, $heldConvert)));
+
+// Converting at the install level encrypts each plain file with the data key, & keeps a file the user's key sealed as it is.
+chooseStorageLevel($storageSettings, $bobChoose, 'none');
+$chooseTree = $bobChoose['Tree'];
+storageFile($chooseTree.'/plain.txt', 'kept plain until raised');
+storageFile($chooseTree.'/Deep/deeper.txt', 'deeper, & plain');
+storeEncrypted($chooseTree.'/mine.txt', 'sealed with his own key', $chooserKey);
+storeEncrypted($chooseTree.'/data.txt', 'encrypted with the data key already', $testDataKey);
+$dataBytesBefore = (string)file_get_contents($chooseTree.'/data.txt');
+if (!recordStorageKeyId($bobChoose['SpaceKeyRecord'], $chooserId)) testStop('The record of his keys could not name the key his file is sealed with.');
+testRequest(array('StorageLibrary' => 'Choose'));
+list ($noneList) = answerStorageAction($storageSettings, 'list', $chooser);
+chooseStorageLevel($storageSettings, $bobChoose, 'install');
+list ($installList) = answerStorageAction($storageSettings, 'list', $chooser);
+$atInstall = storageSpace($storageSettings, 'Choose', $chooser)[1];
+liftFunctionsInto('nojudge', $storageCoreFile, array('convertUserStorage'), array());
+standInFor('nojudge', array('convertStorageSpace'));
+setHooks(array('convertStorageSpace' => function ($arguments) { return array('answer', array(0, 0, FALSE, FALSE, FALSE)); }));
+$TestLog = array();
+$unjudgedReply = nojudge\convertUserStorage($storageSettings, $atInstall);
+setHooks(array());
+check('a walk that answers nothing a page can read is answered unavailable, is a warning, & records nothing', field($unjudgedReply, 'Outcome') === 'unavailable'
+  && logHolds('WARNING!!! Converting a space in the library Choose to the install level answered with nothing a page can read, so it was answered unavailable.') && conversionOnDisk($atInstall) === NULL,
+  json_encode($unjudgedReply).' '.implode("\n", $TestLog));
+$TestLog = array();
+$installReplies = convertUntilDone($storageSettings, $atInstall);
+list ($installedList) = answerStorageAction($storageSettings, 'list', $chooser);
+testRequest(array());
+check('a space raised to the install level asks to be converted, & converting encrypts each plain file with the data key, keeps a file its user\'s key sealed, & records the walk at that level',
+  field($noneList, 'Convert') === FALSE && field($installList, 'Convert') === TRUE && field($installList, 'Level') === 'install' && field($installReplies[0], 'More') === FALSE
+  && sealedBy($chooseTree.'/plain.txt') === $testKeyId && openStored($chooseTree.'/plain.txt') === 'kept plain until raised' && sealedBy($chooseTree.'/Deep/deeper.txt') === $testKeyId
+  && sealedBy($chooseTree.'/mine.txt') === $chooserId && openStoredWith($chooseTree.'/mine.txt', $chooserKey) === 'sealed with his own key'
+  && (string)file_get_contents($chooseTree.'/data.txt') === $dataBytesBefore
+  && conversionOnDisk($atInstall) === array('Level' => 'install', 'Done' => TRUE, 'Place' => 'Files', 'Names' => array(), 'Clean' => TRUE) && field($installedList, 'Convert') === FALSE
+  && logHolds('2 file(s) in a space in the library Choose were encrypted with the data key.'), json_encode(array($installReplies, conversionOnDisk($atInstall))));
+// Raised again, to the user level, the record of the install level says nothing of it, & the walk seals what the data key encrypted.
+chooseStorageLevel($storageSettings, $bobChoose, 'user');
+$atUser = storageSpace($storageSettings, 'Choose', $chooser)[1];
+$userDoneBefore = readStorageConversion($atUser)[0];
+$userReplies = convertUntilDone($storageSettings, $atUser);
+check('a space raised to the user level is walked from the top, & each file the data key encrypted is sealed with its user\'s key', $userDoneBefore === FALSE
+  && sealedBy($chooseTree.'/plain.txt') === $chooserId && openStoredWith($chooseTree.'/plain.txt', $chooserKey) === 'kept plain until raised' && sealedBy($chooseTree.'/Deep/deeper.txt') === $chooserId
+  && conversionOnDisk($atUser)['Level'] === 'user' && conversionOnDisk($atUser)['Done'] === TRUE, json_encode($userReplies));
+// A write at the install level, below the level its record names, lets the record go. One at the level it names keeps it.
+chooseStorageLevel($storageSettings, $bobChoose, 'install');
+$belowWrite = storageWriteEncryption(storageSpace($storageSettings, 'Choose', $chooser)[1])[0];
+$userRecordLeft = conversionOnDisk($atUser);
+$installAgain = convertUntilDone($storageSettings, storageSpace($storageSettings, 'Choose', $chooser)[1]);
+$sameWrite = storageWriteEncryption(storageSpace($storageSettings, 'Choose', $chooser)[1])[0];
+$installRecordKept = conversionOnDisk($atUser);
+chooseStorageLevel($storageSettings, $bobChoose, 'user');
+$aboveWrite = storageWriteEncryption(storageSpace($storageSettings, 'Choose', $chooser)[1])[0];
+$installRecordAbove = conversionOnDisk($atUser);
+chooseStorageLevel($storageSettings, $bobChoose, 'none');
+$noneWrite = storageWriteEncryption(storageSpace($storageSettings, 'Choose', $chooser)[1])[0];
+$recordAfterNone = conversionOnDisk($atUser);
+check('a write below the level a space\'s record of conversion names lets the record go, & one at that level or above keeps it, & lowering the level changes no file',
+  $belowWrite === TRUE && $userRecordLeft === NULL && $sameWrite === TRUE && $installRecordKept['Level'] === 'install' && $installRecordKept['Done'] === TRUE && $aboveWrite === TRUE
+  && $installRecordAbove === $installRecordKept && $noneWrite === TRUE && $recordAfterNone === NULL && sealedBy($chooseTree.'/plain.txt') === $chooserId
+  && sealedBy($chooseTree.'/mine.txt') === $chooserId, json_encode(array($userRecordLeft, $installRecordKept, $installRecordAbove, $recordAfterNone)));
+// A record written before HRCloud3 v1.0.4 names no level, & is read as one of the user level.
+writeScratchFile(dirname($atUser['Incoming']).'/Conversion', '{"Done":true,"Place":"Files","Names":[],"Clean":true}', 0600);
+chooseStorageLevel($storageSettings, $bobChoose, 'user');
+$olderAtUser = readStorageConversion(storageSpace($storageSettings, 'Choose', $chooser)[1]);
+$olderLevel = storageConversionLevel(storageSpace($storageSettings, 'Choose', $chooser)[1]);
+chooseStorageLevel($storageSettings, $bobChoose, 'install');
+$olderAtInstall = readStorageConversion(storageSpace($storageSettings, 'Choose', $chooser)[1]);
+writeScratchFile(dirname($atUser['Incoming']).'/Conversion', '{"Level":"none","Done":true,"Place":"Files","Names":[],"Clean":true}', 0600);
+$noneRecordLevel = storageConversionLevel(storageSpace($storageSettings, 'Choose', $chooser)[1]);
+$noneRecordWritten = writeStorageConversion(array_merge($atUser, array('Level' => 'none')), TRUE, 'Files', array(), TRUE);
+check('a record written before HRCloud3 v1.0.4 is read as one of the user level, a record of any level but install or user is not whole, & none is written at none',
+  $olderAtUser[0] === TRUE && $olderLevel === 'user' && $olderAtInstall[0] === FALSE && $noneRecordLevel === '' && $noneRecordWritten === FALSE, json_encode(array($olderAtUser, $olderAtInstall)));
+
+// --storage --encrypt walks each space of a library its users may raise at the level its user chose, & leaves one at none as it is.
+chooseStorageLevel($storageSettings, $bobChoose, 'install');
+storageFile($chooseTree.'/by-hand at install.txt', 'put in place by hand, at the install level');
+list ($aliceChooseReady, $aliceChoose) = storageSpace($storageSettings, 'Choose', $alice);
+storageFile($aliceChoose['Tree'].'/plain of alice.txt', 'hers, & at no encryption');
+list ($chooseStatus, $chooseSaid) = encryptLibraries('Choose');
+list ($casedStatus, $casedSaid) = encryptLibraries('Cased');
+check('--storage --encrypt walks each space of a library its users may raise, at the level its user chose, & leaves a space at none as it is, & counts it',
+  $chooseStatus === 0 && sealedBy($chooseTree.'/by-hand at install.txt') === $testKeyId && (string)file_get_contents($aliceChoose['Tree'].'/plain of alice.txt') === 'hers, & at no encryption'
+  && preg_match('/^  Choose {22}1 file\(s\) encrypted, [1-9][0-9]* already were, 0 failed, 1 space\(s\) at no encryption were left as they are$/m', $chooseSaid) === 1 && $casedStatus === 1
+  && strpos($casedSaid, 'The library Cased is at neither the install nor the user level, & its users may raise it to neither, so nothing in it is encrypted.') !== FALSE, $chooseSaid.$casedSaid);
+$storageSettings = testSettings(array('TestLibraries' => array_merge($choiceLibraries, array('Also' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install')))));
+list ($aliceAlsoReady, $aliceAlso) = storageSpace($storageSettings, 'Also', $alice);
+storageFile($aliceAlso['Tree'].'/plain in also.txt', 'hers, & at no encryption, in another library');
+list ($everyStatus, $everySaid) = encryptLibraries('');
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+check('--storage --encrypt counts the spaces at no encryption it leaves in each library on its own', $aliceAlsoReady === TRUE
+  && preg_match('/^  Choose {22}0 file\(s\) encrypted, [1-9][0-9]* already were, 0 failed, 1 space\(s\) at no encryption were left as they are$/m', $everySaid) === 1
+  && preg_match('/^  Raise {23}[0-9]+ file\(s\) encrypted, [0-9]+ already were, 0 failed$/m', $everySaid) === 1
+  && preg_match('/^  Also {24}0 file\(s\) encrypted, 0 already were, 0 failed, 1 space\(s\) at no encryption were left as they are$/m', $everySaid) === 1
+  && (string)file_get_contents($aliceAlso['Tree'].'/plain in also.txt') === 'hers, & at no encryption, in another library', $everySaid);
+
+// -v says how far each library's users may raise it, & fails one they may raise to a level this server cannot keep files at.
+$chooseRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Choose'], 0, -5, TRUE);
+$chooseOnKeyDisk = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Choose'], 0, $secretDevice, TRUE);
+$lowerRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Lower'], 0, -5, TRUE);
+$fixedRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Fixed'], 0, -5, TRUE);
+$withoutCore = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Choose'], 0, -5, FALSE);
+liftFunctionsInto('nouserkeys', $storageCoreFile, array('describeStorageLibrary'), array());
+standInFor('nouserkeys', array('userKeysAreAvailable'));
+setHooks(array('userKeysAreAvailable' => function ($arguments) { return array('answer', FALSE); }));
+$withoutUserKeys = nouserkeys\describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Choose'], 0, -5, TRUE);
+setHooks(array());
+$sections = storageReportSections();
+$sectionLabels = array_column($sections['Libraries'], 'Label');
+$recoveryRow = array_values(array_filter($sections['Libraries'], function ($row) { return $row['Label'] === 'Recovery keys'; }));
+$storageSettings = testSettings(array('TestLibraries' => array('Fixed' => $choiceLibraries['Fixed'], 'Plain' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install'))));
+$installSections = storageReportSections();
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+check('-v says how far a library\'s users may raise it, why they may not, & fails one they may raise to a level that cannot be used, & names recovery keys where a user level is offered',
+  $chooseRow === 'OK, personal, users may raise it to the user level, '.$LibraryLoc.'/Choose' && $chooseOnKeyDisk === $chooseRow.', on the disk its data key is on'
+  && $lowerRow === 'OK, personal, encrypted with each user\'s key, its users may choose no level, because its EncryptionUpTo is below its Encryption, '.$LibraryLoc.'/Lower'
+  && $fixedRow === 'OK, personal, encrypted, '.$LibraryLoc.'/Fixed'
+  && $withoutCore === 'FAILED, its users may raise it to the user level, & the Encryption Core or PHP\'s sodium extension is unavailable, so nothing can be written to a space raised'
+  && $withoutUserKeys === 'FAILED, its users may raise it to the user level, & PHP\'s sodium extension offers no Argon2id or no sealed boxes, so no user can be given a key'
+  && in_array('Data key', $sectionLabels, TRUE) && array_search('Recovery keys', $sectionLabels, TRUE) === array_search('Data key', $sectionLabels, TRUE) + 1
+  && count($recoveryRow) === 1 && $recoveryRow[0]['Text'] === 'Recovery keys are offered' && $recoveryRow[0]['Failed'] === FALSE
+  && in_array('Recovery keys', array_column($installSections['Libraries'], 'Label'), TRUE) === FALSE && in_array('Data key', array_column($installSections['Libraries'], 'Label'), TRUE) === TRUE,
+  json_encode(array($chooseRow, $lowerRow, $fixedRow, $withoutCore, $withoutUserKeys, $sectionLabels)));
+liftFunctionsInto('keyneed', $storageCoreFile, array('storageReportSections'), array());
+standInFor('keyneed', array('describeDataKey'));
+$keyNeeds = array();
+setHooks(array('describeDataKey' => function ($arguments) { $GLOBALS['keyNeeds'][] = $arguments[0]; return array('answer', array('OK, stood in', FALSE)); }));
+$raisedLabels = array();
+foreach (array(array('Plain' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install')), array('Bare' => array('Kind' => 'personal', 'Location' => '')),
+  array('Choose' => $choiceLibraries['Choose'])) as $reportLibraries) {
+  $storageSettings = testSettings(array('TestLibraries' => $reportLibraries));
+  $raisedLabels[] = array_column(keyneed\storageReportSections()['Libraries'], 'Label'); }
+setHooks(array());
+$storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
+check('-v needs the data key where a library\'s users may raise it to a level that encrypts, & names recovery keys where they may raise it to the user level',
+  $keyNeeds === array(TRUE, FALSE, TRUE) && !in_array('Recovery keys', $raisedLabels[0], TRUE) && !in_array('Recovery keys', $raisedLabels[1], TRUE) && in_array('Recovery keys', $raisedLabels[2], TRUE),
+  json_encode(array($keyNeeds, $raisedLabels)));
 $TestSessionKeys = array();
 $TestSessionFolder = '';
 

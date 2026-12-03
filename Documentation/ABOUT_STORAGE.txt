@@ -70,6 +70,9 @@ settings. HRCloud3 names $Libraries.
   Encryption    none, which keeps each file as it was uploaded, or install, which keeps each encrypted with the data key, from
                 HRCloud3 v1.0.2, or user, which keeps each encrypted with its user's own key, from HRCloud3 v1.0.3, & which only
                 a personal library may be. Default is none. See ABOUT_ENCRYPTION.txt.
+  EncryptionUpTo  A personal library's only, from HRCloud3 v1.0.4. The highest level each of its users may raise their own space
+                to, from its Encryption, the lowest. Default is its Encryption, which lets its users choose nothing. One that
+                cannot be used is a warning, & the library is used without it.
 
 A LIBRARY WITH NO LOCATION IS KEPT IN THE DATA LOCATION, in Libraries, beside Accounts & Users. -fp
 makes Libraries & gives it to the web server account, & the library is made inside it the first time
@@ -135,8 +138,10 @@ beside its spaces, the first time it encrypts a file. See ABOUT_ENCRYPTION.txt.
 
 A PERSONAL SPACE KEEPS THREE FILES OF ITS OWN BESIDE Files, Trash & Incoming, from HRCloud3 v1.0.3, none
 of which a user can name. Encryption records which of its user's keys its files need. Conversion records
-how far sealing it with its user's key got. Encrypting.lock is the lock whatever encrypts what the space
-holds takes, which a shared library keeps in its own folder at its top. See ABOUT_ENCRYPTION.txt.
+how far converting it to its level got, & from HRCloud3 v1.0.4 the level. Encrypting.lock is the lock
+whatever encrypts what the space holds takes, which a shared library keeps in its own folder at its top.
+From HRCloud3 v1.0.4 a space whose library lets its user choose keeps a fourth, Level, the level they
+chose, which the space is at. See ABOUT_ENCRYPTION.txt.
 
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
@@ -231,16 +236,22 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageTrashId               A trash entry, as the trash lists it.
   StorageWhenTaken             refuse, which refuses a name that is taken, or keep, which keeps both. Default is refuse.
   StorageUpload[]              The files of an upload.
+  StorageLevel                 none, install or user, the level a user chooses for their own space, from HRCloud3 v1.0.4.
 
   Action       Fields it uses                              Answered with
-  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable &
-                                                           Level, UploadLimit, the largest upload PHP takes in bytes or 0, &
+  libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
+                                                           & Levels, UploadLimit, the largest upload PHP takes in bytes or 0, &
                                                            TrashDays. Purgeable here & below says the user may empty the trash.
+                                                           From HRCloud3 v1.0.4 a personal library's Level is the one the user's
+                                                           own space is at, & Levels the levels they may choose, lowest first,
+                                                           which is empty where they may choose none.
   list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified & Locked, Cut,
-                                                           Writable, Purgeable, Level & Convert. Folders come first, & a folder of
-                                                           more than 10,000 lists 10,000 & is Cut. Locked says a file is sealed
-                                                           with a key of its user's they cannot open, & Convert that the space is
-                                                           at the user level & holds what its user's key does not seal yet.
+                                                           Writable, Purgeable, Level, Convert & Held. Folders come first, & a
+                                                           folder of more than 10,000 lists 10,000 & is Cut. Locked says a file is
+                                                           sealed with a key of its user's they cannot open, & Convert that the
+                                                           space is at the user level, or from HRCloud3 v1.0.4 the install level,
+                                                           & holds what its level does not encrypt yet. Held says why nothing may
+                                                           be written at its level, from HRCloud3 v1.0.4, & is empty where it may.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
@@ -260,6 +271,10 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            carries the three as well. busy says something else is encrypting
                                                            the space, so ask again later. From HRCloud3 v1.0.3. See
                                                            ABOUT_ENCRYPTION.txt.
+  level        Library, Level                              level-set, & the Level the space is at now, from HRCloud3 v1.0.4. The
+                                                           space records the level, & what it holds is converted to it as the
+                                                           page asks convert. level-refused where the library lets its user
+                                                           choose no level, or not that one.
 
   Every other outcome says what stopped it.
   signed-out          The key signs nobody in.
@@ -281,9 +296,11 @@ answered signed-out, never a sign in page, so the script that asked can always r
                       v1.0.3. Their recovery key unlocks it.
   sign-in-again       The sign in keeps no key that opens the file, or that a write to a library at the user level needs, from
                       HRCloud3 v1.0.3. Signing in again gives it the user's keys.
+  recovery-needed     --Recovery Keys-- is required & the user holds no recovery key, so nothing is sealed with their key, from
+                      HRCloud3 v1.0.4. Making one in Settings lets the write go ahead.
 
-EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry & StorageWhenTaken
-are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
+EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry, StorageWhenTaken
+& StorageLevel are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
 --Names & Folders-- says. A field sent as anything but text of up to 4096 bytes is never used.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 

@@ -2350,6 +2350,25 @@ function encryptionIsOffered() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether a library an administrator listed keeps its files encrypted, or may once its users choose, from
+// / HRCloud3 v1.0.4. Accepts nothing. Returns TRUE where the Storage Core says one is at, or lets its users raise it to, the install or
+// / the user level, as storageLibraryEncrypts() says. Only the settings are read, so root may ask, & nothing is made or logged.
+function libraryNeedsDataKey() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyIsNeeded = FALSE;
+  $storageIsLoaded = $settingsAreWhole = FALSE;
+  $storageSettings = $libraryRecord = array();
+  if (storageIsOffered()) list ($storageIsLoaded) = loadStorageCore(TRUE);
+  if ($storageIsLoaded && function_exists('storageSettings') && function_exists('storageLibraryEncrypts')) list ($storageSettings, $settingsAreWhole) = storageSettings(FALSE);
+  foreach ((array)($storageSettings['Libraries'] ?? array()) as $libraryRecord) if (storageLibraryEncrypts($libraryRecord)) $KeyIsNeeded = TRUE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyIsNeeded is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageIsLoaded, $settingsAreWhole, $storageSettings, $libraryRecord);
+  return $KeyIsNeeded; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to load the Encryption Core, which encrypts what a library at the install level keeps, from HRCloud3 v1.0.2.
 // / Accepts nothing. Returns whether it is loaded. It is loaded once, at the version the application pins, as every Engine core is,
 // / & verifyCoreComponent() names what was refused & why. The Storage Core asks for it where a library needs it, & -fp & -v ask for it.
@@ -5586,6 +5605,8 @@ function promptOperator($operatorQuestion) {
 // / A function to repair the installation as root, which is what -fp runs.
 // / Accepts no arguments & must be run as root.
 // / Returns a success boolean & the number of paths corrected, in that order.
+// / Success means root may run the tree & the application's repair finished, &, from HRCloud3 v1.0.4, that the install secret & a
+// / data key the installation needs are settled, so -fp exits 1 where either is not.
 // / -fp, --setup & an Environment Manager pass whose repair is permitted & due all run this, so there is one definition of a repair.
 // / Everything here is the Engine's: the managed locations, the install secret, root's trust in the tree, the build environment,
 // / the bootstrap script, the hosted location, the PHP & Apache configuration, the sandbox kernel & profile, the protection
@@ -5597,7 +5618,7 @@ function promptOperator($operatorQuestion) {
 function repairInstallation() {
   // / Set variables.
   global $ApacheUser, $Lol, $RunningAsRoot, $EnablePerConversionLimits, $RequiredSetupCoreVersion, $EnableMemoryProtection, $DirSep, $DeleteBuildEnvironment, $DeleteDevelopmentDocumentation, $InstLoc, $EngineRepairIsUnattended, $EnvironmentManagerMayRewriteConfigs, $HostedLoc, $ApplicationLoc, $ConvertTemp, $SecretFile, $SecretKey, $SecretLoc, $EnginePolicyChecks, $EngineRepairProvider;
-  $buildEnvCleaned = $buildEnvDeleted = $devDocsDeleted = $codeIsTrustedNow = $repairIsUnattended = $configsMayChange = $scriptIsValid = $secretIsReady = $dataKeyIsReady = FALSE;
+  $buildEnvCleaned = $buildEnvDeleted = $devDocsDeleted = $codeIsTrustedNow = $repairIsUnattended = $configsMayChange = $scriptIsValid = $secretIsReady = $secretIsPlaced = $dataKeyIsReady = $dataKeyIsNeeded = FALSE;
   $dataKeyIsJudged = TRUE;
   $placedSecretKey = '';
   $codeTrustNotice = $scriptStatus = $scriptDisplayStatus = $scriptDetail = $hostedStatus = $hostedDetail = '';
@@ -5657,12 +5678,17 @@ function repairInstallation() {
     if ($setupIsAvailable) {
       list ($secretIsReady, $placedSecretKey) = settleInstallSecretAsRoot(FALSE);
       if ($secretIsReady) $SecretKey = $placedSecretKey;
-      if ($secretIsReady && is_file($SecretFile)) print('  Install secret in '.$SecretLoc.'. Group '.$ApacheUser.' may read it.'.$Lol);
+      // / The secret is settled once it is a file in Secrets, from HRCloud3 v1.0.4. One read only from where an older release kept it,
+      // / because something else holds its name in Secrets, leaves the repair unfinished.
+      $secretIsPlaced = ($secretIsReady && is_file($SecretFile));
+      if ($secretIsPlaced) print('  Install secret in '.$SecretLoc.'. Group '.$ApacheUser.' may read it.'.$Lol);
       else print('  Install secret NOT in '.$SecretLoc.' yet. See the lines above & root\'s log.'.$Lol); }
     // / The data key the Encryption Core encrypts with is settled beside it, from HRCloud3 v1.0.2, once Secrets has its role.
     // / It is never the install secret, so a rotation or a replaced secret leaves every encrypted file readable.
     if ($setupIsAvailable && encryptionIsOffered()) list ($dataKeyIsReady, $dataKeyIsJudged) = settleDataKeyForRepair();
     if (!$dataKeyIsJudged) $dataKeyIsReady = FALSE;
+    // / The data key is needed wherever it could be used, from HRCloud3 v1.0.4, which is wherever sodium is here or a library encrypts.
+    $dataKeyIsNeeded = ($setupIsAvailable && encryptionIsOffered() && ((function_exists('encryptionIsAvailable') && encryptionIsAvailable()) or libraryNeedsDataKey()));
     // / Whether root may run the installation now, read exactly as every command run as root reads it before anything is loaded.
     // / A tree that still fails is named here, once.
     // / -fp gives every name root's owner & mode, & leaves a link or a file with more than one name where it is, so what fails now is something to remove.
@@ -5819,10 +5845,12 @@ function repairInstallation() {
       print('  It must download, not render.'.$Lol); }
     // / A repair that leaves an installation root may not run has not finished its job, so it
     // / does not report success. Everything else above it still ran. Nor has one whose application repair failed.
-    $PermissionsWereFixed = ($codeIsTrustedNow && $applicationRepaired);
+    // / Nor, from HRCloud3 v1.0.4, has one that left the install secret, or a data key the installation needs, unsettled, because
+    // / each is printed & logged above, & an exit status of 0 told a script that called -fp otherwise.
+    $PermissionsWereFixed = ($codeIsTrustedNow && $applicationRepaired && $secretIsPlaced && ($dataKeyIsReady or !$dataKeyIsNeeded));
     logEntry('Permissions were corrected on '.$PathsCorrected.' managed path(s).'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $secretIsReady, $dataKeyIsReady, $dataKeyIsJudged, $placedSecretKey, $hostedStatus, $hostedDetail, $hostedWritten, $hostedRemoved, $buildEnvCleaned, $buildEnvDeleted, $devDocsDeleted, $codeIsTrustedNow, $repairIsUnattended, $configsMayChange, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $codeTrustNotice, $pathCorrectionRan, $pathsRefused, $provisioningReady, $sessionsMoved, $limitsWereEnabled, $limitSteps, $policyIsValid, $policyStatus, $exposureStatus, $setupIsAvailable, $setupVersion, $environmentIsReady, $environmentFindings, $kernelIsReady, $kernelFindings, $phpConfigIsValid, $phpConfigsWritten, $apacheConfigIsValid, $apacheConfigsWritten, $policyLines, $policyChecks, $policyRecord, $policyName, $policyLine, $policyFunction, $repairFunction, $policiesOk, $policiesTotal, $applicationCorrected, $applicationRepaired, $applicationTimersAreCurrent, $applicationTimerStatuses);
+  purgeSensitiveMemory($EnableMemoryProtection, $secretIsReady, $secretIsPlaced, $dataKeyIsReady, $dataKeyIsJudged, $dataKeyIsNeeded, $placedSecretKey, $hostedStatus, $hostedDetail, $hostedWritten, $hostedRemoved, $buildEnvCleaned, $buildEnvDeleted, $devDocsDeleted, $codeIsTrustedNow, $repairIsUnattended, $configsMayChange, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $codeTrustNotice, $pathCorrectionRan, $pathsRefused, $provisioningReady, $sessionsMoved, $limitsWereEnabled, $limitSteps, $policyIsValid, $policyStatus, $exposureStatus, $setupIsAvailable, $setupVersion, $environmentIsReady, $environmentFindings, $kernelIsReady, $kernelFindings, $phpConfigIsValid, $phpConfigsWritten, $apacheConfigIsValid, $apacheConfigsWritten, $policyLines, $policyChecks, $policyRecord, $policyName, $policyLine, $policyFunction, $repairFunction, $policiesOk, $policiesTotal, $applicationCorrected, $applicationRepaired, $applicationTimersAreCurrent, $applicationTimerStatuses);
   return array($PermissionsWereFixed, $PathsCorrected); }
 // / -----------------------------------------------------------------------------------
 
@@ -5907,6 +5935,7 @@ function engineConfigModel() {
       'SignInAttemptWindow' => array('Type' => 'int', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Sign In Attempt Window'),
       'UnconfirmedAccountLifetime' => array('Type' => 'int', 'Depends' => 'RequireEmailConfirmation', 'Description' => 'Unconfirmed Account Lifetime'),
       'RecoveryCodeLifetime' => array('Type' => 'int', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Recovery Code Lifetime'),
+      'RecoveryKeys' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Recovery Keys'),
       'EmailSender' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Sender'),
       'EmailConfirmationSubject' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Confirmation Subject'),
       'EmailConfirmationBody' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'NamedWhenChanged' => TRUE, 'Description' => 'Email Confirmation Body'),
@@ -6946,6 +6975,9 @@ function recordedStorageKeyIds() {
 // / records & that is not here is error 53002, & no key is made, because a new key could never stand in for it. One that is there &
 // / cannot be used is error 53003, & is never replaced, because it may be the only copy. One that cannot be written is error 53004.
 // / A library that records a key that is not the one here is a warning, because the files that key encrypted cannot be read.
+// / An Encryption Core or a sodium extension that is unavailable is error 53000 where a library is at, or lets its users raise it to, the
+// / install or the user level, as libraryNeedsDataKey() says, from HRCloud3 v1.0.4, & is said & nothing else where none is, because no
+// / key is needed then & none could be used.
 // / Returns a sanity check, because it is longer than 35 lines. What happened is one of the outcomes settleDataKeyAsRoot() names.
 function settleDataKeyForRepair() {
   // / Set variables.
@@ -6955,7 +6987,8 @@ function settleDataKeyForRepair() {
   $recordedKeyIds = $libraryNames = array();
   $keyOutcome = $keyId = $keyNotice = $libraryList = $recordedId = '';
   list ($coreIsLoaded) = loadEncryptionCore();
-  if (!$coreIsLoaded or !function_exists('settleDataKeyAsRoot') or !encryptionIsAvailable()) {
+  if ((!$coreIsLoaded or !function_exists('settleDataKeyAsRoot') or !encryptionIsAvailable()) && !libraryNeedsDataKey()) print('  No data key. The Encryption Core or PHP\'s sodium extension is unavailable, & no library encrypts, so none is needed.'.$Lol);
+  else if (!$coreIsLoaded or !function_exists('settleDataKeyAsRoot') or !encryptionIsAvailable()) {
     errorEntry('A library needs the Encryption Core, & it or PHP\'s sodium extension is unavailable, so no encrypted file can be written or read. Run -v to see which.', 53000, FALSE);
     print('  Data key NOT settled. The Encryption Core or PHP\'s sodium extension is unavailable. Run -v.'.$Lol); }
   else {
@@ -7650,7 +7683,7 @@ function runEngineRootCommand($cliCommand, $cliTarget) {
     print($Lol.'Correcting permissions on managed paths.'.$Lol);
     list ($cliPermissionsFixed, $cliPathsCorrected) = repairInstallation();
     if (!$cliPermissionsFixed) $CommandStatus = 1;
-    print($Lol.($cliPermissionsFixed ? 'Corrected '.$cliPathsCorrected.' path(s).' : 'Permissions could not be corrected.').$Lol.$Lol); }
+    print($Lol.($cliPermissionsFixed ? 'Corrected '.$cliPathsCorrected.' path(s).' : 'Corrected '.$cliPathsCorrected.' path(s), & the repair is not finished. See the lines above.').$Lol.$Lol); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $cliPermissionsFixed, $cliManagerAvailable, $cliPassCompleted, $cliPathsCorrected, $cliManagerVersion, $cliPassFindings, $cliMissingEssentials, $cliCommand, $cliTarget);
   return $CommandStatus; }

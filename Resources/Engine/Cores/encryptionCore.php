@@ -829,8 +829,8 @@ function settleDataKeyAsRoot($recordedKeyIds, $recordsWereRead) {
 // / Accepts whether a library needs it. Returns the row's text & whether it failed, in that order.
 // / The key's identifier is named, because every file it encrypts carries it & it says nothing of the key, so an administrator can
 // / tell which backup holds the key a library needs. Only root & the web server account may look in Secrets, so for any other
-// / account the key is not judged. A key that is missing fails only where a library needs it. Nothing is made, changed or logged,
-// / because -v changes nothing.
+// / account the key is not judged. A key that is missing fails only where a library needs it, & from HRCloud3 v1.0.4 says so, because
+// / a library at the user level, or one its users may raise, needs it too. Nothing is made, changed or logged, because -v changes nothing.
 function describeDataKey($keyIsNeeded) {
   // / Set variables.
   global $RunningAsRoot, $CurrentUser, $ApacheUser, $EnableMemoryProtection;
@@ -851,7 +851,7 @@ function describeDataKey($keyIsNeeded) {
     if ($keyWasRead && is_array($keyStatus) && (((int)$keyStatus['mode'] & 07777) !== 0640 or ($webGroupNumber >= 0 && (int)$keyStatus['gid'] !== $webGroupNumber)))
       $RowText = 'FAILED, key '.$keyId.' is mode '.sprintf('%04o', (int)$keyStatus['mode'] & 07777).', expected root:'.(string)$ApacheUser.' 0640. Run -fp as root';
     else if ($keyWasRead) $RowText = 'OK, key '.$keyId.', root:'.(string)$ApacheUser.' 0640. Back it up with the libraries';
-    else if ($keyFinding === 'missing') $RowText = ($keyIsNeeded === TRUE ? 'FAILED, missing, & a library is at the install level. Run -fp as root, which makes it or names the backup to restore' : 'NOT PRESENT, -fp makes it');
+    else if ($keyFinding === 'missing') $RowText = ($keyIsNeeded === TRUE ? 'FAILED, missing, & a library needs it. Run -fp as root, which makes it or names the backup to restore' : 'NOT PRESENT, -fp makes it');
     else if ($keyFinding === 'untrusted') $RowText = 'FAILED, '.$keyPath.' is not a file root alone may change & only '.(string)$ApacheUser.'\'s group may read, so it is never used & never replaced';
     else $RowText = 'FAILED, '.$keyPath.' is '.$keyFinding.', & it is never replaced. Restore it from a backup'; }
   $RowFailed = (strpos($RowText, 'FAILED') === 0);
@@ -1131,6 +1131,9 @@ function openSealedUserKey($sealText, $recoverySecret, $recoveryPublic, $keyId) 
 // / keeps on the disk open only for the page that holds its key. Each key is its identifier's 8 bytes & its own 32, & the sign in's
 // / identifier is bound to the seal, so keys wrapped for one sign in never open for another. A key that is not the one its identifier
 // / names is never wrapped, as it would never open.
+// / From HRCloud3 v1.0.4 an identifier PHP keeps as an integer is read as the text it was, because PHP turns an array key that is a
+// / whole number written in decimal digits into an integer, & about one identifier in 2,000 is one. Such a key was never wrapped, so
+// / its user could never keep it in a sign in.
 function wrapKeyRing($userKeys, $ringSecret, $signInId) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1141,6 +1144,7 @@ function wrapKeyRing($userKeys, $ringSecret, $signInId) {
   $wrapError = NULL;
   if (!is_array($userKeys) or count($userKeys) === 0 or count($userKeys) > 64) $keysAreWhole = FALSE;
   else foreach ($userKeys as $keyId => $userKey) {
+    if (is_int($keyId)) redeclare($keyId, (string)$keyId);
     if (!is_string($keyId) or preg_match('/^[a-f0-9]{16}$/D', $keyId) !== 1 or !is_string($userKey) or strlen($userKey) !== 32 or dataKeyId($userKey) !== $keyId) $keysAreWhole = FALSE;
     else $ringBytes .= (string)hex2bin($keyId).$userKey; }
   if ($keysAreWhole && is_string($ringSecret) && preg_match('/^[a-f0-9]{64}$/D', $ringSecret) === 1 && is_string($signInId) && preg_match('/^[a-f0-9]{32}$/D', $signInId) === 1 && userKeysAreAvailable()) {

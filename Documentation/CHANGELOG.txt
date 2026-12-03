@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.3.
+v1.0.4.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,26 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/03/2026
+v1.0.4 - Each user chooses how their own files are kept, & --Recovery Keys--.
+
+-v1.0.4.
+-New EncryptionUpTo library setting. A user may raise their own space in a personal library, from its Encryption up to that level, in Settings.
+-A space raised is converted as its user opens it. A level lowered keeps every file as it was. A user is given a key where they may raise to user.
+-New --Recovery Keys-- setting, offered, required or forbidden. config.php's version is v1.0.4, & --config --repair adds it.
+-Required seals nothing with a user's key until they make a recovery key. Forbidden lets go of each one, & its seals, as its user next signs in.
+-The exit status of -fp is 1 where the install secret is not in Secrets, or a data key the installation needs is unsettled.
+-A missing data key's row in -v says a library needs it, which one at the user level, or one its users may raise, also does.
+-Each space is walked by --storage --encrypt at the level its user chose.
+-A sign in keeps a user's key whose identifier is only decimal digits, about one in 2,000. Before, nothing at the user level could be used by its user.
+-Authentication Core, Encryption Core, Storage Core, engine.php & the Engine's half of the configuration template are changed, & stay v5.0.0ur.
+-Interface & English language pack v1.0.4. Settings has a card to choose each library's level, & says what --Recovery Keys-- means.
+-The new warnings are documented. The documents & both halves of config.php's template describe the choice & recovery keys.
+-README.md is polished, with the HRCloud3 & HRProprietary logos in Documentation/Logos.
+-test_userkeys-cli.php, test_storage-cli.php & test_hrcloud3-cli.php cover the choice, recovery keys & -fp's exit status.
+-test_encryption-cli.php & test_userkeys-cli.php cover a key whose identifier is only digits.
 
 --------------------
 COMMIT 11/28/2026

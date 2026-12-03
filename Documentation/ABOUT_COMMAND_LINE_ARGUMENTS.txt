@@ -141,7 +141,7 @@ code that root then runs. To correct anything, run -fp instead.
   --workflow <argument>       List, check, export, install & remove workflows.
   --account <argument>        List, add, confirm, disable, enable & remove accounts, set a role or a new password.
   --storage --encrypt         Encrypt what the libraries at the install or the user level hold. From HRCloud3 v1.0.2.
-  --storage --encrypt <name>  Encrypt what one library at the install or the user level holds.
+  --storage --encrypt <name>  Encrypt what one library at, or that lets its users raise it to, either level holds.
   --storage --keys            Print which data keys the libraries record their files need.
   --build --pins              Check every version pin against what ships. A developer step.
   --build --pins --write      Rewrite every version pin that differs from what ships.
@@ -190,6 +190,8 @@ dependency is missing or too old. An optional one costs a feature & does not fai
 when the file or the descriptions beside it are not, & --export when no valid workflow in either library has the
 identifier named.
 --storage --encrypt exits 1 when it left anything as it was, & --storage --keys when a record could not be read.
+-fp exits 1 when root may not run the installation it leaves, when the application's own repair did not finish, &
+from HRCloud3 v1.0.4 when the install secret is not a file in Secrets, or a data key the installation needs is unsettled.
 --build --pins exits 1 when a pin differs from what ships or cannot be built. With --write
 it exits 1 only when a pin could not be built or could not be written.
 
@@ -464,6 +466,9 @@ Requires the Storage Core & the Encryption Core, & an application that keeps its
                                            key, because no user's key is here, keeping every file a user's own key
                                            sealed as it is. Each user's page seals the rest with their key.
   --storage --encrypt <library>            The same, for one library, which must be at the install or the user level.
+                                           From HRCloud3 v1.0.4 a library whose users may raise it to either level is
+                                           walked too, & each space in it at the level its user chose. A space at
+                                           none is left as it is, & counted.
   --storage --keys                         Print which data keys each library records its files need, one to a
                                            line, & whether every record could be read. -fp runs it, & root runs it
                                            to learn which backup of the key a library needs. It asks nothing.
@@ -793,6 +798,13 @@ It performs the following.
   over a folder a removed PHP left behind, which nothing reads.
 
 Every step is idempotent & is safe to run again.
+
+IT EXITS 1 WHEN THE REPAIR IS NOT FINISHED, & its last line says so, as Corrected <N> path(s), & the repair is
+not finished. See the lines above. That is when root may not run the installation it leaves, when the application's
+own repair did not finish, & from HRCloud3 v1.0.4 when the install secret is not in Secrets, or the data key is not
+settled where sodium is here or a library is at, or lets its users raise it to, the install or the user level. Each
+is printed & logged above that line. Until HRCloud3 v1.0.4 the secret & the data key were printed & logged, & -fp
+still exited 0.
 
 A policy file that was not written by this application is backed up with a timestamp before it is
 replaced. If the backup cannot be written, the original is left alone & the step is refused.

@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.0.3.
+// / v1.0.4.
 // / The Files page's behavior. filesGui.php draws an empty shell & hands this the strings it shows, & this fills it with what the
 // / Engine's Storage Core answers. The server's half is Resources/Engine/Cores/storageCore.php.
 // / Every request is a form posted by a script to the page's own endpoint, which HRC3-SignIn.js stamps with the page's key, so this
@@ -26,6 +26,8 @@
 // / locked & is neither downloaded nor copied, & a library at the user level that still holds what its user's key does not seal is
 // / asked to seal it, a little at a time, while it is open, & says how far it has got. Asking stops once the library is closed, & a
 // / library something else is sealing is asked again ten seconds later.
+// / From v1.0.4 a library its user raised to the install level is asked to encrypt what it held in the same way, & says so in words of
+// / its own, & one whose writes are held says why under its tools, as long as it is open, & is not asked to seal anything.
 // / See Documentation/ABOUT_STORAGE.txt.
 // /
 // / <3 Open-Source
@@ -303,6 +305,15 @@ var HRC3Files = {
     return badge;
   },
 
+  // / The words that say how far sealing the library open has got, as converting or converted names them. A library at the install level
+  // / is encrypted with the server's key, & any other with its user's own.
+  sealingWords: function (stage) {
+    var library = this.openLibrary();
+    var atInstall = !!(library && library.Level === 'install');
+    if (stage === 'converting') return atInstall ? (this.text.convertingInstall || this.text.converting) : this.text.converting;
+    return atInstall ? (this.text.convertedInstall || this.text.converted) : this.text.converted;
+  },
+
   // / Ask the library open to seal what it holds with its user's key, a little at a time, while it is open. Each answer that says more
   // / is left asks again a moment later, & one that says something else is sealing the library asks again ten seconds later. Asking stops
   // / once the user opens another library, & says how far it got. The listing is drawn again once it is done, so nothing shows as it was,
@@ -316,13 +327,13 @@ var HRC3Files = {
       if (reply && reply.Outcome === 'converted') {
         self.sealed += Number(reply.Converted) || 0;
         if (reply.More === true) {
-          if (self.sealed > 0) self.sealingNote = self.plural(self.text.converting, self.sealed, { count: self.sealed });
+          if (self.sealed > 0) self.sealingNote = self.plural(self.sealingWords('converting'), self.sealed, { count: self.sealed });
           if (self.sealed > 0 && self.view === 'files') self.note(self.sealingNote);
           setTimeout(function () { if (round === self.sealing && library === self.library) self.seal(); }, 250);
         }
         else {
           self.sealing++;
-          self.sealingNote = (self.sealed > 0) ? self.plural(self.text.converted, self.sealed, { count: self.sealed }) : '';
+          self.sealingNote = (self.sealed > 0) ? self.plural(self.sealingWords('converted'), self.sealed, { count: self.sealed }) : '';
           if (self.view === 'files') self.note(self.sealingNote);
           if (self.sealed > 0 && self.view === 'files') self.list();
         }
@@ -392,7 +403,9 @@ var HRC3Files = {
         self.writable = !!reply.Writable;
         self.purgeable = !!reply.Purgeable;
         self.drawTools();
-        self.note(reply.Cut ? self.plural(self.text.folderCut, reply.Entries.length, { count: reply.Entries.length }) : self.sealingNote);
+        // / Why writes are held is said for as long as the library is open, before anything else the listing says.
+        self.note([(reply.Held && self.outcomes[reply.Held]) ? self.outcomes[reply.Held] : '',
+          reply.Cut ? self.plural(self.text.folderCut, reply.Entries.length, { count: reply.Entries.length }) : self.sealingNote].filter(function (part) { return part !== ''; }).join(' '));
         self.drawEntries(reply.Entries || [], self.text.folderEmpty);
         // / A library at the user level that still holds what its user's key does not seal is asked to seal it, once a library is opened.
         if (reply.Convert === true && self.sealingLibrary !== self.library) {

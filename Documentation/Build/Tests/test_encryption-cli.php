@@ -464,7 +464,7 @@ check('only root & the web server account may look in Secrets, so for any other 
 $madeKeyAside = setAside($keyPath);
 list ($missingRow, $missingFailed) = describeDataKey(TRUE);
 list ($absentRow, $absentFailed) = describeDataKey(FALSE);
-check('a key that is missing fails -v only where a library is at the install level', $missingRow === 'FAILED, missing, & a library is at the install level. Run -fp as root, which makes it or names the backup to restore'
+check('a key that is missing fails -v only where a library needs it', $missingRow === 'FAILED, missing, & a library needs it. Run -fp as root, which makes it or names the backup to restore'
   && $missingFailed === TRUE && $absentRow === 'NOT PRESENT, -fp makes it' && $absentFailed === FALSE, $missingRow.' | '.$absentRow);
 list ($outcome, $recordedId, $notice, $outcomeIsJudged) = settleDataKeyAsRoot(array('0123456789abcdef', 'fedcba9876543210'), TRUE);
 check('no key is made where a library records one that is not here, because a new key could never stand in for it', $outcome === 'recorded' && $recordedId === '0123456789abcdef'
@@ -673,6 +673,18 @@ for ($manyIndex = 0; $manyIndex < 65; $manyIndex++) {
   $manyKeys[$manyId] = $manyKey; }
 check('a ring whose keys are not each the one its identifier names hands back none, & a ring holds no more than 64 keys', openKeyRing($forgedRing, $ringSecret, $ringSignIn) === array(FALSE, array())
   && count($manyKeys) === 65 && wrapKeyRing($manyKeys, $ringSecret, $ringSignIn) === '' && wrapKeyRing(array_slice($manyKeys, 0, 64, TRUE), $ringSecret, $ringSignIn) !== '');
+// From HRCloud3 v1.0.4. PHP turns an array key that is a whole number written in decimal digits into an integer, & about one identifier
+// in 2,000 is one. A ring that holds such a key is wrapped, & opened & wrapped again for an exchange, as any other is.
+$digitKey = $digitId = '';
+for ($digitTries = 0; $digitTries < 200000 && preg_match('/^[1-9][0-9]{15}$/D', $digitId) !== 1; $digitTries++) list ($digitMade, $digitKey, $digitId) = makeUserKey();
+$digitKeys = array($digitId => $digitKey, $firstUserId => $firstUserKey);
+$digitRing = wrapKeyRing($digitKeys, $ringSecret, $ringSignIn);
+$digitOpened = openKeyRing($digitRing, $ringSecret, $ringSignIn);
+$digitSecret = bin2hex(random_bytes(32));
+$digitAgain = wrapKeyRing($digitOpened[1], $digitSecret, $ringSignIn);
+check('a key whose identifier is a whole number in decimal digits, which PHP keeps as an integer, is wrapped in a ring & opens from it, & is wrapped again',
+  preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && is_int(array_key_first($digitKeys)) && $digitRing !== '' && $digitOpened === array(TRUE, $digitKeys)
+  && $digitAgain !== '' && openKeyRing($digitAgain, $digitSecret, $ringSignIn) === array(TRUE, $digitKeys), $digitId.' after '.$digitTries.' tries');
 // A file moves from the data key to a user's key one chunk at a time, & is checked as it goes.
 list ($movedDataMade, $movedDataKey, $movedDataId) = makeUserKey();
 $wrongMoves = array();

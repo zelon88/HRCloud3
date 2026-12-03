@@ -54,16 +54,20 @@ $AuthenticationCoreVersion = 'v5.0.0ur';
 // / The address an email names is the server's full address where the application has worked it out, & the server's name before it has.
 // / Each number is held to a floor, so a value too small to work cannot lock every user out.
 // / A key lives at least ten seconds & is exchanged at least twice in its life, & the grace for the key before it is a third of its life.
+// / RecoveryKeys is offered, required or forbidden, from HRCloud3 v1.0.4, as readRecoveryKeySetting() reads it, so reading the settings
+// / logs nothing.
 function authenticationSettings() {
   // / Set variables.
   global $EnableMemoryProtection;
   $AuthenticationSettings = array();
   $keyLifetime = $exchangeInterval = 0;
-  $serverAddress = '';
+  $serverAddress = $recoveryPolicy = '';
+  $policyIsValid = FALSE;
   $serverAddress = (string)applicationSetting('ServerURL', '');
   if (trim($serverAddress) === '') $serverAddress = (string)applicationSetting('ServerName', '');
   $keyLifetime = max(10, (int)applicationSetting('SignInKeyLifetime', 30));
   $exchangeInterval = min(max(2, (int)applicationSetting('SignInExchangeInterval', 6)), (int)floor($keyLifetime / 2));
+  list ($recoveryPolicy, $policyIsValid) = readRecoveryKeySetting();
   $AuthenticationSettings = array(
     'Enabled' => authenticationIsOn(),
     'AllowAnonymous' => (applicationSetting('AllowAnonymousVisitors', TRUE) === TRUE),
@@ -79,12 +83,13 @@ function authenticationSettings() {
     'AttemptWindow' => max(60, (int)applicationSetting('SignInAttemptWindow', 900)),
     'UnconfirmedLifetime' => max(600, (int)applicationSetting('UnconfirmedAccountLifetime', 86400)),
     'RecoveryLifetime' => max(300, (int)applicationSetting('RecoveryCodeLifetime', 1800)),
+    'RecoveryKeys' => $recoveryPolicy,
     'AccountLoc' => rtrim((string)applicationSetting('AccountLocation', ''), DIRECTORY_SEPARATOR),
     'UserLoc' => rtrim((string)applicationSetting('UserLocation', ''), DIRECTORY_SEPARATOR),
     'Title' => (string)applicationSetting('ApplicationTitle', engineApplicationName()),
     'Address' => $serverAddress);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $keyLifetime, $exchangeInterval, $serverAddress);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyLifetime, $exchangeInterval, $serverAddress, $recoveryPolicy, $policyIsValid);
   return $AuthenticationSettings; }
 // / -----------------------------------------------------------------------------------
 
@@ -960,6 +965,69 @@ function accountKeysAreOffered() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to read which recovery keys an administrator allows, as --Recovery Keys-- says, from HRCloud3 v1.0.4.
+// / Accepts nothing. Returns offered, required or forbidden, & whether the setting is one of the three, in that order.
+// / A value that is none of the three is read as offered, the default, because a setting that cannot be used falls back before anything
+// / fails. Nothing is logged, so -v & authenticationSettings() can read it. recoveryKeyPolicy() warns where it is wrong.
+function readRecoveryKeySetting() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RecoveryPolicy = 'offered';
+  $SettingIsValid = FALSE;
+  $configuredPolicy = '';
+  $configuredPolicy = applicationSetting('RecoveryKeys', 'offered');
+  $SettingIsValid = (is_string($configuredPolicy) && in_array($configuredPolicy, array('offered', 'required', 'forbidden'), TRUE));
+  if ($SettingIsValid) $RecoveryPolicy = $configuredPolicy;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryPolicy & $SettingIsValid are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $configuredPolicy);
+  return array($RecoveryPolicy, $SettingIsValid); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say which recovery keys an administrator allows, for whatever acts on them, from HRCloud3 v1.0.4.
+// / Accepts nothing. Returns offered, required or forbidden, as readRecoveryKeySetting() reads it.
+// / offered lets a user make one. required lets nothing be sealed with a user's key until they have one, which the Storage Core holds
+// / to. forbidden makes & uses none, & lets go of one made before as its user signs in. A value that is none of the three is offered,
+// / with a warning once in a process.
+function recoveryKeyPolicy() {
+  // / Set variables.
+  global $RecoveryPolicyWasWarned, $EnableMemoryProtection;
+  $RecoveryPolicy = 'offered';
+  $settingIsValid = FALSE;
+  if (!isset($RecoveryPolicyWasWarned) or !is_bool($RecoveryPolicyWasWarned)) $RecoveryPolicyWasWarned = FALSE;
+  list ($RecoveryPolicy, $settingIsValid) = readRecoveryKeySetting();
+  if (!$settingIsValid && !$RecoveryPolicyWasWarned) {
+    $RecoveryPolicyWasWarned = TRUE;
+    warningEntry('--Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default. Set it to one of the three.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RecoveryPolicy is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $settingIsValid);
+  return $RecoveryPolicy; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe which recovery keys an administrator allows, for the report -v prints, from HRCloud3 v1.0.4.
+// / Accepts nothing. Returns the row's text. The Storage Core shows it among the libraries where a user may keep files at the user level.
+// / A value that is none of the three is said, & does not fail the report, because recovery keys are offered then, as by default.
+function describeRecoveryKeys() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RowText = '';
+  $recoveryPolicy = '';
+  $settingIsValid = FALSE;
+  list ($recoveryPolicy, $settingIsValid) = readRecoveryKeySetting();
+  if (!$settingIsValid) $RowText = 'Offered, because --Recovery Keys-- is not offered, required or forbidden';
+  else if ($recoveryPolicy === 'required') $RowText = 'Required, so nothing is sealed with a user\'s key until they make one';
+  else if ($recoveryPolicy === 'forbidden') $RowText = 'Forbidden, so a password reset loses what a user\'s key seals';
+  else $RowText = 'Offered';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RowText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryPolicy, $settingIsValid);
+  return $RowText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to describe the keys of an account that has none, from HRCloud3 v1.0.3.
 // / Accepts nothing. Returns the record.
 // / KeySalt & KeyCost are what each key is wrapped with under the account's password, & PreviousSalt & PreviousCost what they were
@@ -1106,6 +1174,8 @@ function accountKeyIds($keyRecord) {
 // / every key opens under KeySalt the change finished, & what PreviousSalt wrapped is let go. A key made here is wrapped, & sealed for
 // / the recovery key where there is one, & must not seal anything until the record holding it is written. A key that opens is sealed
 // / for the recovery key where it was not. A record that is not whole is handed back as it was, & nothing opens.
+// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, the recovery key & every seal made for it are let go first, so one made
+// / before opens nothing, even in a copy of the server made later, & no key is sealed for one again.
 // / Returns a sanity check, because it is longer than 35 lines. Every key handed back is one the record wraps.
 function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
   // / Set variables.
@@ -1118,6 +1188,9 @@ function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
   $keyIndex = 0;
   $keyEntry = array();
   $KeyRecord = $keyRecord;
+  if (accountKeysAreWhole($KeyRecord) && recoveryKeyPolicy() === 'forbidden') {
+    if ($KeyRecord['Recovery'] !== '') list ($KeyRecord['Recovery'], $RecordChanged) = array('', TRUE);
+    foreach ($KeyRecord['Keys'] as $keyIndex => $keyEntry) if ($keyEntry['Seal'] !== '') list ($KeyRecord['Keys'][$keyIndex]['Seal'], $RecordChanged) = array('', TRUE); }
   if (accountKeysAreWhole($KeyRecord) && accountKeysAreUsable()) {
     if ($KeyRecord['KeySalt'] === '') list ($KeyRecord['KeySalt'], $KeyRecord['KeyCost'], $RecordChanged) = array(bin2hex(random_bytes(16)), userKeyCost(), TRUE);
     list ($wrapWasMade, $wrapKey) = passwordWrapKey($accountPassword, $KeyRecord['KeySalt'], $KeyRecord['KeyCost']); }
@@ -1182,6 +1255,8 @@ function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
 // / An account is given its first key, & a key after a password reset left every key it had locked, only where a library is at the
 // / user level, so an account that has none costs a sign in nothing more where none is. A key made here is used only once the record
 // / holding it is written, & one that cannot be is error 43003, so nothing is ever sealed with a key nothing keeps.
+// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, a record that holds a recovery key is settled whatever else it holds, so
+// / the recovery key is let go, & the log says so.
 function openAccountKeys($accountName, $accountPassword, $accountUsername) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -1191,7 +1266,8 @@ function openAccountKeys($accountName, $accountPassword, $accountUsername) {
   $newKeyId = '';
   if (accountKeysAreUsable()) list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
   if ($keysWereRead) $keysAreOffered = accountKeysAreOffered();
-  if ($keysWereRead && (count($keyRecord['Keys']) > 0 or $keysAreOffered)) list ($settledRecord, $OpenKeys, $newKeyId, $recordChanged, $settleIsJudged) = settleAccountKeys($keyRecord, $accountPassword, $keysAreOffered);
+  if ($keysWereRead && (count($keyRecord['Keys']) > 0 or $keysAreOffered or ($keyRecord['Recovery'] !== '' && recoveryKeyPolicy() === 'forbidden'))) list ($settledRecord, $OpenKeys, $newKeyId,
+    $recordChanged, $settleIsJudged) = settleAccountKeys($keyRecord, $accountPassword, $keysAreOffered);
   if ($recordChanged && $settleIsJudged) $keysWereWritten = writeAccountKeys($accountName, $settledRecord);
   if ($recordChanged && $settleIsJudged && !$keysWereWritten) {
     errorEntry('The encryption keys of '.(string)$accountUsername.' could not be written to '.authenticationRecordPath('Keys', $accountName).', so they were left as they were. The web server account must be able to write '.dirname(authenticationRecordPath('Keys', $accountName)).'!', 43003, FALSE);
@@ -1200,6 +1276,7 @@ function openAccountKeys($accountName, $accountPassword, $accountUsername) {
       unset($OpenKeys[$newKeyId]); } }
   else if ($settleIsJudged && $newKeyId !== '') logEntry('The account '.(string)$accountUsername.' was given a new encryption key, '.$newKeyId.'.');
   else if ($keysWereRead && count($keyRecord['Keys']) > 0 && !$settleIsJudged) warningEntry('The encryption keys of '.(string)$accountUsername.' could not be opened as they signed in, so what they keep at the user level cannot be read.');
+  if ($keysWereWritten && $keyRecord['Recovery'] !== '' && (string)($settledRecord['Recovery'] ?? '') === '') warningEntry('The recovery key of '.(string)$accountUsername.' was let go as they signed in, because --Recovery Keys-- is forbidden, so it opens none of their keys.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $OpenKeys is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $settledRecord, $keysWereRead, $keysAreOffered, $recordChanged, $settleIsJudged, $keysWereWritten, $newKeyId, $accountName, $accountPassword, $accountUsername);
@@ -1257,25 +1334,30 @@ function rewrapAccountKeys($keyRecord, $currentPassword, $newPassword) {
 // / Every wrap is let go, & the salts with them, so nothing the old password opened is kept, because a password is reset where its
 // / user lost it or somebody else learned it. Each key's seal for the recovery key is kept, so the recovery key unlocks every key once
 // / its user signs in with the new password, & until then each file a key seals shows as locked & can still be deleted.
+// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, every seal & the recovery key are let go too, so nothing unlocks a key.
 // / A record of keys that cannot be read is left as it is, & cannot be read with either password.
 function lockKeysOfAccount($accountName, $accountUsername) {
   // / Set variables.
   global $EnableMemoryProtection;
   $KeysAreLocked = FALSE;
   $keyRecord = array();
-  $keysWereRead = FALSE;
+  $keysWereRead = $recoveryIsForbidden = FALSE;
   $keyIndex = 0;
   $keyEntry = array();
   list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
   if ($keysWereRead && count($keyRecord['Keys']) === 0) $KeysAreLocked = TRUE;
   else if ($keysWereRead) {
+    $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
     foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) list ($keyRecord['Keys'][$keyIndex]['Wrap'], $keyRecord['Keys'][$keyIndex]['Previous']) = array('', '');
     list ($keyRecord['KeySalt'], $keyRecord['KeyCost'], $keyRecord['PreviousSalt'], $keyRecord['PreviousCost']) = array('', '', '', '');
+    if ($recoveryIsForbidden) foreach ($keyRecord['Keys'] as $keyIndex => $keyEntry) $keyRecord['Keys'][$keyIndex]['Seal'] = '';
+    if ($recoveryIsForbidden) $keyRecord['Recovery'] = '';
     $KeysAreLocked = writeAccountKeys($accountName, $keyRecord);
-    if ($KeysAreLocked) warningEntry('The encryption keys of '.(string)$accountUsername.' were locked with their new password, & what they keep at the user level is locked until their recovery key unlocks it.');
+    if ($KeysAreLocked && $recoveryIsForbidden) warningEntry('The encryption keys of '.(string)$accountUsername.' were locked with their new password, & recovery keys are forbidden, so what they keep at the user level is locked for good.');
+    else if ($KeysAreLocked) warningEntry('The encryption keys of '.(string)$accountUsername.' were locked with their new password, & what they keep at the user level is locked until their recovery key unlocks it.');
     else errorEntry('The encryption keys of '.(string)$accountUsername.' could not be written to '.authenticationRecordPath('Keys', $accountName).', so they were left as they were. The web server account must be able to write '.dirname(authenticationRecordPath('Keys', $accountName)).'!', 43003, FALSE); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keysWereRead, $keyIndex, $keyEntry, $accountName, $accountUsername);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keysWereRead, $recoveryIsForbidden, $keyIndex, $keyEntry, $accountName, $accountUsername);
   return $KeysAreLocked; }
 // / -----------------------------------------------------------------------------------
 
@@ -1413,23 +1495,27 @@ function checkKeyPassword($signInKey, $accountPassword) {
 // / Accepts the key of the page asking & the password. Returns what happened, the recovery key as the text its user keeps & a sanity
 // / check, in that order.
 // / recovery-made means every key the password opens is sealed for the new recovery key, & every key the account is given later will
-// / be too. A key the password opens only by its wrap before a change of password that was cut short is sealed as well. Its text is handed back this once & never kept, written or logged, & the account keeps only its public half, so a copy of
-// / the accounts folder opens nothing with it. A recovery key made before no longer opens a key the password opens, & still opens a key
-// / that was locked when this one was made, because only it was sealed for that key. A notice goes to the account's address.
+// / be too. A key the password opens only by its wrap before a change of password that was cut short is sealed as well. Its text is
+// / handed back this once & never kept, written or logged, & the account keeps only its public half, so a copy of the accounts folder
+// / opens nothing with it. A recovery key made before no longer opens a key the password opens, & still opens a key that was locked
+// / when this one was made, because only it was sealed for that key. A notice goes to the account's address.
+// / recovery-forbidden, from HRCloud3 v1.0.4, means --Recovery Keys-- forbids them, which is said before a password is checked or counted.
 // / Returns a sanity check, because it is longer than 35 lines.
 function makeAccountRecoveryKey($signInKey, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $RecoveryOutcome = 'signed-out';
   $RecoveryText = '';
-  $RecoveryIsJudged = $checkIsJudged = $recordWasRead = $keysWereRead = $wrapWasMade = $previousWasMade = $recoveryWasMade = $keyWasOpened = $keysWereWritten = $noticeWasSent = FALSE;
+  $RecoveryIsJudged = $checkIsJudged = $recordWasRead = $keysWereRead = $wrapWasMade = $previousWasMade = $recoveryWasMade = $keyWasOpened = $keysWereWritten = $noticeWasSent = $recoveryIsForbidden = FALSE;
   $accountRecord = $lockedRecord = $keyRecord = $keyEntry = array();
   $checkOutcome = $accountName = $accountUsername = $recoveryPublic = $wrapKey = $previousKey = $userKey = '';
   $accountHandle = NULL;
   $keyIndex = 0;
-  list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
+  $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
+  if (!$recoveryIsForbidden) list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
   $accountUsername = (string)($accountRecord['Username'] ?? '');
-  if (!$checkIsJudged) $RecoveryOutcome = 'unavailable';
+  if ($recoveryIsForbidden) $RecoveryOutcome = 'recovery-forbidden';
+  else if (!$checkIsJudged) $RecoveryOutcome = 'unavailable';
   else if ($checkOutcome !== '') $RecoveryOutcome = $checkOutcome;
   else if (!accountKeysAreUsable()) $RecoveryOutcome = 'unavailable';
   else {
@@ -1458,15 +1544,15 @@ function makeAccountRecoveryKey($signInKey, $accountPassword) {
       $noticeWasSent = sendAccountNotice($accountRecord, 'A recovery key was made for the files your account encrypts. Any recovery key made before it no longer opens them.'); }
     else warningEntry('A recovery key could not be made for '.$accountUsername.', because their encryption keys could not be read or written.'); }
   if ($RecoveryOutcome !== 'recovery-made') $RecoveryText = '';
-  $RecoveryIsJudged = (in_array($RecoveryOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-made'), TRUE) && ($RecoveryOutcome === 'recovery-made') === ($RecoveryText !== ''));
+  $RecoveryIsJudged = (in_array($RecoveryOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-made', 'recovery-forbidden'), TRUE) && ($RecoveryOutcome === 'recovery-made') === ($RecoveryText !== ''));
   if (function_exists('shredEncryptionBytes')) {
     shredEncryptionBytes($wrapKey);
     shredEncryptionBytes($previousKey);
     shredEncryptionBytes($userKey); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $RecoveryOutcome, $RecoveryText & $RecoveryIsJudged are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $checkIsJudged, $recordWasRead, $keysWereRead, $wrapWasMade, $previousWasMade, $recoveryWasMade, $keyWasOpened, $keysWereWritten, $noticeWasSent, $accountRecord,
-    $lockedRecord, $keyRecord, $keyEntry, $checkOutcome, $accountName, $accountUsername, $recoveryPublic, $wrapKey, $previousKey, $userKey, $accountHandle, $keyIndex, $signInKey, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $checkIsJudged, $recordWasRead, $keysWereRead, $wrapWasMade, $previousWasMade, $recoveryWasMade, $keyWasOpened, $keysWereWritten, $noticeWasSent, $recoveryIsForbidden,
+    $accountRecord, $lockedRecord, $keyRecord, $keyEntry, $checkOutcome, $accountName, $accountUsername, $recoveryPublic, $wrapKey, $previousKey, $userKey, $accountHandle, $keyIndex, $signInKey, $accountPassword);
   return array($RecoveryOutcome, $RecoveryText, $RecoveryIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -1476,23 +1562,26 @@ function makeAccountRecoveryKey($signInKey, $accountPassword) {
 // / how many keys were unlocked & a sanity check, in that order.
 // / recovery-unlocked means each locked key the recovery key's seal opened is wrapped under the password again, & the page's sign in
 // / keeps every key the password opens, so what they seal opens at once. A key a recovery key older than the account's unlocked is
-// / sealed for the account's recovery key as it is unlocked, so the recovery key its user keeps now opens every key the password opens. recovery-wrong means it unlocked none, because the recovery key
-// / was mistyped, is not one any locked key was sealed for, or no key is locked. Each is counted as a wrong password is, although a
-// / recovery key is far too long to be guessed. A notice goes to the account's address.
+// / sealed for the account's recovery key as it is unlocked, so the recovery key its user keeps now opens every key the password
+// / opens. recovery-wrong means it unlocked none, because the recovery key was mistyped, is not one any locked key was sealed for, or
+// / no key is locked. Each is counted as a wrong password is, although a recovery key is far too long to be guessed. A notice goes to
+// / the account's address. recovery-forbidden, from HRCloud3 v1.0.4, means --Recovery Keys-- forbids them, which is said first.
 // / Returns a sanity check, because it is longer than 35 lines.
 function unlockAccountKeys($signInKey, $recoveryText, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $UnlockOutcome = 'signed-out';
   $KeysUnlocked = 0;
-  $UnlockIsJudged = $checkIsJudged = $recoveryWasRead = $recordWasRead = $keysWereRead = $wrapWasMade = $keyWasOpened = $keysWereWritten = $ringWasKept = $noticeWasSent = FALSE;
+  $UnlockIsJudged = $checkIsJudged = $recoveryWasRead = $recordWasRead = $keysWereRead = $wrapWasMade = $keyWasOpened = $keysWereWritten = $ringWasKept = $noticeWasSent = $recoveryIsForbidden = FALSE;
   $accountRecord = $lockedRecord = $keyRecord = $keyEntry = $openKeys = array();
   $checkOutcome = $accountName = $accountUsername = $recoverySecret = $recoveryPublic = $wrapKey = $userKey = $keyId = $newSeal = '';
   $accountHandle = NULL;
   $keyIndex = 0;
-  list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
+  $recoveryIsForbidden = (recoveryKeyPolicy() === 'forbidden');
+  if (!$recoveryIsForbidden) list ($checkOutcome, $accountRecord, $accountName, $checkIsJudged) = checkKeyPassword($signInKey, $accountPassword);
   $accountUsername = (string)($accountRecord['Username'] ?? '');
-  if (!$checkIsJudged) $UnlockOutcome = 'unavailable';
+  if ($recoveryIsForbidden) $UnlockOutcome = 'recovery-forbidden';
+  else if (!$checkIsJudged) $UnlockOutcome = 'unavailable';
   else if ($checkOutcome !== '') $UnlockOutcome = $checkOutcome;
   else if (!accountKeysAreUsable()) $UnlockOutcome = 'unavailable';
   else {
@@ -1533,7 +1622,7 @@ function unlockAccountKeys($signInKey, $recoveryText, $accountPassword) {
       recordFailedAttempt('signin', requestAddress());
       logEntry('A recovery key that unlocks nothing was entered for '.$accountUsername.'.'); } }
   if ($UnlockOutcome !== 'recovery-unlocked') $KeysUnlocked = 0;
-  $UnlockIsJudged = (in_array($UnlockOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-wrong', 'recovery-unlocked'), TRUE) && ($UnlockOutcome === 'recovery-unlocked') === ($KeysUnlocked > 0));
+  $UnlockIsJudged = (in_array($UnlockOutcome, array('signed-out', 'too-many', 'credentials-wrong', 'unavailable', 'recovery-wrong', 'recovery-unlocked', 'recovery-forbidden'), TRUE) && ($UnlockOutcome === 'recovery-unlocked') === ($KeysUnlocked > 0));
   if (function_exists('shredEncryptionBytes')) {
     foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
     shredEncryptionBytes($recoverySecret);
@@ -1543,7 +1632,7 @@ function unlockAccountKeys($signInKey, $recoveryText, $accountPassword) {
   // / $UnlockOutcome, $KeysUnlocked & $UnlockIsJudged are not purged, because they are the return values.
   purgeSensitiveMemory($EnableMemoryProtection, $checkIsJudged, $recoveryWasRead, $recordWasRead, $keysWereRead, $wrapWasMade, $keyWasOpened, $keysWereWritten, $ringWasKept, $noticeWasSent, $accountRecord, $lockedRecord,
     $keyRecord, $keyEntry, $openKeys, $checkOutcome, $accountName, $accountUsername, $recoverySecret, $recoveryPublic, $wrapKey, $userKey, $keyId, $newSeal, $accountHandle, $keyIndex, $signInKey, $recoveryText,
-    $accountPassword);
+    $accountPassword, $recoveryIsForbidden);
   return array($UnlockOutcome, $KeysUnlocked, $UnlockIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -1586,8 +1675,9 @@ function signInAccount($accountUsername, $accountPassword) {
   global $EnableMemoryProtection;
   $SignInOutcome = 'credentials-wrong';
   $SignInKey = '';
-  $accountRecord = $lockedRecord = $openKeys = array();
+  $accountRecord = $lockedRecord = $openKeys = $keysBefore = $keysAfter = array();
   $accountAllowed = $addressAllowed = $accountWasFound = $passwordIsCorrect = $signInWasStarted = $recordWasRead = $keysWereKept = FALSE;
+  $keysWereReadBefore = $keysWereReadAfter = $recoveryWasLetGo = $noticeWasSent = FALSE;
   $accountName = $accountPath = $newHash = $newScheme = $keyId = $userKey = '';
   $accountHandle = NULL;
   $accountFailures = $addressFailures = 0;
@@ -1617,14 +1707,20 @@ function signInAccount($accountUsername, $accountPassword) {
         $lockedRecord['LastSignIn'] = time();
         if ($newHash !== '') list ($lockedRecord['PasswordHash'], $lockedRecord['PasswordScheme']) = array($newHash, $newScheme);
         // / The account's keys are opened with the password while the account is locked, from HRCloud3 v1.0.3, & the sign in keeps them.
+        // / Where recovery keys are forbidden, from HRCloud3 v1.0.4, whether one is held is read first, so its address is told it was
+        // / let go.
+        if ($signInWasStarted && recoveryKeyPolicy() === 'forbidden' && accountKeysAreUsable()) list ($keysWereReadBefore, $keysBefore) = readAccountKeys($accountName);
         if ($signInWasStarted) $openKeys = openAccountKeys($accountName, $accountPassword, (string)$accountUsername);
+        if ($keysWereReadBefore && (string)($keysBefore['Recovery'] ?? '') !== '') list ($keysWereReadAfter, $keysAfter) = readAccountKeys($accountName);
+        $recoveryWasLetGo = ($keysWereReadAfter && (string)($keysAfter['Recovery'] ?? '') === '');
         saveAuthenticationRecord($accountHandle, $lockedRecord); }
       else releaseAuthenticationRecord($accountHandle);
+      if ($recoveryWasLetGo) $noticeWasSent = sendAccountNotice($accountRecord, 'Recovery keys are turned off here, so the recovery key of your account was let go & no longer opens its files.');
       if (count($openKeys) > 0) $keysWereKept = keepSignInKeys($SignInKey, $openKeys);
       if (count($openKeys) > 0 && !$keysWereKept) warningEntry('The sign in of '.(string)$accountUsername.' could not keep their encryption keys, so what they keep at the user level cannot be read or written until they sign in again.');
       foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
       logEntry('The account '.(string)$accountUsername.' signed in.'); } }
-  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey);
+  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $accountAllowed, $addressAllowed, $accountWasFound, $passwordIsCorrect, $signInWasStarted, $recordWasRead, $accountName, $accountPath, $newHash, $newScheme, $accountHandle, $accountFailures, $addressFailures, $accountUsername, $accountPassword);
   return array($SignInOutcome, $SignInKey); }
@@ -2023,6 +2119,7 @@ function accountFolderPath($accountRecord) {
 // / & the first two take the password the account has now, so a page left signed in cannot change either alone.
 // / recovery-make & recovery-unlock make a recovery key for a signed in user's encryption keys & unlock their locked keys with one,
 // / from HRCloud3 v1.0.3. Each takes the page's key & the password, & the reply to recovery-make carries the recovery key, this once.
+// / Each answers recovery-forbidden where --Recovery Keys-- forbids them, from HRCloud3 v1.0.4, whatever else it was sent.
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
@@ -2085,12 +2182,14 @@ function answerAuthenticationAction($authenticationAction) {
       list ($actionOutcome, $outcomeIsJudged) = confirmAddressChange($presentedKey, $accountCode); } }
   else if ($authenticationAction === 'recovery-make') {
     if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (recoveryKeyPolicy() === 'forbidden') $actionOutcome = 'recovery-forbidden';
     else if (!$passwordIsUsable) $actionOutcome = 'credentials-wrong';
     else {
       $changeWasTried = TRUE;
       list ($actionOutcome, $recoveryText, $outcomeIsJudged) = makeAccountRecoveryKey($presentedKey, $accountPassword); } }
   else if ($authenticationAction === 'recovery-unlock') {
     if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (recoveryKeyPolicy() === 'forbidden') $actionOutcome = 'recovery-forbidden';
     else if (!$passwordIsUsable) $actionOutcome = 'credentials-wrong';
     else if (!$recoveryIsUsable) $actionOutcome = 'recovery-wrong';
     else {
@@ -2161,6 +2260,8 @@ function sendOpenerPolicy() {
 // / It holds UserKeys, whether the user has or may be given an encryption key of their own, HasRecoveryKey & LockedKeys, how many of
 // / their keys a password reset left locked, from HRCloud3 v1.0.3, & $SignedInAccount names their keys & the locked ones, as KeyIds &
 // / LockedKeys, & says whether they could be read, as KeysWereRead.
+// / It holds RecoveryKeys, which recovery keys an administrator allows, from HRCloud3 v1.0.4, & $SignedInAccount says whether the user
+// / holds one, as HasRecoveryKey, because the Storage Core seals nothing with their key until they do where one is required.
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
 // / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why.
@@ -2180,7 +2281,8 @@ function adoptAuthenticationIdentity() {
     'AllowAnonymous' => $authenticationSettings['AllowAnonymous'], 'AllowRegistration' => $authenticationSettings['AllowRegistration'], 'RequireConfirmation' => $authenticationSettings['RequireConfirmation'],
     'EmailAvailable' => (emailCoreIsLoaded() && $emailIsAvailable), 'MinimumPasswordLength' => $authenticationSettings['MinimumPasswordLength'],
     'KeyLifetime' => $authenticationSettings['KeyLifetime'], 'ExchangeInterval' => $authenticationSettings['ExchangeInterval'],
-    'FileLifetimes' => accountFileLifetimes(), 'FileLifetime' => 0, 'Address' => '', 'UserKeys' => FALSE, 'HasRecoveryKey' => FALSE, 'LockedKeys' => 0);
+    'FileLifetimes' => accountFileLifetimes(), 'FileLifetime' => 0, 'Address' => '', 'UserKeys' => FALSE, 'HasRecoveryKey' => FALSE, 'LockedKeys' => 0,
+    'RecoveryKeys' => $authenticationSettings['RecoveryKeys']);
   if ($authenticationSettings['Enabled'] && !$RunningFromCLI && (string)$CurrentUser === (string)$ApacheUser) {
     if (!sendOpenerPolicy()) warningEntry('This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers. A page of another site could reach the key a signed in tab holds.');
     list ($saltIsReady, $accountsSalt) = accountsSalt();
@@ -2208,8 +2310,9 @@ function adoptAuthenticationIdentity() {
         list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
         list ($keyIds, $lockedIds) = accountKeyIds($keyRecord);
         list ($SignedInAccount['KeyIds'], $SignedInAccount['LockedKeys'], $SignedInAccount['KeysWereRead']) = array($keyIds, $lockedIds, $keysWereRead);
+        $SignedInAccount['HasRecoveryKey'] = ($keysWereRead && (string)$keyRecord['Recovery'] !== '');
         $EnginePageState['UserKeys'] = (count($keyIds) > 0 or accountKeysAreOffered());
-        list ($EnginePageState['HasRecoveryKey'], $EnginePageState['LockedKeys']) = array(((string)$keyRecord['Recovery'] !== ''), count($lockedIds)); }
+        list ($EnginePageState['HasRecoveryKey'], $EnginePageState['LockedKeys']) = array($SignedInAccount['HasRecoveryKey'], count($lockedIds)); }
       if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
       else if (!$EnginePageState['SignedIn'] && !$authenticationSettings['AllowAnonymous']) list ($EnginePageState['Page'], $EngineAnswer) = array('signin', 'page');
       if (!$accountsAreAvailable && !$authenticationSettings['AllowAnonymous']) errorEntry('A visitor must sign in & nobody can, because the accounts folder or the users folder is missing or cannot be written. Run -fp as root!', 43000, FALSE); } }
@@ -2239,7 +2342,8 @@ function adoptWorkerIdentity($accountName) {
     if ($accountWasRead && empty($accountRecord['Disabled'])) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
     if (!$folderIsReady) warningEntry('A workflow worker was handed an account that is gone or disabled or has no folder, so it acts for nobody.');
     else {
-      $SignedInAccount = array('Name' => (string)$accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => '', 'KeyIds' => array(), 'LockedKeys' => array(), 'KeysWereRead' => FALSE);
+      $SignedInAccount = array('Name' => (string)$accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => '', 'KeyIds' => array(), 'LockedKeys' => array(), 'KeysWereRead' => FALSE,
+        'HasRecoveryKey' => FALSE);
       $SignedInFolder = $folderPath;
       $IdentityWasAdopted = TRUE;
       logEntry('A workflow worker acts for '.$SignedInAccount['Username'].'.'); } }

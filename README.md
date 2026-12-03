@@ -1,14 +1,37 @@
-# HRCloud3
+<p align="center">
+  <img src="Documentation/Logos/HRCloud3_banner.png" alt="HRCloud3" width="520">
+</p>
 
-A home-hosted cloud storage platform, built on the [HRProprietary Engine](https://github.com/zelon88/HRProprietary).
+<h3 align="center">A cloud of your own, on a server of your own.<br>Encrypted with your own key, where you want it.</h3>
 
-HRCloud3 is the successor to [HRCloud2](https://github.com/zelon88/HRCloud2). It is being rebuilt from scratch. It installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, an empty App Launcher, Files & settings.
+<p align="center">
+  A home-hosted cloud storage platform for Linux, built on the <a href="https://github.com/zelon88/HRProprietary">HRProprietary Engine</a>.<br>
+  The successor to <a href="https://github.com/zelon88/HRCloud2">HRCloud2</a>, rebuilt from scratch.
+</p>
 
-No cookies. No databases. No third party connections. No analytics.
+<p align="center">
+  No cookies &nbsp;&middot;&nbsp; No databases &nbsp;&middot;&nbsp; No third party connections &nbsp;&middot;&nbsp; No analytics &nbsp;&middot;&nbsp; No exceptions
+</p>
 
-## Where The Rebuild Stands
+<p align="center">
+  <a href="#-installing"><strong>Install</strong></a> &middot;
+  <a href="#-where-the-rebuild-stands">What's New</a> &middot;
+  <a href="Documentation/ABOUT_ENCRYPTION.txt">Encryption</a> &middot;
+  <a href="#-documentation">Documentation</a>
+</p>
 
-v1.0.3 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+---
+
+HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, an empty App Launcher, Files & settings.
+
+## 🧭 Where The Rebuild Stands
+
+v1.0.4 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.0.4 added:
+- A choice for each user. Give a personal library an `EncryptionUpTo`, & each user may raise their own space in it from the library's `Encryption` up to that level, in Settings. What the space already holds is encrypted to the new level the next time they open it. A level lowered changes only what is added after, & nothing is ever kept less encrypted than it was.
+- `--Recovery Keys--`, which says whether users may make a recovery key. `offered` is the default. `required` keeps nothing encrypted with a user's own key until they have made one, & says so on their pages. `forbidden` makes none, & lets go of every recovery key as its user next signs in, so a password reset loses what that user's key encrypts.
+- `-fp` exits with a status of 1 where it leaves the install secret, or a data key the installation needs, unsettled.
 
 What v1.0.3 added:
 - Encryption at rest at the user level, for a personal library. Set its `Encryption` to `user` & every file it is given is sealed with its user's own key, which only their sign in holds, so a copy of the data location & the installation together opens none of it.
@@ -38,21 +61,24 @@ What v0.9.9 added:
 - Changing your own password or email address while signed in.
 - With verbose logging on, every page logs exactly which files, at which versions, it was built from.
 
-What the Engine already gives it:
+The prototype that held this repository until v0.9.7 is retired. Its notes are kept in `Documentation/CHANGELOG.txt`.
+
+## ⚙️ What the Engine Already Gives It
+
 - Accounts with no cookies & no database, email confirmation, account recovery & limits on attempts.
 - A folder of their own for every signed in user, outside the web root.
 - An installer, a repair command, self updating, a dependency manifest, sandboxing & logging.
 
-What is planned, roughly in this order:
-- Choosing, for each library, whether it is encrypted with each user's own key.
+## 🗺️ What Is Planned
+
+Roughly in this order:
+- Encrypting the names of files, as well as what they hold.
 - Compression with a dictionary of each user's own.
 - The rest of the web interface: administration.
 - An App Launcher for sandboxed apps, & first party apps such as Notes & HRAI.
 - Sharing, friends & teams.
 
-The prototype that held this repository until v0.9.7 is retired. Its notes are kept in `Documentation/CHANGELOG.txt`.
-
-## Installing
+## 📦 Installing
 
 HRCloud3 runs on Linux with Apache & PHP, & installs as every application on the HRProprietary Engine does. Unpack a release into `/var/www/html/HRProprietary/HRCloud3`, then from there:
 
@@ -72,6 +98,8 @@ sudo php cloudCore.php --account --list
 
 Libraries are listed in `Resources/config.php` under `--Libraries--`. By default there is a personal library, Drive, & a shared one, Shared, both kept in the data location. `-v` names each library & whether it can be used.
 
+### 🔐 Keeping a Library Encrypted
+
 To keep a library encrypted, set its `Encryption` to `install`, & encrypt what it already holds:
 
 ```
@@ -80,7 +108,15 @@ sudo php cloudCore.php --storage --encrypt
 
 `-fp` makes the data key in `/DATA/HRCloud3/Secrets`. Nothing an encrypted library holds can be read without it, so back it up with the libraries & keep the copy apart from them. A library kept in the data location shares a disk with the key, & `-v` says so. `Documentation/ABOUT_ENCRYPTION.txt` says what encryption at the install level protects, & what it does not.
 
-To keep a personal library encrypted with each user's own key, set its `Encryption` to `user`. Each user is given a key the next time they sign in, & their page seals what the library already held with it while they have the library open. `--storage --encrypt` encrypts with the data key whatever a user has not opened yet. A user who forgets their password loses what their key sealed unless they made a recovery key, so tell your users to make one in Settings. Back up `/DATA/HRCloud3/Accounts` with the libraries, because each user's key is kept there, wrapped.
+To keep a personal library encrypted with each user's own key, set its `Encryption` to `user`. Each user is given a key the next time they sign in, & their page seals what the library already held with it while they have the library open. `--storage --encrypt` encrypts with the data key whatever a user has not opened yet. A user who forgets their password loses what their key sealed unless they made a recovery key, so tell your users to make one in Settings, or set `--Recovery Keys--` to `required`. Back up `/DATA/HRCloud3/Accounts` with the libraries, because each user's key is kept there, wrapped.
+
+To let each user choose, give a personal library an `EncryptionUpTo` above its `Encryption`. This keeps Drive unencrypted unless a user raises it:
+
+```
+'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),
+```
+
+### ⬆️ Upgrading
 
 To upgrade an installation, unpack the new release into its application folder, `/DATA/HRCloud3/Application`. A release holds no `config.php`, so yours is kept. Then:
 
@@ -89,24 +125,39 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php --config --repair
 sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 ```
 
-`--config --repair` adds any setting the release needs & keeps every value you set, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults, & is refused where it drops code, as v1.0.1 drops `Resources/ScanCore`. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults, & is refused where it drops code, as v1.0.1 drops `Resources/ScanCore`. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
 
-## Documentation
+## 📚 Documentation
 
-- `Documentation/CHANGELOG.txt` lists every change, newest first.
-- `Documentation/ABOUT_AUTHENTICATION.txt` describes accounts.
-- `Documentation/CREATING_INTERFACES.txt` describes HRCloud3's interfaces & how to make one.
-- `Documentation/ABOUT_PAGES.txt` describes how the Engine's Page Core builds a page.
-- `Documentation/ABOUT_STORAGE.txt` describes libraries, the Files page & the trash.
-- `Documentation/ABOUT_ENCRYPTION.txt` describes encrypted libraries, the data key, each user's own key, recovery keys & what they protect.
-- `Documentation/ABOUT_ENGINE_CONTRACT.txt` describes what HRCloud3 supplies to the Engine.
-- `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records every change HRCloud3 makes to its copy of the Engine.
-- `Documentation/ERROR_DESCRIPTIONS.txt` describes every warning & numbered error.
+| Document | What it covers |
+| --- | --- |
+| [`CHANGELOG.txt`](Documentation/CHANGELOG.txt) | Every change, newest first. |
+| [`ABOUT_AUTHENTICATION.txt`](Documentation/ABOUT_AUTHENTICATION.txt) | Accounts, each user's own key & recovery keys. |
+| [`ABOUT_STORAGE.txt`](Documentation/ABOUT_STORAGE.txt) | Libraries, the Files page & the trash. |
+| [`ABOUT_ENCRYPTION.txt`](Documentation/ABOUT_ENCRYPTION.txt) | Encrypted libraries, the data key, each user's own key & choice, recovery keys & what they protect. |
+| [`CREATING_INTERFACES.txt`](Documentation/CREATING_INTERFACES.txt) | HRCloud3's interfaces & how to make one. |
+| [`ABOUT_PAGES.txt`](Documentation/ABOUT_PAGES.txt) | How the Engine's Page Core builds a page. |
+| [`ABOUT_ENGINE_CONTRACT.txt`](Documentation/ABOUT_ENGINE_CONTRACT.txt) | What HRCloud3 supplies to the Engine. |
+| [`ENGINE_RECONCILIATION_HRCLOUD3.txt`](Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt) | Every change HRCloud3 makes to its copy of the Engine. |
+| [`ERROR_DESCRIPTIONS.txt`](Documentation/ERROR_DESCRIPTIONS.txt) | Every warning & numbered error, its cause & its fix. |
 
-## License
+## 🏗️ Built on HRProprietary
 
-GNU GPLv3. See `LICENSE`.
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/zelon88/HRProprietary"><img src="Documentation/Logos/HRProprietary_banner.png" alt="HRProprietary" height="64"></a><br>
+      <sub>The engine HRCloud3 runs on. Its installer, sandbox, accounts, libraries & encryption are the Engine's.</sub>
+    </td>
+  </tr>
+</table>
 
-<3 Open-Source
+## 📜 License
 
-[HRCloud3](https://github.com/zelon88/HRCloud3) by [HonestRepair](https://www.HonestRepair.net)
+GNU GPLv3. See `LICENSE`. Copyright Justin Grimes, [www.github.com/zelon88](https://www.github.com/zelon88).
+
+<p align="center">
+  <img src="Documentation/Logos/HRCloud3_square.png" alt="HRCloud3" width="96"><br>
+  <a href="https://github.com/zelon88/HRCloud3">HRCloud3</a> by <a href="https://www.HonestRepair.net">HonestRepair</a><br>
+  <sub>&lt;3 Open-Source</sub>
+</p>

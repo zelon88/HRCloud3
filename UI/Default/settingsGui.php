@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.3.
+// / v1.0.4.
 // / The settings page: the signed in user's account, & the interface, language & color they see.
 // / The Engine's file lifetime is not offered, because HRCloud3 keeps a user's files until the user deletes them.
 // / Each account form names the Engine's action in data-hrc3-action, & HRC3-Functions.js sends it with the page's key & says what the
@@ -20,6 +20,10 @@
 // / A user's own encryption key has a card of its own, from v1.0.3, drawn where they have a key or a library here is at the user level.
 // / It makes a recovery key, which the Engine hands back once & HRC3-Functions.js shows in the box below the form, & unlocks the keys a
 // / password reset locked, where any are.
+// / From v1.0.4 the card says what the administrator's --Recovery Keys-- means for the user. Where it is required & they have none, it
+// / says so above the form, & where it is forbidden, it draws neither form & says what a reset loses. A card of its own, drawn hidden,
+// / lets the user choose how each library that offers a choice keeps their files. HRC3-Functions.js asks the libraries, & draws a
+// / choice for each that offers more than one level, in the words this page hands it, & shows the card only where there is one.
 // / It reads $PageData, $PageChoices, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -46,6 +50,8 @@ $settingsHasChoices = (count((array)($PageChoices['Interfaces'] ?? array())) > 1
 $settingsKeys = !empty($settingsState['UserKeys']);
 $settingsRecovery = !empty($settingsState['HasRecoveryKey']);
 $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
+$settingsPolicy = in_array((string)($settingsState['RecoveryKeys'] ?? ''), array('offered', 'required', 'forbidden'), TRUE) ? (string)$settingsState['RecoveryKeys'] : 'offered';
+$settingsLevel = '';
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main' id='hrc3Main'>
@@ -94,10 +100,21 @@ $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
         <p class='hrc3-note'><?php echo htmlspecialchars($TextNoEmail, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php } ?>
       </section>
+      <section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='<?php echo ($settingsPolicy === 'required' && !$settingsRecovery) ? '1' : '0'; ?>'<?php foreach ((array)$TextLevelNames as $settingsLevel => $settingsName) { ?> data-hrc3-level-<?php echo htmlspecialchars((string)$settingsLevel, ENT_QUOTES, 'UTF-8'); ?>='<?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?>'<?php } ?> hidden>
+        <h2 id='hrc3LevelsHeading'><?php echo htmlspecialchars($TextLevelsHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
+        <p class='hrc3-note'><?php echo htmlspecialchars($TextLevelsNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        <div id='hrc3Levels'></div>
+      </section>
       <?php if ($settingsKeys) { ?>
       <section class='hrc3-card' aria-labelledby='hrc3KeysHeading'>
         <h2 id='hrc3KeysHeading'><?php echo htmlspecialchars($TextKeysHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
         <p class='hrc3-note'><?php echo htmlspecialchars($TextKeysNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if ($settingsPolicy === 'forbidden') { ?>
+        <p class='hrc3-warning' id='hrc3RecoveryForbidden'><?php echo htmlspecialchars($TextRecoveryForbidden, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if ($settingsLocked) { ?>
+        <p class='hrc3-warning' id='hrc3LockedKeys'><?php echo htmlspecialchars($TextLockedForGood, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php } ?>
+        <?php } else { ?>
         <?php if ($settingsLocked) { ?>
         <p class='hrc3-warning' id='hrc3LockedKeys'><?php echo htmlspecialchars($TextLockedKeys, ENT_QUOTES, 'UTF-8'); ?></p>
         <form class='hrc3-form' data-hrc3-action='recovery-unlock' action='cloudCore.php' method='post' id='hrc3UnlockForm'>
@@ -108,6 +125,9 @@ $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
         </form>
         <?php } ?>
         <p id='hrc3RecoveryState'><?php echo htmlspecialchars(($settingsRecovery ? $TextRecoveryHeld : $TextRecoveryNone), ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if ($settingsPolicy === 'required' && !$settingsRecovery) { ?>
+        <p class='hrc3-warning' id='hrc3RecoveryRequired'><?php echo htmlspecialchars($TextRecoveryRequired, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php } ?>
         <form class='hrc3-form' data-hrc3-action='recovery-make' action='cloudCore.php' method='post'>
           <label><?php echo htmlspecialchars($TextCurrentPassword, ENT_QUOTES, 'UTF-8'); ?><input type='password' name='SignInPassword' autocomplete='current-password' maxlength='1024' required></label>
           <button type='submit' class='hrc3-button' data-hrc3-again='<?php echo htmlspecialchars($TextMakeNewRecoveryButton, ENT_QUOTES, 'UTF-8'); ?>'><?php echo htmlspecialchars(($settingsRecovery ? $TextMakeNewRecoveryButton : $TextMakeRecoveryButton), ENT_QUOTES, 'UTF-8'); ?></button>
@@ -117,6 +137,7 @@ $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
           <p class='hrc3-recovery-key' id='hrc3RecoveryKey' dir='ltr' translate='no'></p>
           <p class='hrc3-note'><?php echo htmlspecialchars($TextRecoveryKeyShown, ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
+        <?php } ?>
       </section>
       <?php } ?>
       <?php } ?>
@@ -168,6 +189,6 @@ $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
 <?php
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
-$settingsState = $settingsSignedIn = $settingsMinimum = $settingsChoice = $settingsName = $settingsHasChoices = $settingsKeys = $settingsRecovery = $settingsLocked = NULL;
-unset($settingsState, $settingsSignedIn, $settingsMinimum, $settingsChoice, $settingsName, $settingsHasChoices, $settingsKeys, $settingsRecovery, $settingsLocked);
+$settingsState = $settingsSignedIn = $settingsMinimum = $settingsChoice = $settingsName = $settingsHasChoices = $settingsKeys = $settingsRecovery = $settingsLocked = $settingsPolicy = $settingsLevel = NULL;
+unset($settingsState, $settingsSignedIn, $settingsMinimum, $settingsChoice, $settingsName, $settingsHasChoices, $settingsKeys, $settingsRecovery, $settingsLocked, $settingsPolicy, $settingsLevel);
 ?>
