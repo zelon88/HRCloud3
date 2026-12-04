@@ -250,7 +250,8 @@ AN ADMINISTRATOR SAYS WHETHER RECOVERY KEYS ARE MADE, from HRCloud3 v1.0.4, with
              is checked or counted. A recovery key the account held, & every seal of its keys made for
              it, are let go as its user next signs in, which is a warning, & a notice is emailed to
              the account's address. A reset then lets go of every seal with the wraps, so its keys are
-             locked for good.
+             locked for good. Nothing else lets one go, from HRCloud3 v1.0.5 as before, so forbidden
+             set by mistake costs a recovery key only to those who sign in before it is put right.
 Any other value is offered, with a warning once in a process. readRecoveryKeySetting() reads it, &
 logs nothing, recoveryKeyPolicy() warns where it is wrong, & describeRecoveryKeys() says it for -v.
 

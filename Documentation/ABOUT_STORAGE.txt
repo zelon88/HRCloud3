@@ -252,6 +252,9 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            space is at the user level, or from HRCloud3 v1.0.4 the install level,
                                                            & holds what its level does not encrypt yet. Held says why nothing may
                                                            be written at its level, from HRCloud3 v1.0.4, & is empty where it may.
+                                                           From HRCloud3 v1.0.5 a plain file the folder holds that the walk would
+                                                           encrypt lets a space recorded as converted Convert again, & is a
+                                                           warning, because another program put it there. See ABOUT_ENCRYPTION.txt.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent

@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.0.4. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.0.5. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -23,6 +23,8 @@
 // recovery key unlocking them, & it opens each key with sodium alone, as ABOUT_ENCRYPTION.txt describes it. From v1.0.4 it lets the users
 // of Drive raise it, & bob raises his space to the install level & then the user level, as his page converts what it holds, & lowers it
 // again, & it sets --Recovery Keys-- to required, forbidden & a value that is none of the three, as a user & -v see each, & -fp's exit status.
+// From v1.0.5 it puts a plain file in bob's space as another program would, for a listing to find, & reads the name each settings form
+// that asks for a password carries.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -1132,6 +1134,14 @@ check('settings draws the card a choice of level is drawn in, hidden until its s
   strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' hidden>") !== FALSE
   && strpos($page, "<div id='hrc3Levels'></div>") !== FALSE && strpos($page, 'hrc3RecoveryRequired') === FALSE && strpos($page, 'hrc3RecoveryForbidden') === FALSE
   && strpos($page, "data-hrc3-action='recovery-make'") !== FALSE && $complaint === '' && !phpComplained($page), $page);
+// From v1.0.5 each form that asks for a password names the account first, in a field drawn hidden that has no name, so nothing sends it.
+preg_match_all('/<form [^>]*>.*?<\/form>/s', $page, $settingsForms);
+$passwordForms = $namedForms = 0;
+foreach ($settingsForms[0] as $settingsForm) if (strpos($settingsForm, "type='password'") !== FALSE) {
+  $passwordForms++;
+  if (preg_match("/^<form [^>]*>\\s*<input type='text' autocomplete='username' value='bob' hidden>\\s*<label>/", $settingsForm) === 1) $namedForms++; }
+check('each settings form that asks for a password names the account first, in a field drawn hidden that has no name, & no other form does',
+  $passwordForms === 3 && $namedForms === 3 && substr_count($page, "autocomplete='username'") === 3 && count($settingsForms[0]) > $passwordForms, $page);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'files', 'SignInKey' => keyFor('bob')));
 check('the Files page hands its script the words for encrypting a space raised to the install level, & for writes held for a recovery key',
   strpos($page, '"convertingInstall":{"one":"Encrypting your older files.') !== FALSE && strpos($page, '"convertedInstall":{"one":"') !== FALSE
@@ -1163,6 +1173,26 @@ list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageActio
 check('raised to the user level, his page seals with his own key every file the data key encrypted, & a download is as it was', field($reply, 'Outcome') === 'level-set'
   && field($reply, 'Level') === 'user' && field($userReplies[0], 'More') === FALSE && array_unique(array_values($driveAtUser)) === array($newKeyId) && $getPage === $firstDriveText
   && (string)@file_get_contents($bobSpace.'/Encryption') === 'KeyId '.$newKeyId."\n", json_encode(array($userReplies, $driveAtUser)));
+// From v1.0.5 a plain file another program puts in his space, as a backup restored over it would, is found as he lists its folder, which
+// the log says, & his page seals it with his key as it converts the space again.
+$restoredPath = mustBeInstallFolder($bobSpace.'/Files/restored by hand.txt');
+rewriteInstalled($restoredPath, 'restored over the space by another program');
+chown($restoredPath, 'www-data');
+chmod($restoredPath, 0600);
+$recordBeforeFound = file_exists($bobSpace.'/Conversion');
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $foundReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+$recordAfterFound = file_exists($bobSpace.'/Conversion');
+$foundReplies = convertFor('bob', 'Drive');
+list ($getStatus, $getHeaders, $restoredPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Drive', 'StorageName' => 'restored by hand.txt'));
+list ($listStatus, $listHeaders, $settledPage, $listComplaint, $settledReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
+check('a plain file put in his space by another program is found as he lists its folder, which the log says, & his page seals it with his key as it converts the space again',
+  $recordBeforeFound === TRUE && field($foundReply, 'Convert') === TRUE && in_array('restored by hand.txt', entryNames($foundReply), TRUE) && $recordAfterFound === FALSE
+  && field($foundReplies[0], 'Outcome') === 'converted' && field($foundReplies[0], 'More') === FALSE && sealedWith($restoredPath) === $newKeyId
+  && $restoredPage === 'restored over the space by another program' && field($settledReply, 'Convert') === FALSE && file_exists($bobSpace.'/Conversion')
+  && webLogSays(array('A file that is not encrypted was found in a space of the library Drive, which was recorded as encrypted at the user level, so the record was let go & its user\'s page encrypts the space again.'))
+  && strpos(webLogLinesWith('A file that is not encrypted was found in a space of the library Drive'), 'WARNING!!! ') === 0,
+  json_encode(array($recordBeforeFound, $recordAfterFound, sealedWith($restoredPath), $newKeyId, $getStatus, $restoredPage, file_exists($bobSpace.'/Conversion'), $foundReplies))
+  .$listPage.$settledPage.webLogLinesWith('was found in a space'));
 // & lowered to none, what he adds after is kept as it was given, & nothing already there is kept less encrypted.
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'none'));
 list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive'), array(array('after-none.txt', 'added at none')));

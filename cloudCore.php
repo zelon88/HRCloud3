@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.0.4.
+// / v1.0.5.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -47,7 +47,8 @@
 // / An application that keeps its users' files in libraries pins the Storage Core, as $RequiredStorageCoreVersion, from v1.0.0.
 // / One that keeps a library's files encrypted pins the Encryption Core too, as $RequiredEncryptionCoreVersion, from v1.0.2, & from v1.0.3
 // / the Authentication Core it pins keeps each user's own key, for a library at the user level. From v1.0.4 a user may raise their own
-// / space in a library as far as its EncryptionUpTo lets them, & --Recovery Keys-- says whether they may make a recovery key.
+// / space in a library as far as its EncryptionUpTo lets them, & --Recovery Keys-- says whether they may make a recovery key. From
+// / v1.0.5 a listing that finds a plain file in a space recorded as converted has its user's page convert the space again.
 // / A pin ending ur names an Engine component HRCloud3 changed, which Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt says how.
 function verifyInstallation() {
   // / Set variables.
@@ -58,7 +59,7 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.0.4';
+  $HRCloud3Version = 'v1.0.5';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
@@ -92,7 +93,7 @@ function verifyInstallation() {
   $RequiredEncryptionCoreVersion = 'v5.0.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.0.4';
+  $RequiredInterfaceVersion = 'v1.0.5';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
   $RequiredLanguageVersion = 'v1.0.4';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');

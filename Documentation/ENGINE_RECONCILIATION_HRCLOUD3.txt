@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.4.
+v1.0.5.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3 & v1.0.4 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3, v1.0.4 & v1.0.5 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,11 +92,52 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.0.4 changes the Engine to let each user raise their own space, to add an administrator's choice of recovery keys,
-& to make -fp's exit status say what it left unsettled, & fixes the keys a sign in keeps, as entered first below.
-v1.0.3 changes it to add encryption at rest at the user level, with recovery, entered after. v1.0.2 changes it to add
-encryption at rest at the install level, entered after that. v1.0.1 changed nothing.
+v1.0.5 changes the Engine so a listing finds a plain file put in a space recorded as converted, as entered first below.
+v1.0.4 changes it to let each user raise their own space, to add an administrator's choice of recovery keys, & to make
+-fp's exit status say what it left unsettled, & fixes the keys a sign in keeps, entered after. v1.0.3 changes it to add
+encryption at rest at the user level, with recovery, entered after that, & v1.0.2 to add encryption at rest at the
+install level, entered last. v1.0.1 changed nothing.
 Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+A PLAIN FILE A LISTING FINDS. NEW IN v1.0.5. Resources/Engine/Cores/storageCore.php, v5.0.0ur.
+  What. listStorageFolder() hands back a fifth element, whether it listed a plain file with one name that the walk
+  converting its space would encrypt. Only a personal space at the install or the user level whose records of keys were
+  read says so, of a folder walkReachesStorageFolder() says the walk reaches, which is one whose every folder from the
+  space's Files down is on the Files' disk. Only a file describeStoredFile() found no key for is opened again, by
+  storedFileState(), which opens it as encryptStoredFile() does & judges it as classifyEncryptedFile() does, & the
+  first such file is enough. Where the space's Conversion record says it is done & its writes are not held, the list
+  action lets the record go with forgetConversionForUnsealed(), which warns, so the listing answers Convert & the page
+  walks the space again from the top. A record that cannot be let go is a warning that names the folder the web server
+  account must be able to write, & the listing answers as it did. listStorageFolder()'s arguments are unchanged, & a
+  caller that takes four elements reads what it read before. New storedFileState(), walkReachesStorageFolder() &
+  forgetConversionForUnsealed().
+  Why. Justin asked for it on 12/03/2026, open since v1.0.4: nothing HRCloud3 writes leaves a plain file in a space
+  recorded as converted, so a file another program put there, as a backup restored over the space would, stayed plain
+  until --storage --encrypt ran, however often its user opened the folder. A file the walk passes over for good, one
+  with a second name, a damaged one & one in a folder on another disk, is never counted, so a space is never walked
+  again & again for what the walk leaves as it is. A space whose records of keys cannot be read says nothing, because
+  every file in it would read as plain, & so does one whose writes are held, which asks for no conversion.
+  The reference application. HRConvert2 offers no libraries, & nothing it does changes.
+
+The Engine's documents, in v1.0.5.
+  ABOUT_ENCRYPTION.txt describes the listing, under --Encrypting What A Library Holds--, & says under --Recovery Keys--
+  that nothing but a sign in or a reset lets a forbidden recovery key go, & why nothing sweeps them, which Justin
+  decided on 12/03/2026. ABOUT_AUTHENTICATION.txt says the same of forbidden. ABOUT_STORAGE.txt says what a listing's
+  Convert means from v1.0.5. ERROR_DESCRIPTIONS.txt documents both new warnings.
+
+Seen working, in v1.0.5.
+  test_storage-cli.php, 207 checks, lets a space's record go where a listing finds a plain file, at the install & the user
+  level, once, & converts the space again, looks only in the folder listed, & lets nothing go for a file with a second
+  name, a damaged file, a folder on another disk, writes held, records of keys that cannot be read, a space at none or a
+  shared library, & warns where the record cannot be let go. Of 32 faults planted in what the Storage Core does from
+  v1.0.5, 30 failed its first draft, the 31st has a check of its own now, & the last changed only a warning's final
+  character, which a check that finds text in the log cannot see. Reading the change before the suite was written found
+  two faults it would have made, both fixed before it was released: a space whose records of keys could not be read would
+  have read every file in it as plain & had its record let go, & a folder on another disk, which the walk passes over,
+  would have had its space walked again at every listing. test_hrcloud3-cli.php, 209 checks, finds a plain file put in a
+  space at the user level through php-cgi as the web server account, & its page seals it. A browser finds one at the
+  install & the user level & encrypts it, 93 & 121 of as many, & every page validates. A v1.0.4 installation upgraded as
+  README.md says keeps its config.php exactly as it was, & its first listing finds a plain file v1.0.4 never found, 9 of 9.
 
 A LEVEL EACH USER CHOOSES. NEW IN v1.0.4. Resources/Engine/Cores/storageCore.php, v5.0.0ur.
   What. A personal library may name an EncryptionUpTo, none, install or user, above its Encryption, which is then the

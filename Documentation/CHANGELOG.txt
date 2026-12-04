@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.4.
+v1.0.5.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,20 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/03/2026
+v1.0.5 - A listing finds a plain file put in an encrypted space.
+
+-v1.0.5.
+-A listing that finds a plain file in a space recorded as converted lets the record go, so its user's page encrypts the space again. It is a warning.
+-A file the walk passes over, one with a second name, a damaged one or one in a folder on another disk, never lets the record go.
+-Nothing is let go while a space's writes are held, or where its records of keys cannot be read.
+-Each Settings form that asks for a password carries the account's name in a hidden field it never sends, for browsers & password managers.
+-Storage Core changed, & stays v5.0.0ur.
+-Interface v1.0.5. The English language pack is unchanged & stays v1.0.4, so a pack made for v1.0.4 still matches.
+-The new warnings are documented. The documents say nothing sweeps a forbidden recovery key, which goes only at a sign in or a reset.
+-test_storage-cli.php & test_hrcloud3-cli.php cover the listing, & test_hrcloud3-cli.php the hidden fields.
 
 --------------------
 COMMIT 12/03/2026

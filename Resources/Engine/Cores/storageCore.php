@@ -699,6 +699,35 @@ function storedKeyIsLocked($storageSpace, $keyId) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say what a stored file is, as the walk that converts its space judges it, from HRCloud3 v1.0.5.
+// / Accepts the file's path & the identifiers of the keys its library & its space record. Returns what it is, plain, encrypted or
+// / damaged, as classifyEncryptedFile() says, or empty where it is not a file that can be opened & compared with its name, or the
+// / Encryption Core cannot be loaded to judge it. It is opened as encryptStoredFile() opens it, so a file the walk could not open is
+// / never said to be plain. Where neither records a key, nothing there is encrypted, so an open file is plain without being read.
+// / Nothing is decrypted, so no key is needed.
+function storedFileState($filePath, $knownKeyIds) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileState = '';
+  $fileHandle = NULL;
+  $fileIsOpen = FALSE;
+  $encryptionHeader = array();
+  // / Each status is what lstat & fstat hand back, which is FALSE until a file is found & opened.
+  $fileStatus = $handleStatus = FALSE;
+  $fileStatus = @lstat((string)$filePath);
+  if (is_array($fileStatus) && ((int)$fileStatus['mode'] & 0170000) === 0100000) $fileHandle = @fopen((string)$filePath, 'rb');
+  if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);
+  $fileIsOpen = (is_array($handleStatus) && (int)$handleStatus['dev'] === (int)$fileStatus['dev'] && (int)$handleStatus['ino'] === (int)$fileStatus['ino']);
+  if ($fileIsOpen && (!is_array($knownKeyIds) or count($knownKeyIds) === 0)) $FileState = 'plain';
+  else if ($fileIsOpen && storageEncryptionIsLoaded()) list ($FileState, $encryptionHeader) = classifyEncryptedFile($fileHandle, (int)$handleStatus['size'], $knownKeyIds);
+  if (is_resource($fileHandle)) fclose($fileHandle);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileState is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $fileHandle, $fileIsOpen, $encryptionHeader, $fileStatus, $handleStatus, $filePath, $knownKeyIds);
+  return (string)$FileState; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to say how long a stored file is to the user who stored it, & which key seals it, from HRCloud3 v1.0.3.
 // / Accepts the file's path, its size on the disk & the identifiers of the keys its library & its space record. Returns the length & the
 // / identifier of the key that seals it, which is empty for a file that is not encrypted, in that order.
@@ -895,23 +924,59 @@ function storageItemKind($folderPath, $itemName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether the walk that converts a space reaches one of its folders, from HRCloud3 v1.0.5.
+// / Accepts the space & the folder's names. Returns TRUE where the space's Files & every folder from it down to the one named are folders
+// / on one disk. A walk passes over a folder on another disk, & everything below it, as storageFilesAfter() does, so nothing listed
+// / there is said to need the walk, & a space is never walked again for what it would pass over.
+function walkReachesStorageFolder($storageSpace, $pathNames) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WalkReachesFolder = FALSE;
+  $folderPath = $pathName = '';
+  // / Each status is what lstat hands back, which is FALSE until a folder is found.
+  $treeStatus = $folderStatus = FALSE;
+  $folderPath = (string)($storageSpace['Tree'] ?? '');
+  if ($folderPath !== '') {
+    clearstatcache(TRUE, $folderPath);
+    $treeStatus = @lstat($folderPath); }
+  $WalkReachesFolder = (is_array($treeStatus) && ((int)$treeStatus['mode'] & 0170000) === 0040000 && is_array($pathNames));
+  if ($WalkReachesFolder) foreach ($pathNames as $pathName) {
+    redeclare($folderPath, $folderPath.DIRECTORY_SEPARATOR.(string)$pathName);
+    clearstatcache(TRUE, $folderPath);
+    redeclare($folderStatus, @lstat($folderPath));
+    if (!is_array($folderStatus) or ((int)$folderStatus['mode'] & 0170000) !== 0040000 or (int)$folderStatus['dev'] !== (int)$treeStatus['dev']) {
+      $WalkReachesFolder = FALSE;
+      break; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WalkReachesFolder is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderPath, $pathName, $treeStatus, $folderStatus, $storageSpace, $pathNames);
+  return $WalkReachesFolder; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to list a folder of a space.
-// / Accepts the space & the folder's names. Returns whether it was listed, its entries, whether it holds more than were listed & what
-// / was wrong, in that order.
+// / Accepts the space & the folder's names. Returns whether it was listed, its entries, whether it holds more than were listed, what
+// / was wrong & whether it listed a file its space's walk would encrypt, in that order.
 // / Each entry is a file or a folder, with its name, its size in bytes & when it was last changed. Folders come first, then files,
 // / each in the order a person reads them, so 2 comes before 10. An encrypted file's size is the size of what was stored, from
 // / HRCloud3 v1.0.2, as storedFileLength() says. Each entry says whether it is Locked, from HRCloud3 v1.0.3, which a file sealed with
 // / a key of its user's that they cannot open is, as storedKeyIsLocked() says.
 // / A link, a name no request could name & anything that is neither a file nor a folder is left out, because none can be acted on,
 // / & a folder of more than 10,000 entries lists its first 10,000.
+// / From HRCloud3 v1.0.5 a personal space at the install or the user level says whether it listed a plain file with no second name,
+// / which its walk would encrypt, as storedFileState() judges it. Nothing HRCloud3 writes there is one, so another program put it
+// / there. A file its walk passes over for good, as one with a second name or a damaged one, is not one, so a space is never walked
+// / again for it, nor is one in a folder the walk does not reach, as walkReachesStorageFolder() says. Only a file no key encrypts is
+// / opened again to be judged, & the first such file is enough. A space whose record of the keys its files need cannot be read says
+// / none, because nothing could say which of its files are encrypted.
 // / Returns a sanity check, because it is longer than 35 lines. The finding is empty only where the folder was listed.
 function listStorageFolder($storageSpace, $pathNames) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $FolderWasListed = $EntriesWereCut = FALSE;
+  $FolderWasListed = $EntriesWereCut = $UnsealedWereListed = FALSE;
   $FolderEntries = array();
   $ListFinding = '';
-  $folderWasFound = $keyIdsWereRead = FALSE;
+  $folderWasFound = $keyIdsWereRead = $spaceIsWalked = FALSE;
   $folderPath = $folderFinding = $entryName = $entryKind = $entryPath = $entryKeyId = $unreadRecord = '';
   $folderNames = $entryStatus = $knownKeyIds = $spaceKeyIds = array();
   $entryLength = 0;
@@ -922,6 +987,8 @@ function listStorageFolder($storageSpace, $pathNames) {
     if (!is_array($folderNames)) $ListFinding = 'unavailable';
     else {
       list ($keyIdsWereRead, $knownKeyIds, $spaceKeyIds, $unreadRecord) = storageKeyIds($storageSpace);
+      $spaceIsWalked = ($keyIdsWereRead && (string)($storageSpace['Kind'] ?? '') === 'personal' && in_array((string)($storageSpace['Level'] ?? 'none'), array('install', 'user'), TRUE)
+        && walkReachesStorageFolder($storageSpace, $pathNames));
       foreach ($folderNames as $entryName) {
         if ($entryName === '.' or $entryName === '..' or !storageNameIsUsable($entryName) or storageNameIsKept($storageSpace, $pathNames, $entryName)) continue;
         if (count($FolderEntries) >= 10000) {
@@ -932,14 +999,16 @@ function listStorageFolder($storageSpace, $pathNames) {
         redeclare($entryStatus, @lstat($entryPath));
         if (!is_array($entryStatus)) continue;
         list ($entryLength, $entryKeyId) = ($entryKind === 'file') ? describeStoredFile($entryPath, (int)$entryStatus['size'], $knownKeyIds) : array(0, '');
+        if (!$UnsealedWereListed && $spaceIsWalked && $entryKind === 'file' && $entryKeyId === '' && (int)$entryStatus['nlink'] === 1
+          && storedFileState($entryPath, $knownKeyIds) === 'plain') $UnsealedWereListed = TRUE;
         $FolderEntries[] = array('Name' => (string)$entryName, 'Kind' => $entryKind, 'Size' => $entryLength, 'Modified' => (int)$entryStatus['mtime'],
           'Locked' => (in_array($entryKeyId, $spaceKeyIds, TRUE) && storedKeyIsLocked($storageSpace, $entryKeyId))); }
       usort($FolderEntries, 'compareStorageEntries');
       $FolderWasListed = TRUE; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $keyIdsWereRead, $folderPath, $folderFinding, $entryName, $entryKind, $entryPath, $entryKeyId, $unreadRecord, $folderNames, $entryStatus, $knownKeyIds,
-    $spaceKeyIds, $entryLength, $storageSpace, $pathNames);
-  return array($FolderWasListed, $FolderEntries, $EntriesWereCut, $ListFinding); }
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $keyIdsWereRead, $spaceIsWalked, $folderPath, $folderFinding, $entryName, $entryKind, $entryPath, $entryKeyId, $unreadRecord, $folderNames,
+    $entryStatus, $knownKeyIds, $spaceKeyIds, $entryLength, $storageSpace, $pathNames);
+  return array($FolderWasListed, $FolderEntries, $EntriesWereCut, $ListFinding, $UnsealedWereListed); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2816,7 +2885,7 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   $entriesPurged = 0;
   $conversionPlace = $chosenLevel = $heldFinding = '';
   $conversionNames = array();
-  $levelIsUsable = $mayConvert = FALSE;
+  $levelIsUsable = $mayConvert = $unsealedWereListed = $conversionIsForgotten = FALSE;
   list ($libraryName, $libraryIsUsable) = storageInput('StorageLibrary', 'library');
   list ($pathNames, $folderIsUsable) = storageInput('StorageFolder', 'folder');
   list ($itemName, $nameIsUsable) = storageInput('StorageName', 'name');
@@ -2837,10 +2906,12 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
     // / Every action below acts on a space, so a space that is not ready answers what was wrong with it, & nothing else is tried.
     if (!$spaceIsReady) $StorageReply = array('Outcome' => $spaceFinding);
     else if ($storageAction === 'list') {
-      list ($folderWasListed, $folderEntries, $entriesWereCut, $listFinding) = listStorageFolder($storageSpace, $pathNames);
+      list ($folderWasListed, $folderEntries, $entriesWereCut, $listFinding, $unsealedWereListed) = listStorageFolder($storageSpace, $pathNames);
       $mayConvert = ((string)($storageSpace['Kind'] ?? '') === 'personal' && in_array((string)($storageSpace['Level'] ?? 'none'), array('install', 'user'), TRUE));
       if ($folderWasListed) $heldFinding = storageWritesAreHeld($storageSpace);
       if ($folderWasListed && $mayConvert && $heldFinding === '') list ($conversionIsDone, $conversionPlace, $conversionNames, $conversionIsClean) = readStorageConversion($storageSpace);
+      // / From HRCloud3 v1.0.5 a space recorded as converted that holds a plain file its walk would encrypt is walked again.
+      if ($conversionIsDone && $unsealedWereListed) list ($conversionIsDone, $conversionIsForgotten) = forgetConversionForUnsealed($storageSpace);
       $StorageReply = $folderWasListed ? array('Outcome' => 'listed', 'Entries' => $folderEntries, 'Cut' => $entriesWereCut, 'Writable' => !empty($storageSpace['MayWrite']), 'Purgeable' => !empty($storageSpace['MayPurge']),
         'Level' => (string)($storageSpace['Level'] ?? 'none'), 'Convert' => ($mayConvert && $heldFinding === '' && !$conversionIsDone), 'Held' => $heldFinding) : array('Outcome' => $listFinding); }
     else if ($storageAction === 'convert') $StorageReply = convertUserStorage($storageSettings, $storageSpace);
@@ -2880,7 +2951,8 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   $ReplyIsJudged = (isset($StorageReply['Outcome']) && is_string($StorageReply['Outcome']) && $StorageReply['Outcome'] !== '');
   // / The flags & the arguments are purged apart from the locals below, because they are many.
   purgeSensitiveMemory($EnableMemoryProtection, $libraryIsUsable, $folderIsUsable, $nameIsUsable, $newNameIsUsable, $idIsUsable, $whenIsUsable, $destinationLibraryIsUsable, $destinationIsUsable, $spaceIsReady, $destinationIsReady, $folderWasListed, $entriesWereCut, $trashWasListed, $actionIsJudged, $entriesPurged, $storageSettings, $storageAction, $storageAccount);
-  purgeSensitiveMemory($EnableMemoryProtection, $conversionIsDone, $conversionIsClean, $conversionPlace, $conversionNames, $chosenLevel, $heldFinding, $levelIsUsable, $mayConvert);
+  purgeSensitiveMemory($EnableMemoryProtection, $conversionIsDone, $conversionIsClean, $conversionPlace, $conversionNames, $chosenLevel, $heldFinding, $levelIsUsable, $mayConvert, $unsealedWereListed,
+    $conversionIsForgotten);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $storageSpace, $destinationSpace, $pathNames, $destinationNames, $folderEntries, $storedNames, $refusedNames, $trashEntries, $libraryName, $destinationLibrary, $itemName, $newName, $trashId, $whenTaken, $spaceFinding, $destinationFinding, $listFinding, $sendFinding, $outcomeText, $resultName, $resultFolder);
   return array($StorageReply, $FileWasSent, $ReplyIsJudged); }
@@ -3594,6 +3666,33 @@ function forgetStorageConversion($storageSpace) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $conversionPath, $storageSpace);
   return $ConversionIsForgotten; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to let go of what a personal space recorded of converting it, where a listing found a plain file its walk would encrypt,
+// / from HRCloud3 v1.0.5.
+// / Accepts the space. Returns whether the space is still recorded as converted & whether the record was let go, in that order.
+// / Nothing HRCloud3 writes leaves such a file in a space recorded as converted, so something else put it there, & it is a warning.
+// / With the record let go, its user's page walks the space again from the top & encrypts it. A record that cannot be let go leaves
+// / the space as it is until it can be, which is a warning that names the folder the web server account must be able to write.
+function forgetConversionForUnsealed($storageSpace) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ConversionIsDone = TRUE;
+  $ConversionIsForgotten = FALSE;
+  $libraryText = $levelText = $conversionPath = '';
+  $libraryText = printableText((string)($storageSpace['Library'] ?? ''), TRUE);
+  $levelText = (string)($storageSpace['Level'] ?? 'none');
+  $conversionPath = storageConversionPath($storageSpace);
+  $ConversionIsForgotten = forgetStorageConversion($storageSpace);
+  if ($ConversionIsForgotten) {
+    $ConversionIsDone = FALSE;
+    warningEntry('A file that is not encrypted was found in a space of the library '.$libraryText.', which was recorded as encrypted at the '.$levelText.' level, so the record was let go & its user\'s page encrypts the space again.'); }
+  else warningEntry('A file that is not encrypted was found in a space of the library '.$libraryText.', which was recorded as encrypted at the '.$levelText.' level, but the record, '.printableText($conversionPath, TRUE).', could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write '.printableText(dirname($conversionPath), TRUE).'.');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ConversionIsDone & $ConversionIsForgotten are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryText, $levelText, $conversionPath, $storageSpace);
+  return array($ConversionIsDone, $ConversionIsForgotten); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

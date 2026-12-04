@@ -97,7 +97,11 @@ WHAT IS HERE.
                                      EncryptionUpTo, a record that cannot be read or is a link read as the highest, every record
                                      written whole, the level action & the levels a library offers, writes held where a recovery
                                      key is required, a space converted at the level its user chose, & --storage --encrypt by
-                                     space.
+                                     space. From HRCloud3 v1.0.5, a listing that finds a plain file in a space recorded as
+                                     converted: the record let go & warned of once, & the space converted again, the folder
+                                     listed the only one looked in, & nothing let go for a file with a second name, a damaged
+                                     file, a folder on another disk, writes held, a record of keys that cannot be read, a space
+                                     at none or a shared library, or where the record cannot be let go, which is warned of.
   test_encryption-cli.php            The Encryption Core, from HRCloud3 v1.0.2: the format, read back by an opener of the
                                      suite's own, files of every length that matters, ranges, a file damaged, cut, spliced or
                                      swapped, what a stored file is taken for, short reads, shredding, & the data key made,
@@ -210,7 +214,9 @@ HRCLOUD3'S OWN.
                                      password reset by an administrator, his files locked, & his recovery key unlocking them.
                                      From v1.0.4 it raises & lowers Drive, requires & forbids recovery keys, runs -fp without
                                      sodium & with something else holding the install secret's name, & repairs a config.php from
-                                     v1.0.3. It reads every version it checks from the tree, the kernel's, the Engine's & each
+                                     v1.0.3. From v1.0.5 it reads the name each settings form that asks for a password carries,
+                                     & puts a plain file in a user's space for a listing to find & his page to seal. It reads
+                                     every version it checks from the tree, the kernel's, the Engine's & each
                                      core's among them from v1.0.1, so a release changes it only where its checks change. It
                                      installs, so it runs inside contained-install.sh, from the root of the HRCloud3 tree.
 
@@ -219,6 +225,21 @@ HRCLOUD3'S OWN.
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+From the root of the HRCloud3 v1.0.5 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
+  test_storage-cli.php               207 checks, every one passed, inside contained.sh. Its Part 16 holds the listing that
+                                     finds a plain file. Of thirty two faults planted in what the Storage Core does from v1.0.5,
+                                     thirty failed its first draft. One, a folder judged as a file is, could not fail it on a
+                                     disk that gives a folder two links, & it now holds a check that gives a folder one, as
+                                     btrfs does. The other changed a warning's last character, which a check that finds text in
+                                     the log cannot see, & a fault that changes the warning's words failed it. Before the suite
+                                     was written, reading the change found that a space whose record of keys could not be read
+                                     would have read every file in it as plain, & that a folder on another disk would have had
+                                     its space walked again at every listing, & each is fixed & checked.
+  test_hrcloud3-cli.php              209 checks, every one passed, inside contained-install.sh. Five faults planted in the
+                                     settings page's forms, & one in the list action, each failed it.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, test_install-cli.php inside contained-install.sh,
+  1,640 checks with test_storage-cli.php's.
 
 From the root of the HRCloud3 v1.0.4 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_hrcloud3-cli.php              207 checks, every one passed, inside contained-install.sh. Thirteen planted faults in

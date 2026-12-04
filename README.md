@@ -26,7 +26,11 @@ HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pa
 
 ## 🧭 Where The Rebuild Stands
 
-v1.0.4 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.0.5 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.0.5 added:
+- A plain file another program puts in an encrypted space, as a backup restored over it would, is found as its user lists the folder it is in, & their page encrypts the space again. The log says so. A file the walk passes over, as one with a second name, a damaged one or one on another disk, never starts it again.
+- The Settings forms that ask for a password name the account to browsers & password managers, in a hidden field that is never sent.
 
 What v1.0.4 added:
 - A choice for each user. Give a personal library an `EncryptionUpTo`, & each user may raise their own space in it from the library's `Encryption` up to that level, in Settings. What the space already holds is encrypted to the new level the next time they open it. A level lowered changes only what is added after, & nothing is ever kept less encrypted than it was.

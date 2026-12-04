@@ -10557,6 +10557,19 @@ WARNINGS ABOUT ENCRYPTION
       walk takes longer.
     WARNING!!! Converting a space in the library <LIBRARY> to the <LEVEL> level answered with nothing a page can read, so it was answered unavailable.
       A walk's own sanity check failed, which nothing a page sends can cause. Report it, with the log around it.
+  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from HRCloud3 v1.0.5.
+  <LEVEL> is install or user, the level the space is at.
+    WARNING!!! A file that is not encrypted was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, so the record was let go & its user's page encrypts the space again.
+      Its user listed a folder that holds a plain file with one name, which the walk that converts the space would encrypt. Nothing
+      HRCloud3 writes leaves one there, so another program put it there, as a backup restored over the space or a copy made into the
+      library's folder by hand would. The record of how far converting the space got was let go, & its user's Files page walks the
+      space again from the top, as it did when the space was put at its level, & encrypts the file. Nothing needs to be done. It is
+      said once each time a file is found in a space recorded as converted, & not again while the space is walked. Run
+      php <ENTRY_POINT> --storage --encrypt  as root to encrypt what is put in a folder its user does not open.
+    WARNING!!! A file that is not encrypted was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, but the record, <PATH>, could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write <FOLDER>.
+      As above, & the record of how far converting the space got could not be taken away, usually because the space's own folder is
+      not the web server account's, or its disk is mounted read-only. The file is left exactly as it was, & it is said each time a
+      folder holding it is listed, until the folder can be written & the next listing lets the record go.
   The Storage Core raises these about the level of encryption each user chooses for their own space, from HRCloud3 v1.0.4.
     WARNING!!! The users of the library <LIBRARY> may choose no level of encryption, because <REASON>.
       <REASON> is one of these.

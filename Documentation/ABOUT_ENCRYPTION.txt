@@ -20,6 +20,7 @@ backing up & restoring, what -v & -fp say, & what each level does not protect ag
 The Encryption Core is new in HRCloud3 v1.0.2, which changed the Engine to add it, so it carries ur until the Engine takes it.
 HRCloud3 v1.0.3 changed it again, & the Authentication Core with it, which keeps each user's key. See ABOUT_AUTHENTICATION.txt.
 HRCloud3 v1.0.4 changed the Storage Core & the Authentication Core, for the level each user chooses & --Recovery Keys--.
+HRCloud3 v1.0.5 changed the Storage Core again, so a listing finds a plain file put in a space recorded as converted.
 For how a library is kept, see ABOUT_STORAGE.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -245,7 +246,9 @@ level, so a forgotten password can never lose a file their key sealed.
 FORBIDDEN IS FOR A SERVER WHERE A KEY TO EVERYTHING MUST NOT EXIST. A recovery key opens every key it was sealed for wherever a copy of
 the server's files is, so a server whose copies are kept where they could be read is safer without one, at the price of every file
 its users' keys seal being lost with a forgotten password. A user who has not signed in since recovery keys were forbidden keeps
-theirs until they do, so a copy of the server made in between still holds their seals.
+theirs until they do, so a copy of the server made in between still holds their seals. Nothing but their next sign in, or a reset of
+their password, lets theirs go, & nothing sweeps them. A sweep would let go of every user's at once, so forbidden set by mistake
+would cost every user theirs, where at a sign in it costs only those who sign in before it is put right.
 
 THE SETTINGS PAGE SAYS WHICH. Where a recovery key is required & a user has none, it says so above the form that makes one, & the
 Files page says why their writes are held. Where they are forbidden, it says what a reset loses, & draws neither form.
@@ -435,12 +438,21 @@ next request goes on from there, whatever was added or taken away since. Files f
 the end having passed nothing over that may yet be sealed records the space as done, & the page asks nothing more. A file with a
 second name or a damaged one is passed over for good & is a warning. A file a sweep put back, & a file a run encrypted with the data
 key, let the record go, so the next walk begins at the top. A file put in a space by anything but HRCloud3 is found once
---storage --encrypt has encrypted it.
+--storage --encrypt has encrypted it, or from HRCloud3 v1.0.5 once its user lists the folder it is in.
 
 THE RECORD NAMES THE LEVEL IT WAS WALKED AT, from HRCloud3 v1.0.4, & says nothing of any other, so a space raised or lowered is
 walked from the top at its new level. A record written before v1.0.4 names none, & is read as one of the user level. A write at a
 level below the one the record names lets it go, because it may put in the space what that level would have encrypted, & one at that
 level or above keeps it. A space whose writes are held, because a recovery key is required, asks for nothing to be converted.
+
+A LISTING FINDS A PLAIN FILE PUT IN A SPACE RECORDED AS CONVERTED, from HRCloud3 v1.0.5. Nothing HRCloud3 writes leaves one there, so
+another program put it there, as a backup restored over the space would. Where a folder its user lists holds a plain file with one
+name, which the walk would encrypt, the record is let go, & their page walks the space again from the top, & a warning names the
+library. Only a file no key the space's records name encrypts is opened again to be judged, & the first one is enough, so a listing
+takes no longer than it did. A file with a second name, a damaged one & one in a folder on another disk are passed over by the walk,
+so none of them makes a space walked again. Nothing is let go while the space's writes are held, or where its records of keys cannot
+be read, because nothing could then say which of its files are encrypted. Only the folder listed is looked in, so a file put in a
+folder its user does not open waits for --storage --encrypt, which is also what finds one put in a shared library.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

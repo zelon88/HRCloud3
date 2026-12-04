@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.4.
+v1.0.5.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -104,6 +104,10 @@ tokens, the choices in use & the outcome messages.
                                  never posted as a page. password, address & address-confirm, & from
                                  v1.0.3 recovery-make & recovery-unlock.
   data-hrc3-status               The element in such a form that says what the Engine answered.
+                                 From v1.0.5 each such form that asks for a password carries the account's
+                                 name first, in an input with autocomplete='username', drawn hidden & with
+                                 no name. Only an input whose name begins SignIn is sent, so it never is,
+                                 & a browser & a password manager read it to know whose password it is.
   hrc3AddressConfirm             The form for the code, shown once a code was sent.
   hrc3CurrentAddress             Where the account's address is shown, & changed once it changes.
   hrc3RecoveryBox                From v1.0.3. Where a recovery key the Engine hands back is shown once.

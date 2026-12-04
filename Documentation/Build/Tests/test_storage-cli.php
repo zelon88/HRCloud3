@@ -1,6 +1,7 @@
 <?php
 // HRProprietary Engine v5.0.0ur. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt says it has, & from HRCloud3 v1.0.2
-// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from HRCloud3 v1.0.3 at the user level.
+// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from HRCloud3 v1.0.3 at the user level. From HRCloud3 v1.0.4
+// it holds each user's choice of level, & from HRCloud3 v1.0.5 what a listing finds that the walk would encrypt.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_storage-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -70,7 +71,7 @@ liftFunctions($storageCoreFile, array('storageNameIsUsable', 'libraryNameIsUsabl
   'recoverSweptStorage', 'storageUserLevelIsOffered', 'storageKeyIds', 'storageUserKeys', 'storedKeyIsLocked', 'describeStoredFile', 'storageSpaceLockPath', 'lockStorageSpace', 'releaseStorageSpace',
   'storageConversionPath', 'readStorageConversion', 'storageNamesInOrder', 'storageFilesAfter', 'convertStorageSpace', 'convertUserStorage', 'unreadKeyRecordText',
   'storageLevelRank', 'readLibraryChoice', 'libraryLevelChoices', 'storageLevelPath', 'storageSpaceLevel', 'storageLevelIsUsable', 'storageWritesAreHeld', 'readStorageConversionRecord',
-  'storageConversionLevel', 'storageSealingText', 'storageLibraryEncrypts', 'chooseStorageLevel'), array());
+  'storageConversionLevel', 'storageSealingText', 'storageLibraryEncrypts', 'chooseStorageLevel', 'storedFileState', 'walkReachesStorageFolder', 'forgetConversionForUnsealed'), array());
 liftFunctions($storageCoreFile, array('placeStorageItem', 'renameStorageItem', 'moveStorageItem', 'removeStorageTree', 'trashStorageItem', 'restoreStorageItem', 'purgeStorageTrash',
   'sweepStorageFolders', 'removeAccountStorage', 'answerStorageAction', 'storeUploadedFile', 'writeStorageAuthors', 'forgetStorageAuthors', 'recordStorageKeyId', 'encryptStorageUpload',
   'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion',
@@ -2031,6 +2032,232 @@ $storageSettings = testSettings(array('TestLibraries' => $choiceLibraries));
 check('-v needs the data key where a library\'s users may raise it to a level that encrypts, & names recovery keys where they may raise it to the user level',
   $keyNeeds === array(TRUE, FALSE, TRUE) && !in_array('Recovery keys', $raisedLabels[0], TRUE) && !in_array('Recovery keys', $raisedLabels[1], TRUE) && in_array('Recovery keys', $raisedLabels[2], TRUE),
   json_encode(array($keyNeeds, $raisedLabels)));
+$TestSessionKeys = array();
+$TestSessionFolder = '';
+
+
+// Part 16. A plain file a listing finds, from HRCloud3 v1.0.5. A listing of a folder of a personal space at the install or the user level says
+// whether it holds a plain file with one name that the walk would encrypt, & where the space is recorded as converted, the record is let go,
+// which is a warning, & the listing asks for the space to be converted again. A file the walk passes over for good, a folder on another disk,
+// a space whose writes are held & a space whose records of keys cannot be read let nothing go.
+
+// Lists a folder of a library as the account's page would, & hands back the reply.
+function listAs($storageSettings, $libraryName, $folderText, $storageAccount) {
+  testRequest(array('StorageLibrary' => $libraryName, 'StorageFolder' => $folderText));
+  list ($listReply) = answerStorageAction($storageSettings, 'list', $storageAccount);
+  testRequest(array());
+  return $listReply; }
+
+// Counts the warnings the log holds that a listing gives where it finds a plain file in a space recorded as converted.
+function foundWarnings() {
+  return count(preg_grep('/^WARNING!!! A file that is not encrypted was found in a space of the library /', (array)$GLOBALS['TestLog'])); }
+
+$foundLibraries = array('Found' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'), 'Sealed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user'),
+  'Bare' => array('Kind' => 'personal', 'Location' => ''), 'Open' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'Encryption' => 'install'));
+$storageSettings = testSettings(array('TestLibraries' => $foundLibraries));
+$finder = array_merge($chooser, array('HasRecoveryKey' => TRUE));
+$TestSessionKeys = array($chooserId => $chooserKey);
+$TestSessionFolder = 'bbbbbbbbbbbbbbbbbb';
+$TestRecoveryPolicy = 'offered';
+list ($foundReady, $bobFound) = storageSpace($storageSettings, 'Found', $finder);
+$foundTree = $bobFound['Tree'];
+storeEncrypted($foundTree.'/kept.txt', 'encrypted as it was uploaded', $testDataKey);
+if (!recordStorageKeyId($bobFound['KeyRecord'], $testKeyId)) testStop('The library Found could not record that its files need the data key.');
+$foundDone = convertUntilDone($storageSettings, $bobFound);
+$TestLog = array();
+$doneList = listAs($storageSettings, 'Found', '', $finder);
+$doneRecord = conversionOnDisk($bobFound);
+storageFile($foundTree.'/dropped.txt', 'put here by another program');
+$foundList = listAs($storageSettings, 'Found', '', $finder);
+$foundRecord = conversionOnDisk($bobFound);
+$foundAgain = listAs($storageSettings, 'Found', '', $finder);
+$foundOnce = foundWarnings();
+$refoundReplies = convertUntilDone($storageSettings, $bobFound);
+$refoundList = listAs($storageSettings, 'Found', '', $finder);
+check('a listing that finds a plain file in a space recorded as converted lets the record go, with one warning, & asks for the space to be converted again, which encrypts it',
+  $foundReady === TRUE && field($foundDone[0], 'More') === FALSE && field($doneList, 'Convert') === FALSE && field($doneRecord, 'Done') === TRUE && field($foundList, 'Outcome') === 'listed'
+  && namesOf(field($foundList, 'Entries')) === array('dropped.txt', 'kept.txt') && field($foundList, 'Convert') === TRUE && $foundRecord === NULL && field($foundAgain, 'Convert') === TRUE
+  && $foundOnce === 1 && logHolds('WARNING!!! A file that is not encrypted was found in a space of the library Found, which was recorded as encrypted at the install level, so the record was let go & its user\'s page encrypts the space again.')
+  && sealedBy($foundTree.'/dropped.txt') === $testKeyId && openStored($foundTree.'/dropped.txt') === 'put here by another program' && field(conversionOnDisk($bobFound), 'Done') === TRUE
+  && field($refoundList, 'Convert') === FALSE && foundWarnings() === 1, json_encode(array($doneList, $foundList, $foundRecord, $refoundReplies)).' '.implode("\n", $TestLog));
+
+// At the user level, the folder listed is the one looked in, & what is found is sealed with its user's key as the space is converted again.
+list ($sealedReady, $bobSealed) = storageSpace($storageSettings, 'Sealed', $finder);
+$sealedTree = $bobSealed['Tree'];
+storageFile($sealedTree.'/Deep/plain before.txt', 'plain, before the space was converted');
+$sealedReplies = convertUntilDone($storageSettings, $bobSealed);
+$TestLog = array();
+storageFile($sealedTree.'/Deep/dropped deeper.txt', 'put deeper by another program');
+$topList = listAs($storageSettings, 'Sealed', '', $finder);
+$topRecord = conversionOnDisk($bobSealed);
+$deepList = listAs($storageSettings, 'Sealed', 'Deep', $finder);
+$deepRecord = conversionOnDisk($bobSealed);
+$deepReplies = convertUntilDone($storageSettings, $bobSealed);
+check('only the folder listed is looked in, & a plain file found in a space at the user level lets its record go, & is sealed with its user\'s key as it is converted again',
+  $sealedReady === TRUE && sealedBy($sealedTree.'/Deep/plain before.txt') === $chooserId && field($topList, 'Convert') === FALSE && field($topRecord, 'Done') === TRUE
+  && field($deepList, 'Convert') === TRUE && $deepRecord === NULL && foundWarnings() === 1
+  && logHolds('WARNING!!! A file that is not encrypted was found in a space of the library Sealed, which was recorded as encrypted at the user level, so the record was let go & its user\'s page encrypts the space again.')
+  && sealedBy($sealedTree.'/Deep/dropped deeper.txt') === $chooserId && openStoredWith($sealedTree.'/Deep/dropped deeper.txt', $chooserKey) === 'put deeper by another program'
+  && field(conversionOnDisk($bobSealed), 'Done') === TRUE, json_encode(array($sealedReplies, $topList, $deepList, $deepReplies)).' '.implode("\n", $TestLog));
+
+// A file the walk passes over for good never lets the record go, so a space is never walked again & again for what the walk leaves as it is.
+$TestLog = array();
+storageFile($foundTree.'/linked.txt', 'one file with two names');
+if (!link($foundTree.'/linked.txt', $base.'/linked elsewhere.txt')) testStop('A second name could not be given to a file in the space.');
+storeEncrypted($foundTree.'/damaged.txt', str_repeat('damaged, ', 20000), $testDataKey);
+$damagedBytes = (string)file_get_contents($foundTree.'/damaged.txt');
+writeScratchFile($foundTree.'/damaged.txt', substr($damagedBytes, 0, strlen($damagedBytes) - 1000), 0600);
+$passedList = listAs($storageSettings, 'Found', '', $finder);
+$passedRecord = conversionOnDisk($bobFound);
+if (!forgetStorageConversion($bobFound)) testStop('The record of converting the space in Found could not be let go.');
+$passedReplies = convertUntilDone($storageSettings, $bobFound);
+$passedAgain = listAs($storageSettings, 'Found', '', $finder);
+check('a file with a second name & a damaged file never let a space\'s record go, & the walk passes over each & records the space as converted, so neither is found again',
+  field($passedList, 'Convert') === FALSE && field($passedRecord, 'Done') === TRUE && field($passedReplies[0], 'More') === FALSE && field($passedReplies[0], 'Failed') === 2
+  && field(conversionOnDisk($bobFound), 'Done') === TRUE && field($passedAgain, 'Convert') === FALSE && foundWarnings() === 0
+  && logHolds('WARNING!!! The file '.$foundTree.'/linked.txt was not encrypted with the data key, because it has a second name') && logHolds('WARNING!!! The file '.$foundTree.'/damaged.txt was not encrypted with the data key, because it is damaged')
+  && (string)file_get_contents($foundTree.'/linked.txt') === 'one file with two names', json_encode(array($passedList, $passedReplies, $passedAgain)).' '.implode("\n", $TestLog));
+
+// A folder on another disk is never walked, so nothing listed in it, or in any folder below it, is counted. lstat() stands in to say so.
+liftFunctionsInto('elsewhere', $storageCoreFile, array('walkReachesStorageFolder', 'listStorageFolder'), array());
+standInFor('elsewhere', array('lstat'));
+storageFile($foundTree.'/Elsewhere/Below/mounted.txt', 'on another disk');
+storageFile($foundTree.'/Elsewhere/also mounted.txt', 'on another disk too');
+setHooks(array());
+$sameDisk = array(elsewhere\walkReachesStorageFolder($bobFound, array()), elsewhere\walkReachesStorageFolder($bobFound, array('Elsewhere')), elsewhere\walkReachesStorageFolder($bobFound, array('Elsewhere', 'Below')));
+$sameListed = elsewhere\listStorageFolder($bobFound, array('Elsewhere'));
+setHooks(array('lstat' => function ($arguments) {
+  $status = lstat((string)$arguments[0]);
+  if (is_array($status) && basename((string)$arguments[0]) === 'Elsewhere') list ($status['dev'], $status[0]) = array((int)$status['dev'] + 1, (int)$status['dev'] + 1);
+  return array('answer', $status); }));
+$otherDisk = array(elsewhere\walkReachesStorageFolder($bobFound, array()), elsewhere\walkReachesStorageFolder($bobFound, array('Elsewhere')), elsewhere\walkReachesStorageFolder($bobFound, array('Elsewhere', 'Below')));
+$otherListed = elsewhere\listStorageFolder($bobFound, array('Elsewhere'));
+$belowListed = elsewhere\listStorageFolder($bobFound, array('Elsewhere', 'Below'));
+setHooks(array());
+storageLink($foundTree.'/Linked', $foundTree.'/Elsewhere');
+check('the walk reaches a folder only where every folder down to it is on the disk its space\'s Files are on, & a plain file listed where it does not is never counted',
+  $sameDisk === array(TRUE, TRUE, TRUE) && field($sameListed, 4) === TRUE && $otherDisk === array(TRUE, FALSE, FALSE) && field($otherListed, 0) === TRUE
+  && namesOf(field($otherListed, 1)) === array('Below', 'also mounted.txt') && field($otherListed, 4) === FALSE && field($belowListed, 0) === TRUE && field($belowListed, 4) === FALSE
+  && walkReachesStorageFolder($bobFound, array('Nowhere')) === FALSE && walkReachesStorageFolder($bobFound, array('Linked')) === FALSE && walkReachesStorageFolder($bobFound, array('kept.txt')) === FALSE
+  && walkReachesStorageFolder(array_merge($bobFound, array('Tree' => '')), array()) === FALSE && walkReachesStorageFolder($bobFound, 'Elsewhere') === FALSE
+  && walkReachesStorageFolder(array_merge($bobFound, array('Tree' => $foundTree.'/kept.txt')), array()) === FALSE,
+  json_encode(array($sameDisk, $otherDisk, $sameListed, $otherListed)));
+
+// Nothing is let go while a space's writes are held, where its records of keys cannot be read, at no encryption, or in a shared library.
+$unrecovered = array_merge($finder, array('HasRecoveryKey' => FALSE));
+storageFile($sealedTree.'/held back.txt', 'put here while writes are held');
+$TestRecoveryPolicy = 'required';
+$TestLog = array();
+$heldList = listAs($storageSettings, 'Sealed', '', $unrecovered);
+$heldRecord = conversionOnDisk($bobSealed);
+$TestRecoveryPolicy = 'offered';
+$foundKeyText = (string)file_get_contents($bobFound['KeyRecord']);
+storageFile($foundTree.'/unread.txt', 'put here while the record of keys cannot be read');
+writeScratchFile($bobFound['KeyRecord'], 'not a record', 0600);
+$unreadList = listAs($storageSettings, 'Found', '', $finder);
+$unreadRecord = conversionOnDisk($bobFound);
+$unreadWarnings = foundWarnings();
+writeScratchFile($bobFound['KeyRecord'], $foundKeyText, 0600);
+$readAgainList = listAs($storageSettings, 'Found', '', $finder);
+$readAgainReplies = convertUntilDone($storageSettings, $bobFound);
+list ($bareReady, $bobBare) = storageSpace($storageSettings, 'Bare', $finder);
+storageFile($bobBare['Tree'].'/plain at none.txt', 'kept plain, as its level says');
+writeScratchFile(dirname($bobBare['Incoming']).'/Conversion', '{"Level":"install","Done":true,"Place":"Files","Names":[],"Clean":true}', 0600);
+$bareListed = listStorageFolder($bobBare, array());
+$bareList = listAs($storageSettings, 'Bare', '', $finder);
+list ($openReady, $aliceOpen) = storageSpace($storageSettings, 'Open', $alice);
+storageFile($aliceOpen['Tree'].'/plain in common.txt', 'put in a shared library by another program');
+$openListed = listStorageFolder($aliceOpen, array());
+check('nothing is let go while a space\'s writes are held, or where its records of keys cannot be read, & a space at no encryption or in a shared library is never looked in',
+  field($heldList, 'Held') === 'recovery-needed' && field($heldList, 'Convert') === FALSE && field($heldRecord, 'Done') === TRUE && field($unreadList, 'Outcome') === 'listed'
+  && field($unreadList, 'Convert') === FALSE && field($unreadRecord, 'Done') === TRUE && $unreadWarnings === 0 && field($readAgainList, 'Convert') === TRUE && foundWarnings() === 1
+  && sealedBy($foundTree.'/unread.txt') === $testKeyId && sealedBy($foundTree.'/Elsewhere/Below/mounted.txt') === $testKeyId && field(conversionOnDisk($bobFound), 'Done') === TRUE
+  && $bareReady === TRUE && field($bareListed, 0) === TRUE && field($bareListed, 4) === FALSE && field($bareList, 'Convert') === FALSE
+  && field(conversionOnDisk($bobBare), 'Done') === TRUE && $openReady === TRUE && field($openListed, 0) === TRUE && field($openListed, 4) === FALSE,
+  json_encode(array($heldList, $unreadList, $readAgainList, $readAgainReplies, $bareList)).' '.implode("\n", $TestLog));
+
+// A record that cannot be let go leaves the space as it is, & is a warning each time a plain file is found, naming the record & its folder.
+liftFunctionsInto('keptrecord', $storageCoreFile, array('forgetConversionForUnsealed', 'answerStorageAction'), array('unlink', 'rmdir', 'rename'));
+standInFor('keptrecord', array('forgetStorageConversion'));
+$conversionPath = dirname($bobFound['Incoming']).'/Conversion';
+storageFile($foundTree.'/stuck.txt', 'put here where the record cannot be let go');
+$TestLog = array();
+setHooks(array('forgetStorageConversion' => function ($arguments) { return array('answer', FALSE); }));
+testRequest(array('StorageLibrary' => 'Found'));
+list ($stuckList) = keptrecord\answerStorageAction($storageSettings, 'list', $finder);
+list ($stuckAgain) = keptrecord\answerStorageAction($storageSettings, 'list', $finder);
+testRequest(array());
+$stuckForget = keptrecord\forgetConversionForUnsealed($bobFound);
+$stuckCalls = (int)($TestHookCalls['forgetStorageConversion'] ?? 0);
+setHooks(array());
+$stuckWarnings = count(preg_grep('/^'.preg_quote('WARNING!!! A file that is not encrypted was found in a space of the library Found, which was recorded as encrypted at the install level, but the record, '
+  .$conversionPath.', could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write '.dirname($conversionPath).'.', '/').'$/', $TestLog));
+$freedForget = forgetConversionForUnsealed($bobFound);
+$freedRecord = conversionOnDisk($bobFound);
+$freedReplies = convertUntilDone($storageSettings, $bobFound);
+check('a record that cannot be let go leaves the space recorded as converted, & is a warning that names it & the folder that must be written, each time one is found',
+  field($stuckList, 'Outcome') === 'listed' && field($stuckList, 'Convert') === FALSE && field($stuckAgain, 'Convert') === FALSE && $stuckForget === array(TRUE, FALSE) && $stuckCalls === 3
+  && $stuckWarnings === 3 && foundWarnings() === 4 && $freedForget === array(FALSE, TRUE) && $freedRecord === NULL && sealedBy($foundTree.'/stuck.txt') === $testKeyId
+  && field(conversionOnDisk($bobFound), 'Done') === TRUE, json_encode(array($stuckList, $stuckForget, $freedForget, $freedReplies)).' '.implode("\n", $TestLog));
+
+// storedFileState() judges a file as the walk does, & says nothing of what the walk could not open, or of what it cannot judge.
+$stateFolder = makeFolder($base.'/states', 0700);
+storageFile($stateFolder.'/plain.txt', 'plain');
+storeEncrypted($stateFolder.'/encrypted.txt', 'encrypted with a key a record names', $testDataKey);
+storeEncrypted($stateFolder.'/foreign.txt', 'encrypted with a key no record names', $otherKey);
+storeEncrypted($stateFolder.'/cut.txt', str_repeat('cut short, ', 20000), $testDataKey);
+$cutBytes = (string)file_get_contents($stateFolder.'/cut.txt');
+writeScratchFile($stateFolder.'/cut.txt', substr($cutBytes, 0, strlen($cutBytes) - 1000), 0600);
+storageLink($stateFolder.'/link.txt', $stateFolder.'/plain.txt');
+makeFolder($stateFolder.'/Folder', 0700);
+$knownIds = array($testKeyId);
+$judgedStates = array(storedFileState($stateFolder.'/plain.txt', $knownIds), storedFileState($stateFolder.'/encrypted.txt', $knownIds), storedFileState($stateFolder.'/foreign.txt', $knownIds),
+  storedFileState($stateFolder.'/cut.txt', $knownIds), storedFileState($stateFolder.'/link.txt', $knownIds), storedFileState($stateFolder.'/Folder', $knownIds),
+  storedFileState($stateFolder.'/missing.txt', $knownIds), storedFileState($stateFolder.'/encrypted.txt', array()), storedFileState($stateFolder.'/encrypted.txt', 'not a list'),
+  storedFileState($stateFolder.'/Folder', array()), storedFileState('/dev/null', array()));
+liftFunctionsInto('foundstate', $storageCoreFile, array('storedFileState'), array());
+standInFor('foundstate', array('fopen', 'storageEncryptionIsLoaded'));
+setHooks(array('fopen' => function ($arguments) { return array('answer', FALSE); }));
+$unopenedStates = array(foundstate\storedFileState($stateFolder.'/plain.txt', $knownIds), foundstate\storedFileState($stateFolder.'/plain.txt', array()));
+setHooks(array('fopen' => function ($arguments) { return array('answer', fopen($GLOBALS['stateFolder'].'/encrypted.txt', 'rb')); }));
+$swappedState = foundstate\storedFileState($stateFolder.'/plain.txt', array());
+setHooks(array('storageEncryptionIsLoaded' => function ($arguments) { return array('answer', FALSE); }));
+$unloadedStates = array(foundstate\storedFileState($stateFolder.'/plain.txt', $knownIds), foundstate\storedFileState($stateFolder.'/plain.txt', array()));
+setHooks(array());
+check('a file is plain, encrypted or damaged as the walk judges it, & a link, a folder, what is not there, what could not be opened as its name & what cannot be judged are nothing',
+  $judgedStates === array('plain', 'encrypted', 'plain', 'damaged', '', '', '', 'plain', 'plain', '', '') && $unopenedStates === array('', '') && $swappedState === ''
+  && $unloadedStates === array('', 'plain'), json_encode(array($judgedStates, $unopenedStates, $swappedState, $unloadedStates)));
+
+// Only a file no key encrypts is judged again, & the first plain one is enough, so a listing opens no more than it must.
+liftFunctionsInto('judgecount', $storageCoreFile, array('listStorageFolder'), array());
+standInFor('judgecount', array('storedFileState', 'lstat'));
+storeEncrypted($foundTree.'/Many/1 encrypted.txt', 'encrypted, & one of many', $testDataKey);
+storeEncrypted($foundTree.'/Many/2 damaged.txt', str_repeat('damaged among many, ', 10000), $testDataKey);
+$manyBytes = (string)file_get_contents($foundTree.'/Many/2 damaged.txt');
+writeScratchFile($foundTree.'/Many/2 damaged.txt', substr($manyBytes, 0, strlen($manyBytes) - 1000), 0600);
+storageFile($foundTree.'/Many/3 linked.txt', 'one of many, with two names');
+if (!link($foundTree.'/Many/3 linked.txt', $base.'/many linked elsewhere.txt')) testStop('A second name could not be given to a file among many.');
+storageFile($foundTree.'/Many/4 plain.txt', 'plain, & the first of three');
+storageFile($foundTree.'/Many/5 plain.txt', 'plain, & the second');
+storageFile($foundTree.'/Many/6 plain.txt', 'plain, & the third');
+storeEncrypted($foundTree.'/Many/7 encrypted.txt', 'encrypted, & the last of many', $testDataKey);
+setHooks(array());
+$manyListed = judgecount\listStorageFolder($bobFound, array('Many'));
+$manyCalls = (int)($TestHookCalls['storedFileState'] ?? 0);
+setHooks(array());
+$keptListed = judgecount\listStorageFolder($bobFound, array());
+$keptCalls = (int)($TestHookCalls['storedFileState'] ?? 0);
+// A folder on btrfs has one link, as a file does, & is never judged either. lstat() stands in to say so.
+setHooks(array('lstat' => function ($arguments) {
+  $status = lstat((string)$arguments[0]);
+  if (is_array($status) && ((int)$status['mode'] & 0170000) === 0040000) list ($status['nlink'], $status[3]) = array(1, 1);
+  return array('answer', $status); }));
+$oneLinkListed = judgecount\listStorageFolder($bobFound, array());
+$oneLinkCalls = (int)($TestHookCalls['storedFileState'] ?? 0);
+setHooks(array());
+check('only a file no key encrypts is opened again, a file with a second name & a folder are not, & the first plain one ends the search, so a listing opens no more than it must',
+  field($manyListed, 4) === TRUE && count(field($manyListed, 1)) === 7 && $manyCalls === 2 && field($keptListed, 4) === FALSE && $keptCalls === 1 && field($oneLinkListed, 4) === FALSE
+  && count(field($oneLinkListed, 1)) === count(field($keptListed, 1)) && $oneLinkCalls === 1, json_encode(array($manyCalls, $keptCalls, $oneLinkCalls)));
 $TestSessionKeys = array();
 $TestSessionFolder = '';
 
