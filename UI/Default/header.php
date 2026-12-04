@@ -11,8 +11,9 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.1.0.
 // / The start of every page: the document, its head & the opening of its body. footer.php closes both.
+// / From v1.1.0 a page that shows the terms of service or the privacy policy is titled for it.
 // / It links the icon, the stylesheet & the script library by the addresses the Page Core worked out, & the sign in library only
 // / where accounts are on. Each address names the interface its file came from, so an error a browser reports names it too.
 // / It reads $InterfaceAssets, $LanguageToUse, $ColorToUse, $PageName, $PageData, $EnginePageState & the language pack, & no request.
@@ -36,6 +37,8 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 $headerAccountsAreOn = (isset($EnginePageState) && is_array($EnginePageState) && !empty($EnginePageState['Enabled']));
 $headerDirection = (isset($LanguageDirection) && $LanguageDirection === 'rtl') ? 'rtl' : 'ltr';
 $headerTitle = (isset($TextPageTitles[$PageName]) ? $TextPageTitles[$PageName].' - ' : '').(string)($PageData['Application'] ?? '');
+$headerReading = ($PageName === 'engine' && isset($EnginePageState['Page']) && in_array($EnginePageState['Page'], array('terms', 'privacy'), TRUE)) ? (string)$EnginePageState['Page'] : '';
+if ($headerReading !== '') $headerTitle = ($headerReading === 'terms' ? $TextTermsOfService : $TextPrivacyPolicy).' - '.(string)($PageData['Application'] ?? '');
 // / -----------------------------------------------------------------------------------
 ?>
 <!DOCTYPE html>
@@ -57,6 +60,6 @@ $headerTitle = (isset($TextPageTitles[$PageName]) ? $TextPageTitles[$PageName].'
 <?php
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
-$headerAccountsAreOn = $headerDirection = $headerTitle = NULL;
-unset($headerAccountsAreOn, $headerDirection, $headerTitle);
+$headerAccountsAreOn = $headerDirection = $headerTitle = $headerReading = NULL;
+unset($headerAccountsAreOn, $headerDirection, $headerTitle, $headerReading);
 ?>

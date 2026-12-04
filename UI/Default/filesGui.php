@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.4.
+// / v1.1.0.
 // / The Files page: the libraries a signed in user keeps files in, a folder of one, & its trash.
 // / It draws an empty shell, & HRC3-Files.js fills it with what the Engine's Storage Core answers, so a folder of ten thousand
 // / names costs this page nothing & every name a user wrote reaches the page as text & never as markup.
@@ -23,6 +23,8 @@
 // / From v1.0.3 it hands the script what a library's level of encryption means, what a locked file is & how far sealing a library at
 // / the user level with its user's key has got, which the script asks for a little at a time while the library is open. From v1.0.4 it
 // / hands it how far encrypting a library its user raised to the install level has got, in words of its own.
+// / From v1.1.0 each entry of a folder the user may write can be chosen, & a bar above the list organizes, moves or deletes what was
+// / chosen, one entry at a time, & says what became of them. A name sealed with a key of the user's that is locked is shown as hidden.
 // / It reads $PageData, $EnginePageState, $InterfaceAssets, $InterfaceToUse, $LanguageToUse, $ColorToUse & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt & Documentation/ABOUT_STORAGE.txt.
 // /
@@ -55,7 +57,10 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
   'columnSize' => $TextColumnSize, 'columnChanged' => $TextColumnChanged, 'columnFrom' => $TextColumnFrom, 'columnDeleted' => $TextColumnDeleted,
   'filesCaption' => $TextFilesCaption, 'trashCaption' => $TextTrashCaption, 'showTrash' => $TextShowTrash, 'showFiles' => $TextShowFiles,
   'levelInstall' => $TextLibraryLevelInstall, 'levelUser' => $TextLibraryLevelUser, 'locked' => $TextLocked, 'lockedNote' => $TextLockedNote, 'converting' => $TextConverting,
-  'converted' => $TextConverted, 'convertingInstall' => $TextConvertingInstall, 'convertedInstall' => $TextConvertedInstall);
+  'converted' => $TextConverted, 'convertingInstall' => $TextConvertingInstall, 'convertedInstall' => $TextConvertedInstall,
+  'selectEntry' => $TextSelectEntry, 'selectedCount' => $TextSelectedCount, 'confirmDeleteSelected' => $TextConfirmDeleteSelected, 'moveSelected' => $TextMoveSelected,
+  'movedCount' => $TextMovedCount, 'trashedCount' => $TextTrashedCount, 'organizedCount' => $TextOrganizedCount, 'placedCount' => $TextPlacedCount, 'noRuleCount' => $TextNoRuleCount,
+  'notDoneCount' => $TextNotDoneCount, 'working' => $TextWorking, 'sealedName' => $TextSealedName, 'sealedNote' => $TextSealedNote);
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main hrc3-files' id='hrc3Main'>
@@ -85,11 +90,19 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
         </nav>
         <p class='hrc3-status' id='hrc3FilesStatus' role='status' aria-live='polite' hidden></p>
         <p class='hrc3-note' id='hrc3FilesNote' hidden></p>
+        <div class='hrc3-selection' id='hrc3FilesSelection' hidden>
+          <span class='hrc3-selection-count' id='hrc3FilesSelectionCount'></span>
+          <button type='button' class='hrc3-button hrc3-button-small' id='hrc3FilesOrganize'><?php echo htmlspecialchars($TextOrganize, ENT_QUOTES, 'UTF-8'); ?></button>
+          <button type='button' class='hrc3-button hrc3-button-quiet hrc3-button-small' id='hrc3FilesMoveSelected'><?php echo htmlspecialchars($TextMove, ENT_QUOTES, 'UTF-8'); ?></button>
+          <button type='button' class='hrc3-button hrc3-button-quiet hrc3-button-small' id='hrc3FilesDeleteSelected'><?php echo htmlspecialchars($TextDelete, ENT_QUOTES, 'UTF-8'); ?></button>
+          <button type='button' class='hrc3-button hrc3-button-quiet hrc3-button-small' id='hrc3FilesClearSelection'><?php echo htmlspecialchars($TextClearSelection, ENT_QUOTES, 'UTF-8'); ?></button>
+        </div>
         <div class='hrc3-files-scroll' id='hrc3FilesDrop'>
           <table class='hrc3-files-table' id='hrc3FilesTable'>
             <caption id='hrc3FilesCaption'><?php echo htmlspecialchars($TextFilesCaption, ENT_QUOTES, 'UTF-8'); ?></caption>
             <thead>
               <tr>
+                <th scope='col' class='hrc3-choose'><input type='checkbox' id='hrc3FilesSelectAll' aria-label='<?php echo htmlspecialchars($TextSelectAll, ENT_QUOTES, 'UTF-8'); ?>' hidden></th>
                 <th scope='col' id='hrc3FilesColumnName'><?php echo htmlspecialchars($TextColumnName, ENT_QUOTES, 'UTF-8'); ?></th>
                 <th scope='col' id='hrc3FilesColumnSecond'><?php echo htmlspecialchars($TextColumnSize, ENT_QUOTES, 'UTF-8'); ?></th>
                 <th scope='col' id='hrc3FilesColumnThird'><?php echo htmlspecialchars($TextColumnChanged, ENT_QUOTES, 'UTF-8'); ?></th>

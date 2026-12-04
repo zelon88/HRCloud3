@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.1.0.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js, with its names changed & its endpoint & window.name prefix handed in by the
 // / page rather than written here. Saving how long files are kept moved to HRC3-Functions.js, with the rest of the settings page.
@@ -21,6 +21,9 @@
 // / The timer runs in a worker where the browser has them, because a browser slows a hidden tab's own timers to once a minute.
 // / A page that loads without being signed in, with a key in window.name, trades it & loads again signed in. That is a reload.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
+// / From v1.1.0 a form whose account must agree to this server's terms of service & privacy policy shows what engineGui.php drew for
+// / it, with the hash the Engine answered, & keeps the password typed into it, so ticking the box & sending it again is all that is left.
+// / A box that is not ticked is never sent.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -33,6 +36,7 @@ var HRC3SignIn = {
   interval: 6,
   signedIn: false,
   waiting: null,
+  leavingUntil: 0,
   ticker: null,
   worker: null,
   hooked: false,
@@ -118,10 +122,12 @@ var HRC3SignIn = {
   },
 
   // / Trade the key for a new one. Every caller waiting on a trade already under way is answered by that one.
+  // / From v1.1.0 no trade is begun while a form is taking the page away, because its answer would be lost with the page, & the next page
+  // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with.
   exchange: function (onDone) {
     var self = this;
     if (this.waiting) { if (onDone) this.waiting.push(onDone); return; }
-    if (!this.key) { if (onDone) onDone(false); return; }
+    if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
     this.waiting = onDone ? [onDone] : [];
     this.ask([['SignInAction', 'exchange'], ['SignInKey', this.presentable()]], function (reply) {
       var waiters = self.waiting || [];
@@ -167,7 +173,10 @@ var HRC3SignIn = {
   },
 
   // / Add the key to every request this page sends its endpoint, a form posted, a request a script sends & an upload alike.
-  // / A form waits for a trade already under way, so a page that is left carries the newest key.
+  // / A form waits for a trade already under way, so a page that is left carries the newest key. From v1.1.0 so does a form a script sends,
+  // / as every button that goes to another page does, & once a form that takes the page away is sent, no trade is begun for ten seconds.
+  // / A form that opens a new tab, as the terms of service & the privacy policy do from v1.1.0, carries no key & waits for nothing,
+  // / because the tab it opens never holds one, & a browser opens a tab only for what the user just pressed.
   hook: function () {
     var self = this;
     var opener = XMLHttpRequest.prototype.open;
@@ -178,6 +187,14 @@ var HRC3SignIn = {
       if (!self.key) { if (field) field.parentNode.removeChild(field); return; }
       if (!field) { field = document.createElement('input'); field.type = 'hidden'; field.name = 'SignInKey'; form.appendChild(field); }
       field.value = self.presentable();
+    };
+    // / Says whether a form takes this page away once it is sent, as every form does but one sent into a frame.
+    var leaves = function (form) { var target = String(form.target || ''); return (target === '' || target === '_self' || target === '_top' || target === '_parent'); };
+    // / Sends a form with the newest key, & begins no trade while it takes the page away.
+    var send = function (form) {
+      stamp(form);
+      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
+      submitter.call(form);
     };
     if (this.hooked) return;
     this.hooked = true;
@@ -190,16 +207,22 @@ var HRC3SignIn = {
       }
       return sender.call(this, body);
     };
-    HTMLFormElement.prototype.submit = function () { if (self.ownsAddress(this.action)) stamp(this); return submitter.call(this); };
+    HTMLFormElement.prototype.submit = function () {
+      var form = this;
+      if (!self.ownsAddress(form.action) || form.target === '_blank') return submitter.call(form);
+      if (self.waiting) self.waiting.push(function () { send(form); });
+      else send(form);
+    };
     document.addEventListener('submit', function (event) {
       var form = event.target;
-      if (!form || !self.key || !self.ownsAddress(form.action)) return;
+      if (!form || !self.key || !self.ownsAddress(form.action) || form.target === '_blank') return;
       if (self.waiting) {
         event.preventDefault();
-        self.waiting.push(function () { stamp(form); submitter.call(form); });
+        self.waiting.push(function () { send(form); });
         return;
       }
       stamp(form);
+      if (leaves(form)) self.leavingUntil = Date.now() + 10000;
     }, true);
   },
 
@@ -300,7 +323,7 @@ var HRC3SignInPage = {
   },
 
   // / Act on what the Engine answered. A key goes into the tab & the page goes home with it.
-  answer: function (reply) {
+  answer: function (reply, form) {
     var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
     if (outcome === 'signed-in' && reply && /^[a-f0-9]{96}$/.test(String(reply.Key || ''))) {
       HRC3SignIn.keep(reply.Key, false);
@@ -308,9 +331,23 @@ var HRC3SignInPage = {
       return;
     }
     this.say(outcome);
-    if (outcome === 'registered-confirm') this.show('confirm');
+    if (outcome === 'agreement-needed' || outcome === 'agreement-changed') this.askAgreement(form, reply, outcome);
+    else if (outcome === 'registered-confirm') this.show('confirm');
     else if (outcome === 'recovery-sent') this.show('reset');
     else if (outcome === 'confirmed' || outcome === 'registered-ready' || outcome === 'reset-done') this.show('signin');
+  },
+
+  // / Show a form's agreement, with the hash of what the documents say now, & ask for it. A document that changed unticks the box, because
+  // / what was agreed to is not what they say now.
+  askAgreement: function (form, reply, outcome) {
+    var block = form ? form.querySelector('[data-hrc3-agreement]') : null;
+    var box = block ? block.querySelector('input[name="SignInAgreement"]') : null;
+    if (!block || !box) return;
+    if (reply && /^[a-f0-9]{64}$/.test(String(reply.Agreement || ''))) box.value = String(reply.Agreement);
+    if (outcome === 'agreement-changed') box.checked = false;
+    box.required = true;
+    block.hidden = false;
+    box.focus();
   },
 
   // / options carries page, home, tokens & messages.
@@ -328,12 +365,14 @@ var HRC3SignInPage = {
         event.stopPropagation();
         // / A form that only sends again carries the username typed into the form beside it.
         form.querySelectorAll('input[type="hidden"][name="SignInUsername"]').forEach(function (input) { if (typed) input.value = typed.value; });
-        form.querySelectorAll('input[name^="SignIn"]').forEach(function (input) { fields.push([input.name, input.value]); });
+        form.querySelectorAll('input[name^="SignIn"]').forEach(function (input) { if (input.type !== 'checkbox' || input.checked) fields.push([input.name, input.value]); });
         if (button) button.disabled = true;
         HRC3SignIn.ask(fields, function (reply) {
+          var outcome = reply ? String(reply.Outcome || '') : '';
           if (button) button.disabled = false;
-          form.querySelectorAll('input[type="password"]').forEach(function (input) { input.value = ''; });
-          self.answer(reply);
+          // / A password is kept only where the account must agree first, so it is sent again with the agreement.
+          if (outcome !== 'agreement-needed' && outcome !== 'agreement-changed') form.querySelectorAll('input[type="password"]').forEach(function (input) { input.value = ''; });
+          self.answer(reply, form);
         });
       });
     });

@@ -11,12 +11,17 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.1.0.
 // / The page the Engine names, which signs a visitor in, makes an account, confirms an address & recovers an account.
 // / It is drawn in place of every other page, between the same header & footer, & no taskbar, because nobody signed in is shown it.
 // / It shows the section the Engine named & holds the others, & HRC3-SignIn.js switches between them & sends each with a script,
 // / so a key comes back to the page that asked for it & never travels in a page.
 // / It was taken from HRConvert2 v4.3.4's Default interface, with only its names changed. See ENGINE_RECONCILIATION_HRCLOUD3.txt.
+// / From v1.1.0 it shows this server's terms of service or its privacy policy, alone, where the Engine names that page, as text & never
+// / as markup. Where an administrator requires a user to agree to them, the registration form asks for it, & the sign in form holds the
+// / same, hidden, which HRC3-SignIn.js shows where the Engine answers that an account must agree. Each sends the hash of what the page
+// / showed, which the Engine compares with what the documents say now. A button that shows a document sends the form footer.php draws
+// / for it, which opens it in a new tab, so nothing typed here is lost.
 // / Everything it shows comes from $EnginePageState, $PageData & the language pack, & it reads no request itself.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -37,7 +42,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 // / Assign temporary variables.
 // / What the Engine says about this request. A missing value reads as the most careful one.
 $enginePage = (isset($EnginePageState) && is_array($EnginePageState)) ? $EnginePageState : array();
-$enginePageName = (isset($enginePage['Page']) && in_array($enginePage['Page'], array('signin', 'register', 'confirm', 'recover', 'reset'), TRUE)) ? $enginePage['Page'] : 'signin';
+$enginePageName = (isset($enginePage['Page']) && in_array($enginePage['Page'], array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) ? $enginePage['Page'] : 'signin';
 $engineAvailable = !empty($enginePage['Available']);
 $engineMayRegister = !empty($enginePage['AllowRegistration']);
 $engineMayEmail = !empty($enginePage['EmailAvailable']);
@@ -48,13 +53,33 @@ $engineHome = 'cloudCore.php?page='.rawurlencode((string)($PageData['Resume'] ??
 // / Every outcome the Engine may answer with, & what the page says for it. A short password says how short a password may be.
 $engineMessages = $TextOutcomes;
 $engineMessages['password-short'] = $TextOutcomes['password-short'].' '.$engineMinimum.'.';
+// / The documents a user may be asked to agree to, & the hash a form sends where they agree, from v1.1.0.
+$engineAgreement = (isset($enginePage['Agreement']) && is_array($enginePage['Agreement'])) ? $enginePage['Agreement'] : array();
+$engineHash = (preg_match('/^[a-f0-9]{64}$/D', (string)($engineAgreement['Hash'] ?? '')) === 1) ? (string)$engineAgreement['Hash'] : '';
+$engineMustAgree = (!empty($engineAgreement['Required']) && $engineHash !== '');
+$engineDocument = (isset($enginePage['Document']) && is_array($enginePage['Document'])) ? $enginePage['Document'] : array();
+$engineReading = ($enginePageName === 'terms' or $enginePageName === 'privacy');
+// / The buttons that show each document, which send the forms footer.php draws for them. Both agreements show the same ones.
+$engineDocumentButtons = '';
+if (!empty($engineAgreement['Terms'])) $engineDocumentButtons .= "<button type='submit' form='hrc3DocumentTerms' class='hrc3-link-button'>".htmlspecialchars($TextTermsOfService, ENT_QUOTES, 'UTF-8')."<span class='hrc3-hidden-text'> ".htmlspecialchars($TextOpensNewTab, ENT_QUOTES, 'UTF-8').'</span></button>';
+if (!empty($engineAgreement['Privacy'])) $engineDocumentButtons .= "<button type='submit' form='hrc3DocumentPrivacy' class='hrc3-link-button'>".htmlspecialchars($TextPrivacyPolicy, ENT_QUOTES, 'UTF-8')."<span class='hrc3-hidden-text'> ".htmlspecialchars($TextOpensNewTab, ENT_QUOTES, 'UTF-8').'</span></button>';
 // / -----------------------------------------------------------------------------------
 ?>
-    <main class='hrc3-main hrc3-signin' id='hrc3Main'>
+    <main class='hrc3-main hrc3-signin<?php echo $engineReading ? ' hrc3-reading' : ''; ?>' id='hrc3Main'>
       <div class='hrc3-card hrc3-signin-card'>
         <h1 class='hrc3-brand hrc3-signin-brand'><?php echo htmlspecialchars((string)($PageData['Application'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></h1>
         <p id='hrc3SignInMessage' class='hrc3-status' role='status' aria-live='polite' hidden></p>
-        <?php if (!$engineAvailable) { ?>
+        <?php if ($engineReading) { ?>
+        <section data-hrc3-page='<?php echo $enginePageName; ?>'>
+          <h2><?php echo htmlspecialchars(($enginePageName === 'terms' ? $TextTermsOfService : $TextPrivacyPolicy), ENT_QUOTES, 'UTF-8'); ?></h2>
+          <?php if (!empty($engineDocument['Offered']) && (string)($engineDocument['Kind'] ?? '') === $enginePageName) { ?>
+          <div class='hrc3-document-text' dir='auto'><?php echo htmlspecialchars((string)($engineDocument['Text'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
+          <?php } else { ?>
+          <p><?php echo htmlspecialchars($TextDocumentNone, ENT_QUOTES, 'UTF-8'); ?></p>
+          <?php } ?>
+          <p class='hrc3-links'><a href='#' data-hrc3-home='1'><?php echo htmlspecialchars(str_replace('{application}', (string)($PageData['Application'] ?? ''), $TextReturnTo), ENT_QUOTES, 'UTF-8'); ?></a></p>
+        </section>
+        <?php } else if (!$engineAvailable) { ?>
         <h2><?php echo htmlspecialchars($TextSignInHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
         <p><?php echo htmlspecialchars($TextSigningInUnavailable, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php } else { ?>
@@ -63,6 +88,13 @@ $engineMessages['password-short'] = $TextOutcomes['password-short'].' '.$engineM
           <form class='hrc3-form' data-hrc3-signin='signin' action='cloudCore.php' method='post'>
             <label><?php echo htmlspecialchars($TextUsername, ENT_QUOTES, 'UTF-8'); ?><input type='text' name='SignInUsername' autocomplete='username' maxlength='64' required dir='ltr'></label>
             <label><?php echo htmlspecialchars($TextPassword, ENT_QUOTES, 'UTF-8'); ?><input type='password' name='SignInPassword' autocomplete='current-password' maxlength='1024' required></label>
+            <?php if ($engineHash !== '') { ?>
+            <div class='hrc3-agreement' data-hrc3-agreement hidden>
+              <p><?php echo htmlspecialchars($TextAgreementSignIn, ENT_QUOTES, 'UTF-8'); ?></p>
+              <p class='hrc3-documents'><?php echo $engineDocumentButtons; ?></p>
+              <label class='hrc3-check'><input type='checkbox' name='SignInAgreement' value='<?php echo $engineHash; ?>'><?php echo htmlspecialchars($TextAgreementCheck, ENT_QUOTES, 'UTF-8'); ?></label>
+            </div>
+            <?php } ?>
             <button type='submit' class='hrc3-button'><?php echo htmlspecialchars($TextSignIn, ENT_QUOTES, 'UTF-8'); ?></button>
           </form>
           <p class='hrc3-links'>
@@ -79,6 +111,13 @@ $engineMessages['password-short'] = $TextOutcomes['password-short'].' '.$engineM
             <label><?php echo htmlspecialchars($TextUsername, ENT_QUOTES, 'UTF-8'); ?><input type='text' name='SignInUsername' autocomplete='username' maxlength='64' required dir='ltr'></label>
             <label><?php echo htmlspecialchars($TextEmail, ENT_QUOTES, 'UTF-8'); ?><input type='email' name='SignInEmail' autocomplete='email' maxlength='254' required dir='ltr'></label>
             <label><?php echo htmlspecialchars($TextPassword, ENT_QUOTES, 'UTF-8'); ?><input type='password' name='SignInPassword' autocomplete='new-password' minlength='<?php echo $engineMinimum; ?>' maxlength='1024' required></label>
+            <?php if ($engineHash !== '') { ?>
+            <div class='hrc3-agreement' data-hrc3-agreement<?php echo $engineMustAgree ? '' : ' hidden'; ?>>
+              <p><?php echo htmlspecialchars($TextAgreementRegister, ENT_QUOTES, 'UTF-8'); ?></p>
+              <p class='hrc3-documents'><?php echo $engineDocumentButtons; ?></p>
+              <label class='hrc3-check'><input type='checkbox' name='SignInAgreement' value='<?php echo $engineHash; ?>'<?php echo $engineMustAgree ? ' required' : ''; ?>><?php echo htmlspecialchars($TextAgreementCheck, ENT_QUOTES, 'UTF-8'); ?></label>
+            </div>
+            <?php } ?>
             <button type='submit' class='hrc3-button'><?php echo htmlspecialchars($TextRegisterHeading, ENT_QUOTES, 'UTF-8'); ?></button>
           </form>
           <p class='hrc3-links'><a href='#' data-hrc3-show='signin'><?php echo htmlspecialchars($TextBackToSignIn, ENT_QUOTES, 'UTF-8'); ?></a></p>
@@ -135,5 +174,7 @@ $engineMessages['password-short'] = $TextOutcomes['password-short'].' '.$engineM
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
 $enginePage = $enginePageName = $engineAvailable = $engineMayRegister = $engineMayEmail = $engineMayStayAnonymous = $engineMinimum = $engineHome = $engineMessages = NULL;
+$engineAgreement = $engineHash = $engineMustAgree = $engineDocument = $engineReading = $engineDocumentButtons = NULL;
 unset($enginePage, $enginePageName, $engineAvailable, $engineMayRegister, $engineMayEmail, $engineMayStayAnonymous, $engineMinimum, $engineHome, $engineMessages);
+unset($engineAgreement, $engineHash, $engineMustAgree, $engineDocument, $engineReading, $engineDocumentButtons);
 ?>

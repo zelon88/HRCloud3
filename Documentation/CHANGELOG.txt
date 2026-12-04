@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.5.
+v1.1.0.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,29 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/04/2026
+v1.1.0 - Sealed names, HRAI, organizing files, the terms of service & privacy policy, & a new look.
+
+-v1.1.0.
+-A library at install or user seals each file & folder name, each under the IV its folder keeps in a file no user can name. Pages show names as given.
+-A new name there may be at most 127 bytes. A longer name a library already holds is kept as it is. Every action is still one rename.
+-A name a locked key sealed is listed hidden, & is never moved, copied or put back until the key is unlocked.
+-A user's page & --storage --encrypt seal the names a space already holds, in its trash & the trash's records too.
+-A space whose names need the data key is unavailable while it is missing. -v says whether each library's names are sealed.
+-New Apps page, the App Launcher, between Home & Files. Home holds HRAI, which reads English requests by rules, on this server.
+-HRAI opens a page or a library, finds files by name, says the space a user keeps, & makes a folder. Nothing it is asked is logged.
+-New rules for organizing files, in Settings. Files organizes, moves or deletes what is chosen. Each upload can be put away as it arrives.
+-New search, organize, rules, rule-add, rule-remove & smart-upload storage actions.
+-New --Terms Of Service File--, --Privacy Policy File--, --Require Agreement-- & --Require Agreement Again--. config.php is v1.1.0, & --config --repair adds them.
+-Every page offers the documents an administrator names. A user may be asked to agree to register & to sign in, & again when either changes.
+-A new look, with more contrast & a woven texture of HRCloud3's own. Every pair of text & background meets WCAG AA.
+-Fixed a sign in ending when a page was left as its key was being traded. A button that leaves a page waits for the trade.
+-Authentication Core, Encryption Core & Storage Core changed, & stay v5.0.0ur.
+-Interface & English language pack v1.1.0.
+-The new warnings are documented, & so are sealed names, the agreement, HRAI & the rules.
+-test_storage-cli.php, test_encryption-cli.php, test_userkeys-cli.php & test_hrcloud3-cli.php cover each.
 
 --------------------
 COMMIT 12/03/2026

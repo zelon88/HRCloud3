@@ -52,7 +52,8 @@ $EngineDispatchDirection = 'work-downward';
 // / The providers. Every one names a function this application defines, & the Engine calls what it is given without knowing anything else about it.
 // / This is the whole of how the Engine learns about an application, through these names.
 // / HRCloud3 names three of the four every application needs, & leaves out the rest. It runs no sandboxed tool, keeps no policy on the host,
-// / offers no workflows yet, puts nothing on a schedule & adds nothing to -v, so it names no provider for any of those.
+// / offers no workflows yet & puts nothing on a schedule, so it names no provider for any of those. It adds the documents a user may be
+// / asked to agree to to -v, from v1.1.0.
 // / An Engine with none of them still runs & does less, which is the correct degradation rather than a failure.
 // / See ABOUT_ENGINE_CONTRACT.txt.
 
@@ -67,6 +68,9 @@ $EngineLogProvider = 'refreshLogFile';
 
 // /   Handles arguments beginning --app. HRCloud3 has none yet, so the kernel refuses every one with status 2.
 $EngineApplicationArgumentHandler = '';
+
+// /   Returns what only this application knows for the report -v prints, from v1.1.0, which is the documents a user may be asked to agree to.
+$EngineReportProvider = 'applicationReportSections';
 
 // /   This application offers the Engine's accounts. An installation has them only where its
 // /   administrator leaves --Enable Authentication-- TRUE in config.php, which is HRCloud3's default.
@@ -119,12 +123,13 @@ $EngineAcceptedPipelines = array();
 
 // / The pages HRCloud3 draws through the Engine's Page Core, each as the components it is drawn from, in order.
 // / Every interface in UI carries these, or takes them from Default, which every other inherits from & falls back to.
-// / engine is the page the Engine names, such as signing in, home is the App Launcher, files is the user's libraries, from v1.0.0,
-// / & settings is the user's own.
+// / engine is the page the Engine names, such as signing in, home is the welcome & HRAI, from v1.1.0, apps is the App Launcher, which
+// / was home until v1.1.0, files is the user's libraries, from v1.0.0, & settings is the user's own.
 // / See Documentation/ABOUT_PAGES.txt & Documentation/CREATING_INTERFACES.txt.
 $EnginePages = array(
   'engine' => array('header.php', 'engineGui.php', 'footer.php'),
-  'home' => array('header.php', 'taskbar.php', 'launcherGui.php', 'footer.php'),
+  'home' => array('header.php', 'taskbar.php', 'homeGui.php', 'footer.php'),
+  'apps' => array('header.php', 'taskbar.php', 'launcherGui.php', 'footer.php'),
   'files' => array('header.php', 'taskbar.php', 'filesGui.php', 'footer.php'),
   'settings' => array('header.php', 'taskbar.php', 'settingsGui.php', 'footer.php'));
 
@@ -136,6 +141,7 @@ $EngineInterfaceAssets = array(
   'SignIn' => 'Resources/JS/HRC3-SignIn.js',
   'SignInTimer' => 'Resources/JS/HRC3-SignInTimer.js',
   'Files' => 'Resources/JS/HRC3-Files.js',
+  'Home' => 'Resources/JS/HRC3-Home.js',
   'Icon' => 'Resources/Image/favicon.svg');
 
 // / The folder of the application whose static files a browser fetches, & the types those are.
@@ -216,7 +222,8 @@ $EngineRetiredPaths = array('Resources/ScanCore');
 // / SupportedInterfaces & every setting after it to MarkPageComponents are the Page Core's, from v0.9.9, & live in HRCloud3's own half
 // / of config.php. StorageReserveMegabytes is the Engine's --Storage Reserve--, & the three after MarkPageComponents are the Storage
 // / Core's, from v1.0.0. LibraryLocation is where libraries without a Location of their own are kept, & StorageLibraries & TrashLifetime
-// / live in HRCloud3's own half of config.php.
+// / live in HRCloud3's own half of config.php. The four after TrashLifetime are the Authentication Core's, from v1.1.0, & name the terms
+// / of service & the privacy policy a user may be asked to agree to, & live in HRCloud3's own half of config.php as well.
 $EngineSettingNames = array(
   'HostedLocation' => 'HostedLoc',
   'ServerURL' => 'FullURL',
@@ -263,6 +270,10 @@ $EngineSettingNames = array(
   'MarkPageComponents' => 'MarkPageComponents',
   'LibraryLocation' => 'LibraryLoc',
   'StorageLibraries' => 'Libraries',
-  'TrashLifetime' => 'TrashLifetime');
+  'TrashLifetime' => 'TrashLifetime',
+  'TermsOfServiceFile' => 'TermsOfServiceFile',
+  'PrivacyPolicyFile' => 'PrivacyPolicyFile',
+  'RequireAgreement' => 'RequireAgreement',
+  'RequireAgreementAgain' => 'RequireAgreementAgain');
 // / -----------------------------------------------------------------------------------
 ?>

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.5.
+v1.1.0.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3, v1.0.4 & v1.0.5 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3, v1.0.4, v1.0.5 & v1.1.0 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,12 +92,88 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.0.5 changes the Engine so a listing finds a plain file put in a space recorded as converted, as entered first below.
-v1.0.4 changes it to let each user raise their own space, to add an administrator's choice of recovery keys, & to make
+v1.1.0 changes the Engine to seal every name a library above none keeps, to search a space & organize files by a user's rules,
+& to offer an administrator's terms of service & privacy policy & ask users to agree to them, as entered first below.
+v1.0.5 changes it so a listing finds a plain file put in a space recorded as converted, entered after. v1.0.4 changes it to let each user raise their own space, to add an administrator's choice of recovery keys, & to make
 -fp's exit status say what it left unsettled, & fixes the keys a sign in keeps, entered after. v1.0.3 changes it to add
 encryption at rest at the user level, with recovery, entered after that, & v1.0.2 to add encryption at rest at the
 install level, entered last. v1.0.1 changed nothing.
 Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+SEALED NAMES. NEW IN v1.1.0. Resources/Engine/Cores/encryptionCore.php & Resources/Engine/Cores/storageCore.php, v5.0.0ur.
+  What. The Encryption Core seals one name under a folder's IV with nameFormat(), encodeNameText(), decodeNameText(),
+  nameKeyTag(), makeNameKey(), sealName(), sealedNameTag(), openSealedName(), makeNameIvText() & nameSealingIsAvailable(),
+  as ABOUT_ENCRYPTION.txt's --Sealed Names-- describes: a name key of two halves derived from the data key or a user's key,
+  a seal of BLAKE2b over the IV & the padded name, the name hidden with the XChaCha20 stream, written as ~, four letters
+  naming the key & RFC 4648 base32. The Storage Core keeps each folder's IV in " .hrcloud3-iv", which no name may be,
+  makes it exclusively & fsyncs it, waits for one being written & replaces one that is damaged or was never whole a minute
+  on, with a warning, & never one that is whole. storageSpace() opens the keys a space's names need, as openStorageNames()
+  says, into Names, which whatever it is handed to shreds with shredStorageNames(), & a space whose names need the data key
+  while it cannot be read is unavailable. Every action finds a name as its user gave it through storageDiskName(), & gives
+  one with newStorageDiskName(), movedStorageDiskName() & freeStorageDiskName(), so each stays one rename: a name is never
+  kept less sealed than it was, a new one in a library above none is at most 127 bytes, as name-long refuses, & a longer one
+  a library held is kept as it is. A name a locked key sealed is listed as it is on the disk, Sealed & Locked, & may be
+  renamed & deleted, & is never moved, copied or put back. The trash keeps names as they are on the disk, & a record the
+  IVs they were sealed under. A copy translates every name into what the space it goes to keeps. The walk that converts a
+  space seals each folder's names before it lists it, & a trash's records, & a listing that finds a plain name lets the
+  record go, as it does a plain file, with forgetConversionFor(), which forgetConversionForUnsealed() now hands to. The
+  conversion record says Sealed, & one without it is walked again. --storage --encrypt seals with the data key, & prints how
+  many names it sealed. -v says a library's names are sealed, or kept as they are where sodium cannot seal them.
+  listStorageFolder(), findStorageItem(), readStorageConversionRecord(), encryptStorageFolder() & encryptStorageSpace()
+  hand back further elements, & a caller that takes fewer reads what it read before. No function's arguments changed.
+  Why. Justin asked for it on 12/03/2026, as each name sealed on its own, so every action stays one atomic rename, a
+  name's length shows only to 16 bytes, & a locked key's names stay hidden until it is unlocked. A name was the one thing
+  a copy of an encrypted library still said of what it held.
+  The reference application. HRConvert2 offers no libraries, & nothing it does changes.
+
+SEARCH & ORGANIZING FILES. NEW IN v1.1.0. Resources/Engine/Cores/storageCore.php, v5.0.0ur.
+  What. New actions search, organize, rules, rule-add, rule-remove & smart-upload, & fields StorageQuery, StorageRuleKind,
+  StorageRuleExtensions, StorageRuleIndex & StorageSmartUpload, as ABOUT_STORAGE.txt says. searchStorageSpace() finds names
+  that hold a query, as their user sees them, nearest the top first, at most 100 among 20,000 names in two seconds. A user's
+  rules are kept in Organize in their folder in Users, by readStorageRules() & writeStorageRules(), with each rule's folder
+  as its names on the disk. organizeStorageItem() moves a file within its library or copies it to another & sends what was
+  copied to its own trash, & storeOrganizedUploads() keeps each upload where its rule says, where the account organizes
+  uploads. The libraries action says how many rules there are & whether uploads are organized.
+  Why. Justin asked for rules & a smart upload on 12/03/2026, in the Storage Core, because workflows are off, & HRAI, which
+  HRCloud3 holds itself, finds files with the search.
+  The reference application. HRConvert2 offers no libraries, & nothing it does changes.
+
+TERMS OF SERVICE & PRIVACY POLICY. NEW IN v1.1.0. Resources/Engine/Cores/authenticationCore.php, v5.0.0ur.
+  What. readAgreementDocument(), agreementDocuments(), judgeAgreement(), webAccountMayReadDocument() & describeAgreement()
+  read the documents the shared names TermsOfServiceFile & PrivacyPolicyFile name, offer each that can be read, & judge an
+  agreement by the hash of what a page showed, as ABOUT_AUTHENTICATION.txt's --Terms Of Service & Privacy Policy-- says.
+  registerAccount() & signInAccount() read SignInAgreement from the request themselves, so their arguments are unchanged,
+  & answer agreement-needed or agreement-changed, which answerAuthenticationAction() hands the hash with, & an account keeps
+  what it agreed to as Agreed. $EnginePageState holds Agreement & Document, & the page kinds terms & privacy are drawn signed
+  in or not. RequireAgreement & RequireAgreementAgain are read through the contract's map. An application that maps none
+  offers none, & everything it does is as it was.
+  Why. Justin asked on 12/03/2026 for the buttons the original HRCloud3 had, & for toggles that enforce agreement, which is
+  the Authentication Core's to hold, because only it signs in & registers.
+  The reference application. HRConvert2 maps none of the four, so it offers no document & asks nobody to agree.
+
+The Engine's documents, in v1.1.0.
+  ABOUT_ENCRYPTION.txt describes sealed names under --Sealed Names--, & their limits. ABOUT_STORAGE.txt describes sealed
+  names, the new actions & fields, --Organizing Files-- & what -v says of names. ABOUT_AUTHENTICATION.txt describes the
+  agreement under --Terms Of Service & Privacy Policy--, & ABOUT_ENGINE_CONTRACT.txt what an application maps to offer it.
+  ABOUT_COMMAND_LINE_ARGUMENTS.txt says --storage --encrypt seals names. ERROR_DESCRIPTIONS.txt documents every new
+  warning, & the two of v1.0.5 that now name a plain name too.
+
+Seen working, in v1.1.0.
+  test_encryption-cli.php, 94 checks, opens every name the core seals with sodium alone & a base32 reader of its own, & reads
+  RFC 4648's own examples. test_storage-cli.php, 237 checks, seals, finds, renames, moves, copies, trashes & puts back names at
+  the install & the user level, makes, waits for & replaces a folder's IV, hides & holds a name a locked key sealed, seals what was
+  plain by the walk & by --storage --encrypt, finds a plain name by a listing, & searches & organizes. test_userkeys-cli.php, 60
+  checks, reads & offers each document, & registers & signs in only an account that agreed. test_hrcloud3-cli.php, 228 checks,
+  opens with sodium alone every name a page gave through php-cgi, & agrees, asks HRAI & organizes as a page does. Of 57 faults
+  planted in what the three cores & HRCloud3 do from v1.1.0, 43 failed the suites' first drafts & 10 more have checks of their own
+  now. Two each took away one of the name reader's two guards against a second spelling, which the other still kept, & the suite
+  fails both taken away at once. One kept twelve bits where sixteen were kept, which is all the writer ever holds, & one made a
+  folder's IV with a mode that follows a link, which only a request racing another could show. A browser drives Drive at none,
+  install, user & a choice, & with every component marked, 176, 182, 210, 224 & 176 checks of as many, & each of the 240 pages it
+  saved validates. Of 10 faults planted in the interface's new scripts & components, each failed it. A v1.0.5 installation upgraded
+  as README.md says keeps every value its config.php set, gains the four new settings, & seals every name it held, 14 of 14.
+  Writing the suites found one fault of the Storage Core's, fixed before release: a space whose names need the data key answered
+  a download of one of its files missing while the data key was missing, rather than unavailable, which Unopened now says.
 
 A PLAIN FILE A LISTING FINDS. NEW IN v1.0.5. Resources/Engine/Cores/storageCore.php, v5.0.0ur.
   What. listStorageFolder() hands back a fifth element, whether it listed a plain file with one name that the walk

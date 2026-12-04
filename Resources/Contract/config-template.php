@@ -34,7 +34,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / File Information ...
-// / v1.0.4.
+// / v1.1.0.
 // / This file contains the configuration information for HRCloud3.
 // / Fill out this file completely & accurately before running the application.
 // / Serious filesystem damage could occur from incorrect directory settings.
@@ -64,7 +64,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 // /   The version of HRCloud3 in which this config file last gained or lost a setting.
 // /   The core refuses to run against a config file that is missing settings it requires.
 // /   Do not change this value by hand. An update & --config --repair keep it current.
-$ConfigVersion = 'v1.0.4';
+$ConfigVersion = 'v1.1.0';
 // / ------------------------------
 
 // / ------------------------------
@@ -151,7 +151,13 @@ $MarkPageComponents = FALSE;
 // /   own key, which only their password or the recovery key they chose to make opens. Each user's page
 // /   seals what the library already holds with their key while they have it open. Back Accounts up
 // /   with the libraries, because each user's key is kept there, wrapped. A user who forgets their
-// /   password & has no recovery key loses what their key sealed. A file's name is never encrypted.
+// /   password & has no recovery key loses what their key sealed.
+// /   From v1.1.0 the name of each file & folder is sealed as well, at install & at user, & each folder
+// /   keeps the IV its names are sealed under in a file no user can name. A page shows every name as
+// /   its user gave it, & the disk shows none, though it still shows a name's length to 16 bytes, how
+// /   many names a folder holds & how big each file is. A new name may be at most 127 bytes there, & a
+// /   longer name a library already holds is kept as it is. A library's size & its folders' shape are
+// /   never hidden.
 // /   Default is none.
 // /   EncryptionUpTo, for a personal library alone, lets each user raise the encryption of their own
 // /   space in Settings, from its Encryption, the lowest they may choose, up to the level it names.
@@ -174,4 +180,42 @@ $Libraries = array(
 // /   Valid options are integers from 0 to 3650.
 // /   Default is 30.
 $TrashLifetime = 30;
+// / ------------------------------
+
+// / ------------------------------
+// / ---Agreement Information---
+// /
+// /  --Terms Of Service File--
+// /   The absolute path of a text file holding this server's terms of service. Every page offers to
+// /   show it, as plain text, & a user may be asked to agree to it. Leave it empty to offer none.
+// /   It must be a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read.
+// /   Keep it outside the document root, beside config.php, so only HRCloud3 shows it. A file that
+// /   cannot be read is not offered, & nobody is asked to agree to it until it can be.
+// /   Run  php cloudCore.php -v  to see whether it can be read.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$TermsOfServiceFile = '';
+// /  --Privacy Policy File--
+// /   The absolute path of a text file holding this server's privacy policy, which is offered as
+// /   --Terms Of Service File-- is, & read the same way. Leave it empty to offer none.
+// /   Requires --Enable Authentication--.
+// /   Default is empty.
+$PrivacyPolicyFile = '';
+// /  --Require Agreement--
+// /   Whether a visitor must agree to the terms of service & the privacy policy to register, & a
+// /   user who has not agreed to them must agree before they sign in. A user an administrator made
+// /   with --account --add agrees as they first sign in. Each account keeps when it agreed & a hash
+// /   of what it agreed to, & never the text.
+// /   Requires --Terms Of Service File-- or --Privacy Policy File--.
+// /   Valid options are TRUE or FALSE.
+// /   Default is FALSE.
+$RequireAgreement = FALSE;
+// /  --Require Agreement Again--
+// /   Whether a user agrees again as they next sign in once either document has changed since they
+// /   agreed. Set it FALSE to ask a user to agree only to a document they have never agreed to. A
+// /   user signed in when a document changes is asked the next time they sign in.
+// /   Requires --Require Agreement--.
+// /   Valid options are TRUE or FALSE.
+// /   Default is TRUE.
+$RequireAgreementAgain = TRUE;
 // / ------------------------------

@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.0.4.
+// / v1.1.0.
 // / The Files page's behavior. filesGui.php draws an empty shell & hands this the strings it shows, & this fills it with what the
 // / Engine's Storage Core answers. The server's half is Resources/Engine/Cores/storageCore.php.
 // / Every request is a form posted by a script to the page's own endpoint, which HRC3-SignIn.js stamps with the page's key, so this
@@ -28,6 +28,10 @@
 // / library something else is sealing is asked again ten seconds later.
 // / From v1.0.4 a library its user raised to the install level is asked to encrypt what it held in the same way, & says so in words of
 // / its own, & one whose writes are held says why under its tools, as long as it is open, & is not asked to seal anything.
+// / From v1.1.0 each entry of a folder the user may write can be chosen, & what was chosen is organized, moved or deleted one entry at a
+// / time, & the page says how many each became. Organizing an entry asks the Storage Core to put it where the first of the user's rules
+// / that matches it says. Choosing is forgotten whenever the list is drawn again. A name sealed with a key of the user's that is locked is
+// / shown as hidden, with the start of what it is on the disk, & is neither moved nor copied, & may be renamed & deleted.
 // / See Documentation/ABOUT_STORAGE.txt.
 // /
 // / <3 Open-Source
@@ -55,35 +59,28 @@ var HRC3Files = {
   sealed: 0,
   sealingLibrary: '',
   sealingNote: '',
+  chosen: [],
+  rules: 0,
+  working: false,
 
   // / Find an element of the page by its id.
   element: function (id) {
     return document.getElementById(id);
   },
 
-  // / Fill a sentence's places, each written {place}, with the values given.
+  // / Fill a sentence's places, each written {place}, with the values given, as HRC3-Functions.js fills one for every page.
   fill: function (sentence, values) {
-    return String(sentence || '').replace(/\{([a-z]+)\}/g, function (whole, place) {
-      return Object.prototype.hasOwnProperty.call(values, place) ? String(values[place]) : whole;
-    });
+    return HRC3.fill(sentence, values);
   },
 
   // / Choose the sentence a number needs, from those a language pack gives for each plural category, & fill it.
   plural: function (sentences, count, values) {
-    var category = 'other';
-    try { category = new Intl.PluralRules(this.language || undefined).select(count); } catch (thrown) { category = (count === 1) ? 'one' : 'other'; }
-    if (typeof sentences === 'string') return this.fill(sentences, values);
-    return this.fill((sentences && (sentences[category] || sentences.other)) || '', values);
+    return HRC3.plural(sentences, count, values);
   },
 
   // / Write a number of bytes as a person reads them, in the units the language pack names.
   size: function (bytes) {
-    var units = this.text.sizeUnits || ['B', 'KB', 'MB', 'GB', 'TB'];
-    var value = Number(bytes) || 0;
-    var unit = 0;
-    while (value >= 1024 && unit < units.length - 1) { value = value / 1024; unit++; }
-    try { return value.toLocaleString(this.language || undefined, { maximumFractionDigits: unit === 0 ? 0 : 1 }) + ' ' + units[unit]; }
-    catch (thrown) { return (unit === 0 ? String(value) : value.toFixed(1)) + ' ' + units[unit]; }
+    return HRC3.size(bytes, this.text.sizeUnits);
   },
 
   // / Write a moment, given in seconds, as a person reads it in the page's language.
@@ -254,6 +251,27 @@ var HRC3Files = {
     return button;
   },
 
+  // / The name a page shows for an entry. A name sealed with a key that is locked is shown as hidden, with the start of what it is on the
+  // / disk, so two of them are told apart.
+  shownName: function (entry) {
+    return (entry.Sealed === true) ? (this.text.sealedName || '') + ' (' + String(entry.Name || '').slice(0, 10) + '\u2026)' : String(entry.Name || '');
+  },
+
+  // / Make the cell that chooses an entry, which is empty where nothing here may be chosen.
+  chooserCell: function (entry) {
+    var self = this;
+    var cell = document.createElement('td');
+    var box;
+    cell.className = 'hrc3-choose';
+    if (!entry || !this.writable || this.view !== 'files') return cell;
+    box = document.createElement('input');
+    box.type = 'checkbox';
+    box.setAttribute('aria-label', this.fill(this.text.selectEntry, { name: this.shownName(entry) }));
+    box.addEventListener('change', function () { self.choose(entry, box.checked); });
+    cell.appendChild(box);
+    return cell;
+  },
+
   // / Draw one entry of a folder. A folder's name opens it, & a file's name downloads it.
   drawEntry: function (entry) {
     var self = this;
@@ -266,28 +284,28 @@ var HRC3Files = {
     var actions = document.createElement('div');
     opener.type = 'button';
     opener.className = 'hrc3-link-button hrc3-entry-' + (entry.Kind === 'folder' ? 'folder' : 'file');
-    opener.textContent = entry.Name;
+    opener.textContent = this.shownName(entry);
     if (entry.Kind === 'folder') {
-      opener.setAttribute('aria-label', this.fill(this.text.openFolder, { name: entry.Name }));
+      opener.setAttribute('aria-label', this.fill(this.text.openFolder, { name: this.shownName(entry) }));
       opener.addEventListener('click', function () { self.open(self.library, self.folder.concat([entry.Name]), 'push'); });
     }
     else if (entry.Locked === true) opener.addEventListener('click', function () { self.sayOutcome('locked'); });
     else opener.addEventListener('click', function () { self.download(entry.Name); });
     nameCell.appendChild(opener);
-    // / A locked file is said to be locked, with why, & is neither downloaded nor copied until its user's recovery key unlocks it.
-    if (entry.Locked === true) nameCell.appendChild(this.lockedBadge());
+    // / A locked file is said to be locked, with why, & is neither downloaded nor copied until its user's recovery key unlocks it. A name
+    // / that is sealed says why it is hidden instead.
+    if (entry.Locked === true || entry.Sealed === true) nameCell.appendChild(this.lockedBadge(entry.Sealed === true ? this.text.sealedNote : this.text.lockedNote));
     sizeCell.textContent = (entry.Kind === 'file') ? this.size(entry.Size) : '';
     changedCell.textContent = this.moment(entry.Modified);
     actions.className = 'hrc3-row-actions';
     if (entry.Kind === 'file' && entry.Locked !== true) actions.appendChild(this.rowButton(this.text.download, function () { self.download(entry.Name); }));
-    if (this.writable) {
-      actions.appendChild(this.rowButton(this.text.rename, function () { self.askRename(entry); }));
-      actions.appendChild(this.rowButton(this.text.move, function () { self.askMove(entry); }));
-    }
-    if (entry.Locked !== true && this.libraries.some(function (library) { return library.Writable; })) actions.appendChild(this.rowButton(this.text.copy, function () { self.askCopy(entry); }));
+    if (this.writable) actions.appendChild(this.rowButton(this.text.rename, function () { self.askRename(entry); }));
+    if (this.writable && entry.Sealed !== true) actions.appendChild(this.rowButton(this.text.move, function () { self.askMove(entry); }));
+    if (entry.Locked !== true && entry.Sealed !== true && this.libraries.some(function (library) { return library.Writable; })) actions.appendChild(this.rowButton(this.text.copy, function () { self.askCopy(entry); }));
     if (this.writable) actions.appendChild(this.rowButton(this.text.delete, function () { self.askDelete(entry); }));
     actionCell.appendChild(actions);
     sizeCell.className = 'hrc3-number';
+    row.appendChild(this.chooserCell(entry));
     row.appendChild(nameCell);
     row.appendChild(sizeCell);
     row.appendChild(changedCell);
@@ -295,14 +313,109 @@ var HRC3Files = {
     return row;
   },
 
-  // / Make the mark a locked file carries, which says why it is locked to whoever points at it or reads the page aloud.
-  lockedBadge: function () {
+  // / Make the mark a locked file or a hidden name carries, which says why to whoever points at it or reads the page aloud.
+  lockedBadge: function (note) {
     var badge = document.createElement('span');
+    var why = String(note || this.text.lockedNote || '');
     badge.className = 'hrc3-locked';
     badge.textContent = this.text.locked || '';
-    badge.title = this.text.lockedNote || '';
-    badge.setAttribute('aria-label', (this.text.locked || '') + '. ' + (this.text.lockedNote || ''));
+    badge.title = why;
+    badge.setAttribute('aria-label', (this.text.locked || '') + '. ' + why);
     return badge;
+  },
+
+  // / Choose an entry, or stop choosing it, & say how many are chosen.
+  choose: function (entry, chosen) {
+    this.chosen = this.chosen.filter(function (named) { return named.Name !== entry.Name; });
+    if (chosen) this.chosen.push(entry);
+    this.drawChosen();
+  },
+
+  // / Forget what was chosen, & take its marks away.
+  forgetChosen: function () {
+    this.chosen = [];
+    document.querySelectorAll('#hrc3FilesBody input[type="checkbox"]').forEach(function (box) { box.checked = false; });
+    this.drawChosen();
+  },
+
+  // / Show the bar for what is chosen, with how many, where any are, & set the box that chooses everything to match.
+  drawChosen: function () {
+    var bar = this.element('hrc3FilesSelection');
+    var all = this.element('hrc3FilesSelectAll');
+    var boxes = document.querySelectorAll('#hrc3FilesBody input[type="checkbox"]');
+    var count = this.chosen.length;
+    if (bar) bar.hidden = (count === 0);
+    this.element('hrc3FilesSelectionCount').textContent = this.plural(this.text.selectedCount, count, { count: count });
+    this.element('hrc3FilesOrganize').disabled = this.working;
+    this.element('hrc3FilesMoveSelected').disabled = this.working;
+    this.element('hrc3FilesDeleteSelected').disabled = this.working;
+    if (all) {
+      all.hidden = (boxes.length === 0);
+      all.checked = (boxes.length > 0 && count === boxes.length);
+      all.indeterminate = (count > 0 && count < boxes.length);
+    }
+  },
+
+  // / Do one action to each entry chosen, one at a time, then say how many each answer had, & show the folder again. fieldsFor makes the
+  // / fields for one entry, & counted names the sentence each outcome is counted in. An outcome with no sentence of its own is said with
+  // / the words for the first that had it.
+  doChosen: function (fieldsFor, counted) {
+    var self = this;
+    var queue = this.chosen.slice(0);
+    var tally = {};
+    var failure = '';
+    var failures = 0;
+    var next = function () {
+      var entry = queue.shift();
+      var sentences = [];
+      if (!entry) {
+        Object.keys(counted).forEach(function (outcome) { if (tally[outcome]) sentences.push(self.plural(self.text[counted[outcome]], tally[outcome], { count: tally[outcome] })); });
+        if (failures > 0) sentences.push(self.plural(self.text.notDoneCount, failures, { count: failures, reason: self.outcomes[failure] || self.outcomes['no-answer'] || '' }));
+        self.working = false;
+        self.say(sentences.join(' '));
+        self.list();
+        return;
+      }
+      self.send(fieldsFor(entry), null, function (reply) {
+        var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
+        if (self.signedOut(reply)) return;
+        if (counted[outcome]) tally[outcome] = (tally[outcome] || 0) + 1;
+        else { failures++; if (failure === '') failure = outcome; }
+        next();
+      });
+    };
+    if (this.working || queue.length === 0) return;
+    this.working = true;
+    this.drawChosen();
+    this.say(this.plural(this.text.working, queue.length, { count: queue.length }));
+    next();
+  },
+
+  // / Organize what was chosen, as the user's rules say. A user with no rules is told where to add them, & nothing is sent.
+  organizeChosen: function () {
+    var self = this;
+    if (this.rules < 1) { this.sayOutcome('no-rules'); return; }
+    this.doChosen(function (entry) { return [['StorageAction', 'organize']].concat(self.here()).concat([['StorageName', entry.Name]]); },
+      { 'organized': 'organizedCount', 'placed': 'placedCount', 'no-rule': 'noRuleCount' });
+  },
+
+  // / Ask which folder of this library what was chosen goes to, & move each there.
+  moveChosen: function () {
+    var self = this;
+    var count = this.chosen.length;
+    this.ask(this.plural(this.text.moveSelected, count, { count: count }), this.text.move, ['folder'], { folder: this.folder.join('/') }, function (typed) {
+      self.doChosen(function (entry) { return [['StorageAction', 'move']].concat(self.here()).concat([['StorageName', entry.Name], ['StorageDestinationFolder', typed.folder]]); },
+        { 'moved': 'movedCount' });
+    });
+  },
+
+  // / Ask before what was chosen goes to the trash, & send each there.
+  deleteChosen: function () {
+    var self = this;
+    var count = this.chosen.length;
+    this.ask(this.plural(this.text.confirmDeleteSelected, count, { count: count }), this.text.delete, [], {}, function () {
+      self.doChosen(function (entry) { return [['StorageAction', 'delete']].concat(self.here()).concat([['StorageName', entry.Name]]); }, { 'trashed': 'trashedCount' });
+    });
   },
 
   // / The words that say how far sealing the library open has got, as converting or converted names them. A library at the install level
@@ -355,7 +468,7 @@ var HRC3Files = {
     var deletedCell = document.createElement('td');
     var actionCell = document.createElement('td');
     var actions = document.createElement('div');
-    nameCell.textContent = entry.Name;
+    nameCell.textContent = this.shownName(entry);
     nameCell.className = 'hrc3-entry-' + (entry.Kind === 'folder' ? 'folder' : 'file');
     fromCell.textContent = (entry.Folder === '') ? this.text.top : entry.Folder;
     deletedCell.textContent = this.moment(entry.Deleted);
@@ -364,6 +477,7 @@ var HRC3Files = {
     // / Each entry says whether this user may delete it forever, which in a shared library is an administrator or whoever added it.
     if (entry.Purgeable === true) actions.appendChild(this.rowButton(this.text.deleteForever, function () { self.askPurge(entry); }));
     actionCell.appendChild(actions);
+    row.appendChild(this.chooserCell(null));
     row.appendChild(nameCell);
     row.appendChild(fromCell);
     row.appendChild(deletedCell);
@@ -383,6 +497,9 @@ var HRC3Files = {
     empty.textContent = emptySentence;
     empty.hidden = (entries.length > 0);
     this.element('hrc3FilesTable').hidden = (entries.length === 0);
+    // / What was chosen is forgotten whenever the list is drawn again, because what it named may be gone.
+    this.chosen = [];
+    this.drawChosen();
   },
 
   // / Say something under the tools, or nothing.
@@ -684,6 +801,16 @@ var HRC3Files = {
     this.element('hrc3FilesUpload').addEventListener('change', function (event) { self.upload(event.target.files); event.target.value = ''; });
     this.element('hrc3FilesNewFolder').addEventListener('click', function () { self.askNewFolder(); });
     this.element('hrc3FilesEmptyTrash').addEventListener('click', function () { self.askEmpty(); });
+    this.element('hrc3FilesOrganize').addEventListener('click', function () { self.organizeChosen(); });
+    this.element('hrc3FilesMoveSelected').addEventListener('click', function () { self.moveChosen(); });
+    this.element('hrc3FilesDeleteSelected').addEventListener('click', function () { self.deleteChosen(); });
+    this.element('hrc3FilesClearSelection').addEventListener('click', function () { self.forgetChosen(); });
+    // / The box that chooses everything changes each entry's own box that differs, which chooses its entry as pressing it would.
+    this.element('hrc3FilesSelectAll').addEventListener('change', function (event) {
+      var everything = event.target.checked;
+      document.querySelectorAll('#hrc3FilesBody input[type="checkbox"]').forEach(function (box) { if (box.checked !== everything) { box.checked = everything; box.dispatchEvent(new Event('change')); } });
+      self.drawChosen();
+    });
     this.element('hrc3FilesTrashToggle').addEventListener('click', function () {
       self.say('');
       if (self.view === 'trash') { self.view = 'files'; self.list(); }
@@ -714,6 +841,7 @@ var HRC3Files = {
       if (self.signedOut(reply)) return;
       if (!reply || reply.Outcome !== 'libraries') { self.drawEntries([], ''); self.sayOutcome(reply ? reply.Outcome : 'no-answer'); return; }
       self.libraries = Array.isArray(reply.Libraries) ? reply.Libraries : [];
+      self.rules = Number(reply.Rules) || 0;
       self.uploadLimit = Number(reply.UploadLimit) || 0;
       self.trashDays = Number(reply.TrashDays) || 0;
       self.drawLibraries();

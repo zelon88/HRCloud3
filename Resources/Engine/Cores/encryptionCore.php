@@ -1203,4 +1203,259 @@ function openKeyRing($ringText, $ringSecret, $signInId) {
   purgeSensitiveMemory($EnableMemoryProtection, $ringData, $ringKey, $ringBytes, $userKey, $keyId, $keysAreWhole, $keyOffset, $openError, $ringText, $ringSecret, $signInId);
   return array($RingWasOpened, $UserKeys); }
 // / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe the form every sealed name is written in, from HRCloud3 v1.1.0.
+// / Accepts nothing. Returns the form, keyed by what each value is.
+// / A sealed name is Prefix, then TagChars letters naming the key that sealed it, then the name's seal & the name itself, sealed &
+// / padded to a whole number of BlockBytes, written in Alphabet, which a disk that ignores case cannot confuse. A name of up to
+// / MaxBytes is sealed, so the longest is 236 letters, which every disk keeps. Each folder's names are sealed under IvBytes of its own.
+function nameFormat() {
+  // / Set variables.
+  $NameFormat = array();
+  $NameFormat = array('Prefix' => '~', 'TagChars' => 4, 'SivBytes' => 16, 'BlockBytes' => 16, 'MaxBytes' => 127, 'IvBytes' => 16, 'Alphabet' => 'abcdefghijklmnopqrstuvwxyz234567',
+    'Context' => 'HRPnames');
+  return $NameFormat; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether this PHP can seal names as this core does, from HRCloud3 v1.1.0.
+// / Accepts nothing. Returns TRUE where every sodium function encryptionIsAvailable() names is here, as well as the XChaCha20 stream
+// / & the key derivation a sealed name needs, which PHP 8.1 & later offer.
+function nameSealingIsAvailable() {
+  // / Set variables.
+  $SealingIsAvailable = FALSE;
+  $SealingIsAvailable = (encryptionIsAvailable() && function_exists('sodium_crypto_stream_xchacha20_xor') && function_exists('sodium_crypto_kdf_derive_from_key')
+    && defined('SODIUM_CRYPTO_KDF_KEYBYTES') && SODIUM_CRYPTO_KDF_KEYBYTES === 32);
+  return $SealingIsAvailable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write bytes in the letters a sealed name is written in, from HRCloud3 v1.1.0.
+// / Accepts the bytes. Returns the letters, five bits to a letter, the last padded with zero bits, & nothing more.
+function encodeNameText($nameBytes) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameText = '';
+  $nameFormat = array();
+  $bitBuffer = $bitCount = $byteIndex = 0;
+  $nameFormat = nameFormat();
+  if (is_string($nameBytes)) for ($byteIndex = 0; $byteIndex < strlen($nameBytes); $byteIndex++) {
+    $bitBuffer = (($bitBuffer << 8) | ord($nameBytes[$byteIndex])) & 0xFFFF;
+    $bitCount += 8;
+    while ($bitCount >= 5) {
+      $bitCount -= 5;
+      $NameText .= $nameFormat['Alphabet'][($bitBuffer >> $bitCount) & 31]; } }
+  if ($bitCount > 0) $NameText .= $nameFormat['Alphabet'][($bitBuffer << (5 - $bitCount)) & 31];
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NameText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $bitBuffer, $bitCount, $byteIndex, $nameBytes);
+  return $NameText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the bytes the letters of a sealed name hold, from HRCloud3 v1.1.0.
+// / Accepts the letters. Returns whether they were read & the bytes, in that order.
+// / Only letters encodeNameText() would have written are read, so no two spellings ever hold the same bytes.
+function decodeNameText($nameText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $TextWasDecoded = FALSE;
+  $NameBytes = '';
+  $nameFormat = array();
+  $bitBuffer = $bitCount = $letterIndex = 0;
+  $letterValue = FALSE;
+  $lettersAreKnown = TRUE;
+  $nameFormat = nameFormat();
+  if (!is_string($nameText) or $nameText === '') $lettersAreKnown = FALSE;
+  else for ($letterIndex = 0; $letterIndex < strlen($nameText) && $lettersAreKnown; $letterIndex++) {
+    $letterValue = strpos($nameFormat['Alphabet'], $nameText[$letterIndex]);
+    if ($letterValue === FALSE) $lettersAreKnown = FALSE;
+    else {
+      $bitBuffer = (($bitBuffer << 5) | (int)$letterValue) & 0xFFFF;
+      $bitCount += 5;
+      if ($bitCount >= 8) {
+        $bitCount -= 8;
+        $NameBytes .= chr(($bitBuffer >> $bitCount) & 255); } } }
+  // / The letters are only what encodeNameText() writes for the bytes, so what is left over is under a letter & is zero bits.
+  $TextWasDecoded = ($lettersAreKnown && $bitCount < 5 && ($bitBuffer & ((1 << $bitCount) - 1)) === 0 && encodeNameText($NameBytes) === $nameText);
+  if (!$TextWasDecoded) $NameBytes = '';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $TextWasDecoded & $NameBytes are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $bitBuffer, $bitCount, $letterIndex, $letterValue, $lettersAreKnown, $nameText);
+  return array($TextWasDecoded, $NameBytes); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the key that sealed a name by the letters every name it seals begins with, from HRCloud3 v1.1.0.
+// / Accepts the key's identifier. Returns the letters, the first twenty bits of the identifier, or an empty string where it is not one.
+// / The identifier says nothing of the key, as dataKeyId() makes it, & every encrypted file's header names it already.
+function nameKeyTag($keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyTag = '';
+  $nameFormat = array();
+  $nameFormat = nameFormat();
+  if (is_int($keyId)) $keyId = (string)$keyId;
+  if (is_string($keyId) && preg_match('/^[a-f0-9]{16}$/D', $keyId) === 1) $KeyTag = substr(encodeNameText((string)hex2bin(substr($keyId, 0, 6))), 0, $nameFormat['TagChars']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyTag is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $keyId);
+  return $KeyTag; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make the key that seals & opens names from a data key or a user's key, from HRCloud3 v1.1.0.
+// / Accepts the key & its identifier. Returns whether it was made & the name key, which carries Tag, the letters its names begin with,
+// / Mac, which seals a name, & Enc, which hides it, in that order.
+// / Mac & Enc are made from the key with the sodium key derivation, each for a purpose of its own, so neither is ever the key itself, &
+// / a name key opens no file. The caller shreds Mac & Enc once it is done with them.
+function makeNameKey($sealKey, $keyId) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyWasMade = FALSE;
+  $NameKey = array();
+  $nameFormat = array();
+  $keyTag = $macKey = $encKey = '';
+  $deriveError = NULL;
+  $nameFormat = nameFormat();
+  $keyTag = nameKeyTag($keyId);
+  if ($keyTag !== '' && is_string($sealKey) && strlen($sealKey) === 32 && nameSealingIsAvailable()) {
+    try {
+      $macKey = sodium_crypto_kdf_derive_from_key(32, 1, $nameFormat['Context'], $sealKey);
+      $encKey = sodium_crypto_kdf_derive_from_key(32, 2, $nameFormat['Context'], $sealKey); }
+    catch (Throwable $deriveError) { list ($macKey, $encKey) = array('', ''); } }
+  if (is_string($macKey) && strlen($macKey) === 32 && is_string($encKey) && strlen($encKey) === 32) {
+    $NameKey = array('Tag' => $keyTag, 'Mac' => $macKey, 'Enc' => $encKey);
+    $KeyWasMade = TRUE; }
+  else {
+    shredEncryptionBytes($macKey);
+    shredEncryptionBytes($encKey); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyWasMade & $NameKey are not purged, because they are the return values. The key is the caller's, & the caller shreds it.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $keyTag, $macKey, $encKey, $deriveError, $sealKey, $keyId);
+  return array($KeyWasMade, $NameKey); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to seal one name a user gave a file or a folder, under the IV of the folder it is in, from HRCloud3 v1.1.0.
+// / Accepts the name key, the folder's IV & the name. Returns the sealed name, or an empty string where it cannot be sealed.
+// / A name is padded to a whole number of blocks, its seal is BLAKE2b keyed by Mac over the folder's IV & the padded name, & the padded
+// / name is hidden with the XChaCha20 stream under Enc, from a nonce made from the seal. One name in one folder is always sealed the
+// / same way, so a folder finds a name by sealing it, & the same name in two folders is sealed two ways. A name sealed is never told
+// / from another but by its length, rounded up to 16 bytes, & a name of more than MaxBytes is not sealed.
+function sealName($nameKey, $folderIv, $plainName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $SealedName = '';
+  $nameFormat = array();
+  $paddedName = $nameSeal = $nameNonce = $hiddenName = '';
+  $padBytes = 0;
+  $sealError = NULL;
+  $nameFormat = nameFormat();
+  if (is_array($nameKey) && isset($nameKey['Tag'], $nameKey['Mac'], $nameKey['Enc']) && is_string($folderIv) && strlen($folderIv) === $nameFormat['IvBytes'] && is_string($plainName)
+    && $plainName !== '' && strlen($plainName) <= $nameFormat['MaxBytes'] && nameSealingIsAvailable()) {
+    $padBytes = $nameFormat['BlockBytes'] - (strlen($plainName) % $nameFormat['BlockBytes']);
+    $paddedName = $plainName.str_repeat(chr($padBytes), $padBytes);
+    try {
+      $nameSeal = sodium_crypto_generichash($folderIv.$paddedName, (string)$nameKey['Mac'], $nameFormat['SivBytes']);
+      $nameNonce = sodium_crypto_generichash($nameSeal, '', 24);
+      $hiddenName = sodium_crypto_stream_xchacha20_xor($paddedName, $nameNonce, (string)$nameKey['Enc']); }
+    catch (Throwable $sealError) { $hiddenName = ''; } }
+  if (is_string($hiddenName) && $hiddenName !== '' && strlen($hiddenName) === strlen($paddedName)) $SealedName = $nameFormat['Prefix'].(string)$nameKey['Tag'].encodeNameText($nameSeal.$hiddenName);
+  shredEncryptionBytes($paddedName);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $SealedName is not purged, because it is the return value. The name key is the caller's, & the caller shreds it.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $paddedName, $nameSeal, $nameNonce, $hiddenName, $padBytes, $sealError, $nameKey, $folderIv, $plainName);
+  return $SealedName; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the letters naming the key that sealed a name, where it is a sealed name, from HRCloud3 v1.1.0.
+// / Accepts the name as it is on the disk. Returns the letters, or an empty string where the name is not written as sealName() writes one.
+// / A name is written as a sealed one where it is the Prefix, the letters of a key & the letters of a seal & a padded name of one to eight
+// / blocks, so a name a user gave a file, or another program did, is told apart from one this core sealed by its form alone.
+function sealedNameTag($diskName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $KeyTag = '';
+  $nameFormat = array();
+  $bodyLength = $blockCount = 0;
+  $nameFormat = nameFormat();
+  if (is_string($diskName) && strlen($diskName) > 1 + $nameFormat['TagChars'] && $diskName[0] === $nameFormat['Prefix'] && strspn($diskName, $nameFormat['Alphabet'], 1) === strlen($diskName) - 1) {
+    $bodyLength = strlen($diskName) - 1 - $nameFormat['TagChars'];
+    for ($blockCount = 1; $blockCount <= intdiv($nameFormat['MaxBytes'], $nameFormat['BlockBytes']) + 1 && $KeyTag === ''; $blockCount++)
+      if ($bodyLength === intdiv(($nameFormat['SivBytes'] + $blockCount * $nameFormat['BlockBytes']) * 8 + 4, 5)) $KeyTag = substr($diskName, 1, $nameFormat['TagChars']); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $KeyTag is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $bodyLength, $blockCount, $diskName);
+  return $KeyTag; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to open a sealed name, under the IV of the folder it is in, with whichever of some name keys sealed it, from HRCloud3 v1.1.0.
+// / Accepts the name keys, keyed by the identifier of the key each was made from, the folder's IV & the name as it is on the disk.
+// / Returns whether it was opened, the name & the identifier of the key that opened it, in that order.
+// / Only a key whose letters the name begins with is tried, & a name opens only where its seal is the one its folder's IV & what it
+// / hides make, so a name moved to another folder, changed or sealed by another key never opens as anything. A name that does not open
+// / is not one this request can read, & its caller shows it as it is on the disk.
+// / Returns no sanity check of its own, because the name it opened is one its seal vouches for, or nothing.
+function openSealedName($nameKeys, $folderIv, $diskName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameWasOpened = FALSE;
+  $PlainName = $KeyId = '';
+  $nameFormat = $nameKey = array();
+  $keyTag = $sealedBytes = $nameSeal = $hiddenName = $nameNonce = $paddedName = $checkSeal = $keyIndex = '';
+  $textWasDecoded = FALSE;
+  $padBytes = 0;
+  $openError = NULL;
+  $nameFormat = nameFormat();
+  $keyTag = sealedNameTag($diskName);
+  if ($keyTag !== '' && is_array($nameKeys) && is_string($folderIv) && strlen($folderIv) === $nameFormat['IvBytes'] && nameSealingIsAvailable())
+    list ($textWasDecoded, $sealedBytes) = decodeNameText(substr((string)$diskName, 1 + $nameFormat['TagChars']));
+  if ($textWasDecoded && strlen($sealedBytes) > $nameFormat['SivBytes'] && (strlen($sealedBytes) - $nameFormat['SivBytes']) % $nameFormat['BlockBytes'] === 0) {
+    $nameSeal = substr($sealedBytes, 0, $nameFormat['SivBytes']);
+    $hiddenName = substr($sealedBytes, $nameFormat['SivBytes']);
+    foreach ($nameKeys as $keyIndex => $nameKey) {
+      if ($NameWasOpened or !is_array($nameKey) or (string)($nameKey['Tag'] ?? '') !== $keyTag or !isset($nameKey['Mac'], $nameKey['Enc'])) continue;
+      try {
+        redeclare($nameNonce, sodium_crypto_generichash($nameSeal, '', 24));
+        shredEncryptionBytes($paddedName);
+        $paddedName = sodium_crypto_stream_xchacha20_xor($hiddenName, $nameNonce, (string)$nameKey['Enc']);
+        redeclare($checkSeal, sodium_crypto_generichash($folderIv.$paddedName, (string)$nameKey['Mac'], $nameFormat['SivBytes'])); }
+      catch (Throwable $openError) { redeclare($checkSeal, ''); }
+      if (!is_string($checkSeal) or strlen($checkSeal) !== $nameFormat['SivBytes'] or !hash_equals($nameSeal, $checkSeal)) continue;
+      redeclare($padBytes, ord($paddedName[strlen($paddedName) - 1]));
+      if ($padBytes >= 1 && $padBytes <= $nameFormat['BlockBytes'] && $padBytes < strlen($paddedName) && substr($paddedName, -$padBytes) === str_repeat(chr($padBytes), $padBytes)) {
+        $PlainName = substr($paddedName, 0, strlen($paddedName) - $padBytes);
+        $KeyId = (string)$keyIndex;
+        $NameWasOpened = TRUE; } } }
+  shredEncryptionBytes($paddedName);
+  if (!$NameWasOpened) list ($PlainName, $KeyId) = array('', '');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NameWasOpened, $PlainName & $KeyId are not purged, because they are the return values. The name keys are the caller's, & the
+  // / caller shreds them.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $nameKey, $keyTag, $sealedBytes, $nameSeal, $hiddenName, $nameNonce, $paddedName, $checkSeal, $keyIndex, $textWasDecoded, $padBytes, $openError, $nameKeys, $folderIv, $diskName);
+  return array($NameWasOpened, $PlainName, $KeyId); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to make the IV the names in one folder are sealed under, from HRCloud3 v1.1.0.
+// / Accepts nothing. Returns the line a folder keeps it on, IV & its sixteen random bytes as hexadecimal, or an empty string where
+// / PHP cannot make random bytes.
+function makeNameIvText() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $IvText = '';
+  $nameFormat = array();
+  $randomError = NULL;
+  $nameFormat = nameFormat();
+  try { $IvText = 'IV '.bin2hex(random_bytes($nameFormat['IvBytes']))."\n"; }
+  catch (Throwable $randomError) { $IvText = ''; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $IvText is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $nameFormat, $randomError);
+  return $IvText; }
+// / -----------------------------------------------------------------------------------
 ?>

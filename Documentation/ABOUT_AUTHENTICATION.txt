@@ -13,7 +13,8 @@ FILE INFORMATION ...
 v4.2.0ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from HRCloud3 v1.0.3,
-the files a signed in user keeps, the emails, the administrator's commands & the settings.
+the terms of service & the privacy policy a user may be asked to agree to, from HRCloud3 v1.1.0, the files a signed in user keeps,
+the emails, the administrator's commands & the settings.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
@@ -342,6 +343,41 @@ its space in every personal library, from v5.0.0. What it wrote in a shared libr
 Where accounts cannot be used, because Accounts or Users is missing or cannot be written, the
 sign in page says signing in is unavailable. Where every visitor must sign in, that is ERROR
 43000, & ERROR 43002 where the Authentication Core could not be loaded. Run -fp as root.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Terms Of Service & Privacy Policy--
+
+AN ADMINISTRATOR MAY OFFER BOTH, from HRCloud3 v1.1.0, & ask every user to agree to them. Each is a text file the administrator
+writes, & the settings that name them are in HRCloud3's own half of config.php, which the Authentication Core reads through the
+contract's map.
+
+  --Terms Of Service File--      The absolute path of the terms of service. Empty offers none.
+  --Privacy Policy File--        The absolute path of the privacy policy. Empty offers none.
+  --Require Agreement--          Whether a visitor agrees to them to register, & a user who has not agreed agrees before they
+                                 sign in. Default is FALSE.
+  --Require Agreement Again--    Whether a user agrees again as they next sign in once either changes. FALSE asks only for one
+                                 they never agreed to. Default is TRUE.
+
+A DOCUMENT IS A REGULAR FILE OF 1 BYTE TO 256 KiB OF UTF-8 TEXT the web server account can read, never a link. A byte order mark it
+opens with is dropped & each line ends as a page shows it. Keep it outside the document root, beside config.php, so only a page shows
+it. One that cannot be read is not offered, so nobody is asked to agree to what they cannot be shown, & is a warning, & -v fails its
+row. Accounts are on for a document to be offered at all.
+
+EVERY PAGE OFFERS EACH, below what it holds. A page of its own shows one, as text & never as markup, to a visitor & to a user signed
+in alike, because a visitor reads them before they register. A page asks for it by posting SignInAction page & SignInPage terms or
+privacy, & opens it in a new tab, which carries no key, so nothing typed where it was pressed is lost.
+
+AGREEING IS SENDING THE HASH OF WHAT A PAGE SHOWED. $EnginePageState says which are offered, whether a user must agree, & the hash,
+which is the SHA-256 of each document's own SHA-256. A page sends it as SignInAgreement, where its user ticked that they agree.
+register refuses an account without it, & signin signs in nobody who must agree, & answers agreement-needed. Where what a page sends
+is not the hash of what the documents say now, because one changed after the page was drawn, it answers agreement-changed. Each
+reply carries the hash as Agreement, so the page asks again for what they say now. Only a correct password learns that an account
+must agree, as it alone learns that one is unconfirmed or disabled.
+
+AN ACCOUNT KEEPS WHAT IT AGREED TO, as Agreed in its record: the SHA-256 of each document, empty for one not offered, & when, & never
+the text. An account an administrator made has agreed to nothing, so its user agrees as they first sign in. A user signed in when a
+document changes is asked as they next sign in.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

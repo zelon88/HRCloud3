@@ -12,11 +12,13 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.0.5.
+// / v1.1.0.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
 // / config.php & its contract. Everything else is the kernel's & the Engine's.
+// / From v1.1.0 it holds HRAI, the assistant on the home page, which reads what a user asks by rules, on this server alone, & does it
+// / through the Engine's Storage Core, as the Files page would.
 // / Documentation/Build/Tests/test_hrcloud3-cli.php installs & runs it.
 // /
 // / Hardware requirements ...
@@ -48,7 +50,9 @@
 // / One that keeps a library's files encrypted pins the Encryption Core too, as $RequiredEncryptionCoreVersion, from v1.0.2, & from v1.0.3
 // / the Authentication Core it pins keeps each user's own key, for a library at the user level. From v1.0.4 a user may raise their own
 // / space in a library as far as its EncryptionUpTo lets them, & --Recovery Keys-- says whether they may make a recovery key. From
-// / v1.0.5 a listing that finds a plain file in a space recorded as converted has its user's page convert the space again.
+// / v1.0.5 a listing that finds a plain file in a space recorded as converted has its user's page convert the space again. From v1.1.0
+// / a library above none seals each name in it, & the Authentication Core it pins may ask a user to agree to this server's terms of
+// / service & privacy policy.
 // / A pin ending ur names an Engine component HRCloud3 changed, which Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt says how.
 function verifyInstallation() {
   // / Set variables.
@@ -59,13 +63,13 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.0.5';
+  $HRCloud3Version = 'v1.1.0';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
   // / Raise it whenever a setting is added to or taken from either half of the template, this application's or the Engine's, with
   // / $ConfigVersion in this application's half, because a repair that adds what a config.php lacks raises its stamp to this.
-  $RequiredConfigVersion = 'v1.0.4';
+  $RequiredConfigVersion = 'v1.1.0';
   $RequiredConfigVersion = ltrim($RequiredConfigVersion, 'vV');
   // / Each Engine core, & this application's half of the dependency manifest, is an exact match.
   // / A component built for another release may not be called safely, so it is judged before it is loaded.
@@ -93,9 +97,9 @@ function verifyInstallation() {
   $RequiredEncryptionCoreVersion = 'v5.0.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.0.5';
+  $RequiredInterfaceVersion = 'v1.1.0';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.0.4';
+  $RequiredLanguageVersion = 'v1.1.0';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the
@@ -174,7 +178,8 @@ function verifyGlobals() {
 // / A section the Engine's half shares is one section, & its name must match config.php exactly.
 // / Each variable carries its Type, the variable it Depends on, & the Description config.php gives it.
 // / HRCloud3's own settings say which interfaces, languages & colors are offered, which the Page Core reads through the contract's map,
-// / & which libraries users keep files in, which the Storage Core reads through it, from v1.0.0.
+// / & which libraries users keep files in, which the Storage Core reads through it, from v1.0.0, & which documents a user may be asked
+// / to agree to, which the Authentication Core reads through it, from v1.1.0.
 function applicationConfigModel() {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -198,7 +203,14 @@ function applicationConfigModel() {
     // / The libraries & how long a trash keeps what is deleted, which the Engine's Storage Core reads through the contract's map, from v1.0.0.
     'Storage Information' => array('Writable' => TRUE, 'Variables' => array(
       'Libraries' => array('Type' => 'array', 'Depends' => 'EnableAuthentication', 'Description' => 'Libraries'),
-      'TrashLifetime' => array('Type' => 'int', 'Depends' => 'EnableAuthentication', 'Description' => 'Trash Lifetime'))));
+      'TrashLifetime' => array('Type' => 'int', 'Depends' => 'EnableAuthentication', 'Description' => 'Trash Lifetime'))),
+    // / The terms of service & the privacy policy a user may be asked to agree to, which the Engine's Authentication Core reads through the
+    // / contract's map, from v1.1.0.
+    'Agreement Information' => array('Writable' => TRUE, 'Variables' => array(
+      'TermsOfServiceFile' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'Description' => 'Terms Of Service File'),
+      'PrivacyPolicyFile' => array('Type' => 'string', 'Depends' => 'EnableAuthentication', 'Description' => 'Privacy Policy File'),
+      'RequireAgreement' => array('Type' => 'bool', 'Depends' => 'EnableAuthentication', 'Description' => 'Require Agreement'),
+      'RequireAgreementAgain' => array('Type' => 'bool', 'Depends' => 'RequireAgreement', 'Description' => 'Require Agreement Again'))));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $ConfigModel is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -229,15 +241,347 @@ function applicationHelpInfo() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to give the report -v prints what only this application knows, which the contract names in $EngineReportProvider, from v1.1.0.
+// / Accepts nothing. Returns the report's sections, keyed by where each goes, as the Engine's showVersionReport() reads them.
+// / Where accounts are on, a section of its own says which of the terms of service & the privacy policy are offered & whether a user
+// / must agree to them, as the Engine's Authentication Core describes them, & fails where one is named & cannot be read.
+// / Nothing is made, changed or logged, because -v changes nothing.
+function applicationReportSections() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ReportSections = array();
+  $rowText = '';
+  $rowFailed = FALSE;
+  if (function_exists('authenticationIsOn') && authenticationIsOn() && function_exists('describeAgreement')) {
+    list ($rowText, $rowFailed) = describeAgreement();
+    $ReportSections = array('SectionsAfterSwitchedOff' => array('Agreement' => array(array('Label' => 'Documents', 'Text' => $rowText, 'Failed' => $rowFailed)))); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ReportSections is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $rowText, $rowFailed);
+  return $ReportSections; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to name the pages a user may go to, from v1.0.0.
-// / Accepts nothing. Returns their names.
+// / Accepts nothing. Returns their names, in the order the taskbar shows them.
 // / The Files page is offered only where this installation keeps libraries, which is the Engine's storageIsOn() to say, so a user is
-// / never sent to a page that can do nothing.
+// / never sent to a page that can do nothing. The Apps page, the App Launcher, is offered from v1.1.0, when it stopped being the home
+// / page, which is where HRAI is now.
 function applicationPages() {
   // / Set variables.
-  $PagesOffered = array('home', 'settings');
-  if (function_exists('storageIsOn') && storageIsOn()) $PagesOffered = array('home', 'files', 'settings');
+  $PagesOffered = array('home', 'apps', 'settings');
+  if (function_exists('storageIsOn') && storageIsOn()) $PagesOffered = array('home', 'apps', 'files', 'settings');
   return $PagesOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read what a user asked HRAI, the assistant on the home page, from v1.1.0.
+// / Accepts nothing. Returns the request & whether it may be used, in that order.
+// / A request is sent as AssistantRequest, & is 1 to 256 characters of UTF-8 text, in at most 1024 bytes, with no control character.
+// / Each run of spaces in it is one space, & none is at either end.
+// / It is checked whole rather than sanitized, as the Storage Core checks a name, because sanitize() takes away the spaces, quotes &
+// / stops a sentence is made of, & HRAI would then answer what its user never asked. A name HRAI finds in it is checked again by the
+// / Storage Core, as any name a page sends is, before anything is done with it.
+function assistantInput() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RequestText = '';
+  $RequestIsUsable = FALSE;
+  $rawValue = $trimmedValue = '';
+  if (isset($_POST['AssistantRequest']) && is_string($_POST['AssistantRequest']) && strlen($_POST['AssistantRequest']) <= 1024) $rawValue = (string)$_POST['AssistantRequest'];
+  if ($rawValue !== '' && mb_check_encoding($rawValue, 'UTF-8') && preg_match('/[\x00-\x1F\x7F]/', $rawValue) !== 1) $trimmedValue = trim((string)preg_replace('/ +/', ' ', $rawValue));
+  if ($trimmedValue !== '' && mb_strlen($trimmedValue, 'UTF-8') <= 256) list ($RequestText, $RequestIsUsable) = array($trimmedValue, TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RequestText & $RequestIsUsable are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $rawValue, $trimmedValue);
+  return array($RequestText, $RequestIsUsable); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the words HRAI reads as a page a user may go to, from v1.1.0.
+// / Accepts nothing. Returns each word, in lowest case, with the page it names. A page applicationPages() does not offer is never named.
+function assistantPageWords() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PageWords = array();
+  $everyWord = $pagesOffered = array();
+  $pageWord = $pageName = '';
+  $everyWord = array('home' => 'home', 'home page' => 'home', 'start' => 'home', 'apps' => 'apps', 'app launcher' => 'apps', 'launcher' => 'apps', 'applications' => 'apps',
+    'files' => 'files', 'file manager' => 'files', 'storage' => 'files', 'libraries' => 'files', 'settings' => 'settings', 'preferences' => 'settings', 'options' => 'settings',
+    'account' => 'settings', 'profile' => 'settings');
+  $pagesOffered = applicationPages();
+  foreach ($everyWord as $pageWord => $pageName) if (in_array($pageName, $pagesOffered, TRUE)) $PageWords[$pageWord] = $pageName;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $PageWords is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $everyWord, $pagesOffered, $pageWord, $pageName);
+  return $PageWords; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find the library a user named, from v1.1.0.
+// / Accepts what they named & the names of the libraries they may open. Returns the library's name as an administrator wrote it, or an
+// / empty string where none is named so, whatever the case it was asked in.
+function assistantLibraryNamed($namedText, $libraryNames) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibraryName = '';
+  $libraryCandidate = '';
+  foreach ((array)$libraryNames as $libraryCandidate) if ($LibraryName === '' && mb_strtolower((string)$libraryCandidate, 'UTF-8') === mb_strtolower(trim((string)$namedText), 'UTF-8')) $LibraryName = (string)$libraryCandidate;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LibraryName is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $libraryCandidate, $namedText, $libraryNames);
+  return $LibraryName; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the place a user named for something HRAI makes or finds, from v1.1.0.
+// / Accepts what they named & the names of the libraries they may open. Returns the library, which is empty where they named none, & the
+// / names of the folders in it, in that order.
+// / A place is a library, as in Drive, a library & its folders, as in Drive/Photos/2026, or folders of the library a user's own things go
+// / to, as in Photos/2026. The word library or folder after it is not part of it.
+function assistantPlaceNamed($placeText, $libraryNames) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibraryName = '';
+  $FolderNames = array();
+  $cleanPlace = $placePart = '';
+  $placeParts = array();
+  $cleanPlace = trim((string)preg_replace('/ (?:library|folder)$/iu', '', trim((string)$placeText)));
+  $LibraryName = assistantLibraryNamed($cleanPlace, $libraryNames);
+  if ($LibraryName === '' && $cleanPlace !== '') {
+    foreach (explode('/', $cleanPlace) as $placePart) if (trim($placePart) !== '') $placeParts[] = trim($placePart);
+    if (count($placeParts) > 0) $LibraryName = assistantLibraryNamed($placeParts[0], $libraryNames);
+    $FolderNames = ($LibraryName !== '') ? array_slice($placeParts, 1) : $placeParts; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LibraryName & $FolderNames are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $cleanPlace, $placePart, $placeParts, $placeText, $libraryNames);
+  return array($LibraryName, $FolderNames); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to work out what a user asked HRAI to do, from v1.1.0.
+// / Accepts the request, as assistantInput() read it, & the names of the libraries the user may open. Returns what was asked & a sanity
+// / check, in that order.
+// / What was asked is its Intent, & the Page, Library, Query, Folder & Name it named, where it named them. An Intent is greeting, help,
+// / signout, folder, space, go, library, find or unknown.
+// / HRAI reads English. It reads a request by rules, & sends nothing anywhere to be read, so a request never leaves this server. Words a
+// / user says to be polite, or to call HRAI by its name, are not part of what they asked. A name may be put in quotes, so a name with
+// / the word in in it can be made, & a library is found whatever the case it is named in.
+// / A request to make a folder names it after called or named, & the place it goes after the last in, which assistantPlaceNamed() reads,
+// / so a name with in in it is read whole where it is put in quotes or a place follows it. One that names none is a folder with no Name,
+// / which HRAI asks for. A request to open something opens the library it names, then the page.
+// / One to find something names what its names hold, & may end with in & a library, which is the only library searched.
+// / Returns a sanity check, because it is longer than 35 lines. An Intent is always one of those named.
+function readAssistantRequest($requestText, $libraryNames) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AssistantIntent = array('Intent' => 'unknown', 'Page' => '', 'Library' => '', 'Query' => '', 'Folder' => array(), 'Name' => '');
+  $IntentIsJudged = FALSE;
+  $plainText = $coreText = $previousText = $targetText = $lowerTarget = $queryText = $placeLibrary = '';
+  $requestMatches = $pageWords = $placeMatches = array();
+  $pageWords = assistantPageWords();
+  $plainText = trim((string)preg_replace('/[\s?!.]+$/u', '', trim((string)$requestText)));
+  // / A greeting is answered as one, & everything else is read once what was said only to be polite is taken away from either end.
+  if (preg_match('/^(?:hi|hello|hey|hiya|howdy|greetings|good (?:morning|afternoon|evening|day))(?: there)?(?:,? hrai)?$/iu', $plainText) === 1) $AssistantIntent['Intent'] = 'greeting';
+  else {
+    $coreText = $plainText;
+    do {
+      $previousText = $coreText;
+      $coreText = (string)preg_replace('/^(?:(?:hey|hi|hello|ok|okay|so),? |hrai[,:]? |please |kindly |(?:can|could|would|will) you |i (?:want|need|would like) to |i\'d like to |help me |let\'s |lets |go ahead and )/iu', '', $coreText);
+      $coreText = (string)preg_replace('/(?:,? please|,? thanks|,? thank you|,? for me|,? hrai)$/iu', '', $coreText);
+      $coreText = rtrim(trim($coreText), ' ?!.,'); }
+    while ($coreText !== $previousText && $coreText !== '');
+    $lowerTarget = mb_strtolower($coreText, 'UTF-8');
+    if ($coreText === '' or preg_match('/^(?:help(?: me(?: out)?)?|commands|menu|what can (?:you|i) do|what do you do|what can i (?:ask|say)|how do (?:you|i) use (?:you|this|hrai)|who are you|what are you)$/iu', $coreText) === 1) $AssistantIntent['Intent'] = 'help';
+    else if (preg_match('/^(?:sign|log) ?(?:me )?out$/iu', $coreText) === 1) $AssistantIntent['Intent'] = 'signout';
+    // / A folder to make, with its name in quotes or not, & the place it goes to, or none.
+    else if (preg_match('/^(?:make|create|add|start)(?: me)?(?: (?:a|an|the|one))?(?: new)? (?:folder|directory)(?: (?:called|named|titled))? ["\'\x{201C}\x{2018}](.+)["\'\x{201D}\x{2019}](?: (?:in|inside|under|within|into) (?:the |my )?(.+))?$/iu', $coreText, $requestMatches) === 1
+      or preg_match('/^(?:make|create|add|start|new)(?: me)?(?: (?:a|an|the|one))?(?: new)? (?:folder|directory)(?:(?: (?:called|named|titled))? (.+))?$/iu', $coreText, $requestMatches) === 1) {
+      $AssistantIntent['Intent'] = 'folder';
+      // / A name that is not in quotes ends where the last in begins, & the place it goes to is what follows it.
+      if (!isset($requestMatches[2]) && preg_match('/^(.+) (?:in|inside|under|within|into) (?:the |my )?(.+)$/iu', (string)($requestMatches[1] ?? ''), $placeMatches) === 1) $requestMatches = array('', $placeMatches[1], $placeMatches[2]);
+      $AssistantIntent['Name'] = trim((string)($requestMatches[1] ?? ''));
+      list ($AssistantIntent['Library'], $AssistantIntent['Folder']) = assistantPlaceNamed((string)($requestMatches[2] ?? ''), $libraryNames); }
+    // / How much space the user keeps, which takes a word for space & a word for how much of it, & is not something to find.
+    else if (((preg_match('/\b(?:space|storage|room|quota|disk)\b/iu', $coreText) === 1 && preg_match('/\b(?:how (?:much|full)|used|using|use|left|free|remaining|available|quota|limit|usage)\b/iu', $coreText) === 1)
+      or preg_match('/^(?:my )?(?:space|quota|usage|disk usage|storage usage)$/iu', $coreText) === 1) && preg_match('/^(?:find|search|look|locate|where|do i have)\b/iu', $coreText) !== 1) $AssistantIntent['Intent'] = 'space';
+    // / A library or a page to open. A library is named before a page, because an administrator may name a library as a page is named.
+    else if (preg_match('/^(open|go to|goto|go|take me to|bring me to|view|browse|switch to|bring up|launch|visit|show)(?: (?:me|up))?(?: (?:my|the|our))? (.+?)(?: (?:page|library|tab|section|screen))?$/iu', $coreText, $requestMatches) === 1
+      && (assistantLibraryNamed($requestMatches[2], $libraryNames) !== '' or isset($pageWords[mb_strtolower($requestMatches[2], 'UTF-8')]) or mb_strtolower($requestMatches[1], 'UTF-8') !== 'show')) {
+      $targetText = trim((string)$requestMatches[2]);
+      $AssistantIntent['Library'] = assistantLibraryNamed($targetText, $libraryNames);
+      if ($AssistantIntent['Library'] !== '') $AssistantIntent['Intent'] = 'library';
+      else if (isset($pageWords[mb_strtolower($targetText, 'UTF-8')])) list ($AssistantIntent['Intent'], $AssistantIntent['Page']) = array('go', $pageWords[mb_strtolower($targetText, 'UTF-8')]);
+      else list ($AssistantIntent['Intent'], $AssistantIntent['Library']) = array('library', $targetText); }
+    // / Something to find, by what its name holds, in every library or in the one named last.
+    else if (preg_match('/^(?:find|search(?: for)?|look(?: for| up)?|locate|where(?: is|\'s| are)|show(?: me)?|get(?: me)?|do i have)(?: (?:my|the|a|an|all|any|some))?(?: (?:files?|folders?|documents?|items?))?(?: (?:called|named|titled|matching|like|containing|with the name))? (.+)$/iu', $coreText, $requestMatches) === 1) {
+      $queryText = trim((string)$requestMatches[1]);
+      if (preg_match('/^(.+) in (?:the |my )?(.+?)(?: library)?$/iu', $queryText, $requestMatches) === 1 && assistantLibraryNamed($requestMatches[2], $libraryNames) !== '') list ($queryText, $placeLibrary) = array(trim($requestMatches[1]), assistantLibraryNamed($requestMatches[2], $libraryNames));
+      if (preg_match('/^(.+) (?:files?|folders?|documents?)$/iu', $queryText, $requestMatches) === 1) $queryText = trim($requestMatches[1]);
+      $queryText = trim($queryText, " \"'\x{201C}\x{201D}\x{2018}\x{2019}");
+      list ($AssistantIntent['Intent'], $AssistantIntent['Query'], $AssistantIntent['Library']) = array('find', $queryText, $placeLibrary); }
+    // / A page or a library named alone.
+    else if (assistantLibraryNamed($coreText, $libraryNames) !== '') list ($AssistantIntent['Intent'], $AssistantIntent['Library']) = array('library', assistantLibraryNamed($coreText, $libraryNames));
+    else if (isset($pageWords[$lowerTarget])) list ($AssistantIntent['Intent'], $AssistantIntent['Page']) = array('go', $pageWords[$lowerTarget]); }
+  $IntentIsJudged = in_array($AssistantIntent['Intent'], array('greeting', 'help', 'signout', 'folder', 'space', 'go', 'library', 'find', 'unknown'), TRUE);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AssistantIntent & $IntentIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $plainText, $coreText, $previousText, $targetText, $lowerTarget, $queryText, $placeLibrary, $requestMatches, $pageWords, $placeMatches, $requestText, $libraryNames);
+  return array($AssistantIntent, $IntentIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to find what a signed in user's libraries hold by name, for HRAI, from v1.1.0.
+// / Accepts the settings, the account, the names of the libraries to search & what the names hold. Returns whether any library was searched,
+// / what was found & whether there may be more, in that order.
+// / Each library is searched as the Storage Core's searchStorageSpace() searches a space, in the order given, & each found is that with
+// / the Library it is in. At most 25 are handed back, & no library is begun once four seconds have passed, so HRAI answers at once.
+// / Each space's keys are shredded once it is searched.
+function searchAssistantLibraries($storageSettings, $storageAccount, $libraryNames, $searchText) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibrariesWereSearched = $MoreMayBeFound = FALSE;
+  $FoundEntries = array();
+  $librarySpace = $spaceEntries = $spaceEntry = array();
+  $libraryName = $spaceFinding = '';
+  $spaceIsReady = $spaceWasSearched = $spaceHasMore = $searchIsJudged = FALSE;
+  $stopTime = 0.0;
+  $stopTime = microtime(TRUE) + 4.0;
+  foreach ((array)$libraryNames as $libraryName) {
+    if (microtime(TRUE) > $stopTime or count($FoundEntries) >= 25) $MoreMayBeFound = TRUE;
+    else {
+      list ($spaceIsReady, $librarySpace, $spaceFinding) = storageSpace($storageSettings, (string)$libraryName, $storageAccount);
+      if ($spaceIsReady) list ($spaceWasSearched, $spaceEntries, $spaceHasMore, $searchIsJudged) = searchStorageSpace($librarySpace, $searchText);
+      shredStorageNames($librarySpace);
+      if ($spaceIsReady && $spaceWasSearched) {
+        $LibrariesWereSearched = TRUE;
+        if ($spaceHasMore) $MoreMayBeFound = TRUE;
+        foreach ((array)$spaceEntries as $spaceEntry) {
+          if (count($FoundEntries) < 25) $FoundEntries[] = array('Library' => (string)$libraryName, 'Folder' => (string)($spaceEntry['Folder'] ?? ''), 'Name' => (string)($spaceEntry['Name'] ?? ''),
+            'Kind' => (((string)($spaceEntry['Kind'] ?? '') === 'folder') ? 'folder' : 'file'));
+          else $MoreMayBeFound = TRUE; } } } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LibrariesWereSearched, $FoundEntries & $MoreMayBeFound are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $librarySpace, $spaceEntries, $spaceEntry, $libraryName, $spaceFinding, $spaceIsReady, $spaceWasSearched, $spaceHasMore, $searchIsJudged, $stopTime, $storageSettings, $storageAccount, $libraryNames, $searchText);
+  return array($LibrariesWereSearched, $FoundEntries, $MoreMayBeFound); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to do what a user asked HRAI to do, from v1.1.0.
+// / Accepts what they asked, as readAssistantRequest() worked it out, & the account, which is empty for a visitor who is not signed in.
+// / Returns the reply, which names its Outcome & what the page shows with it, & a sanity check, in that order.
+// / A page is gone to only where it is offered, & a library only where the account may open it. Everything that reaches a user's files
+// / is done by the Engine's Storage Core, as the Files page does it, so HRAI may do nothing there the account may not. A visitor who is not
+// / signed in is answered signed-out for that, & an installation that keeps no files is answered no-storage.
+// / A folder is made in the place named, or in the first personal library the account may write, or else the first it may write. Space is
+// / what the account keeps, as the quota counts it, & the quota, which is 0 for none.
+// / Returns a sanity check, because it is longer than 35 lines. A reply always names an Outcome.
+function actOnAssistantIntent($assistantIntent, $storageAccount) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AssistantReply = array('Outcome' => 'unavailable');
+  $ReplyIsJudged = FALSE;
+  $storageSettings = $accountLibraries = $libraryRecord = $libraryNames = $folderSpace = $foundEntries = array();
+  $intentName = $libraryName = $spaceFinding = $folderOutcome = $searchText = '';
+  $settingsAreWhole = $storageIsLoaded = $mayReachFiles = $spaceIsReady = $bytesWereMeasured = $librariesWereSearched = $moreMayBeFound = FALSE;
+  $storedBytes = 0;
+  $intentName = (string)($assistantIntent['Intent'] ?? 'unknown');
+  if (in_array($intentName, array('greeting', 'help', 'signout', 'unknown'), TRUE)) $AssistantReply = array('Outcome' => $intentName);
+  else if ($intentName === 'go') $AssistantReply = in_array((string)$assistantIntent['Page'], applicationPages(), TRUE) ? array('Outcome' => 'go', 'Page' => (string)$assistantIntent['Page']) : array('Outcome' => 'unknown');
+  else if (!function_exists('storageIsOn') or !storageIsOn()) $AssistantReply = array('Outcome' => 'no-storage');
+  else if (!is_array($storageAccount) or (string)($storageAccount['Folder'] ?? '') === '') $AssistantReply = array('Outcome' => 'signed-out');
+  else {
+    list ($storageIsLoaded) = loadStorageCore(FALSE);
+    if ($storageIsLoaded) list ($storageSettings, $settingsAreWhole) = storageSettings(TRUE);
+    $mayReachFiles = ($storageIsLoaded && $settingsAreWhole);
+    if ($mayReachFiles) $accountLibraries = librariesForAccount($storageSettings, $storageAccount);
+    foreach ($accountLibraries as $libraryRecord) $libraryNames[] = (string)$libraryRecord['Name'];
+    if (!$mayReachFiles) $AssistantReply = array('Outcome' => 'unavailable');
+    else if ($intentName === 'library') {
+      $libraryName = assistantLibraryNamed((string)$assistantIntent['Library'], $libraryNames);
+      $AssistantReply = ($libraryName !== '') ? array('Outcome' => 'library', 'Library' => $libraryName) : array('Outcome' => 'library-unknown', 'Library' => (string)$assistantIntent['Library']); }
+    else if ($intentName === 'space') {
+      list ($bytesWereMeasured, $storedBytes) = accountStorageBytes($storageSettings, $storageAccount);
+      $AssistantReply = $bytesWereMeasured ? array('Outcome' => 'space', 'Used' => (int)$storedBytes, 'Quota' => (int)$storageSettings['QuotaBytes']) : array('Outcome' => 'space-unknown'); }
+    else if ($intentName === 'find') {
+      $searchText = (string)$assistantIntent['Query'];
+      if (strlen($searchText) > 128 or !storageNameIsUsable($searchText)) $AssistantReply = array('Outcome' => 'query-invalid');
+      else {
+        list ($librariesWereSearched, $foundEntries, $moreMayBeFound) = searchAssistantLibraries($storageSettings, $storageAccount, ((string)$assistantIntent['Library'] !== '' ? array((string)$assistantIntent['Library']) : $libraryNames), $searchText);
+        if (!$librariesWereSearched) $AssistantReply = array('Outcome' => 'unavailable');
+        else $AssistantReply = (count($foundEntries) > 0) ? array('Outcome' => 'found', 'Query' => $searchText, 'Entries' => $foundEntries, 'More' => $moreMayBeFound) : array('Outcome' => 'found-none', 'Query' => $searchText); } }
+    else if ($intentName === 'folder' && (string)$assistantIntent['Name'] === '') $AssistantReply = array('Outcome' => 'folder-named');
+    else if ($intentName === 'folder') {
+      $libraryName = (string)$assistantIntent['Library'];
+      foreach ($accountLibraries as $libraryRecord) if ($libraryName === '' && !empty($libraryRecord['Writable']) && (string)$libraryRecord['Kind'] === 'personal') $libraryName = (string)$libraryRecord['Name'];
+      foreach ($accountLibraries as $libraryRecord) if ($libraryName === '' && !empty($libraryRecord['Writable'])) $libraryName = (string)$libraryRecord['Name'];
+      if ($libraryName !== '') list ($spaceIsReady, $folderSpace, $spaceFinding) = storageSpace($storageSettings, $libraryName, $storageAccount);
+      if ($spaceIsReady) $folderOutcome = makeStorageSubfolder($folderSpace, (array)$assistantIntent['Folder'], (string)$assistantIntent['Name']);
+      shredStorageNames($folderSpace);
+      $AssistantReply = array('Outcome' => (($folderOutcome === 'made') ? 'folder-made' : 'folder-failed'), 'Library' => $libraryName,
+        'Folder' => implode('/', array_merge((array)$assistantIntent['Folder'], array((string)$assistantIntent['Name']))), 'Reason' => ($libraryName === '' ? 'read-only' : ($spaceIsReady ? $folderOutcome : $spaceFinding))); }
+    else $AssistantReply = array('Outcome' => 'unknown'); }
+  $ReplyIsJudged = (isset($AssistantReply['Outcome']) && is_string($AssistantReply['Outcome']) && $AssistantReply['Outcome'] !== '');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AssistantReply & $ReplyIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $accountLibraries, $libraryRecord, $libraryNames, $folderSpace, $foundEntries, $intentName, $libraryName, $spaceFinding, $folderOutcome, $searchText, $settingsAreWhole, $storageIsLoaded, $mayReachFiles, $spaceIsReady, $bytesWereMeasured, $librariesWereSearched, $moreMayBeFound, $storedBytes, $assistantIntent, $storageAccount);
+  return array($AssistantReply, $ReplyIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to answer a request that asks HRAI something, from v1.1.0.
+// / Accepts nothing. Returns answered where it was answered, & an empty string where the request asked HRAI nothing.
+// / A request asks by sending AssistantRequest, & is answered with one line of JSON under Assistant, as the Storage Core answers under
+// / Storage, & nothing drawn, so the script that asked can always read what happened. A visitor who must sign in first is answered
+// / signed-out, whatever they asked, as a library answers them. What a request asks is never logged, because it may name a user's files.
+// / A sanity check a function hands back is consumed here. One that fails is answered unavailable, & is a warning.
+function answerAssistantRequest() {
+  // / Set variables.
+  global $EngineAnswer, $SignedInAccount, $RunningFromCLI, $CurrentUser, $ApacheUser, $EnableMemoryProtection;
+  $AssistantAnswer = '';
+  $assistantReply = $assistantIntent = $accountLibraryNames = array();
+  $requestText = $encodedReply = '';
+  $requestIsUsable = $intentIsJudged = $replyIsJudged = FALSE;
+  if (isset($_POST['AssistantRequest']) && $RunningFromCLI !== TRUE && (string)$CurrentUser === (string)$ApacheUser) {
+    list ($requestText, $requestIsUsable) = assistantInput();
+    if (isset($EngineAnswer) && $EngineAnswer === 'page') $assistantReply = array('Outcome' => 'signed-out');
+    else if (!$requestIsUsable) $assistantReply = array('Outcome' => 'request-invalid');
+    else {
+      $accountLibraryNames = assistantLibraryNames($SignedInAccount);
+      list ($assistantIntent, $intentIsJudged) = readAssistantRequest($requestText, $accountLibraryNames);
+      if ($intentIsJudged) list ($assistantReply, $replyIsJudged) = actOnAssistantIntent($assistantIntent, $SignedInAccount);
+      if (!$intentIsJudged or !$replyIsJudged) {
+        $assistantReply = array('Outcome' => 'unavailable');
+        warningEntry('HRAI could not work out an answer a page can read, so it was answered unavailable.'); } }
+    $encodedReply = (string)json_encode(array('Assistant' => $assistantReply), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    if (!headers_sent()) {
+      header('Cache-Control: no-store');
+      header('Content-Type: application/json; charset=utf-8'); }
+    print($encodedReply.PHP_EOL);
+    $AssistantAnswer = 'answered'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AssistantAnswer is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $assistantReply, $assistantIntent, $accountLibraryNames, $requestText, $encodedReply, $requestIsUsable, $intentIsJudged, $replyIsJudged);
+  return $AssistantAnswer; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to name the libraries a signed in user may open, for HRAI to read their names in a request, from v1.1.0.
+// / Accepts the account, which is empty for a visitor who is not signed in. Returns the names, or none where nothing may be opened.
+// / The Storage Core is loaded only where libraries are on & a user is signed in, as answering a library loads it.
+function assistantLibraryNames($storageAccount) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $LibraryNames = array();
+  $storageSettings = $libraryRecord = array();
+  $storageIsLoaded = $settingsAreWhole = FALSE;
+  if (function_exists('storageIsOn') && storageIsOn() && is_array($storageAccount) && (string)($storageAccount['Folder'] ?? '') !== '') list ($storageIsLoaded) = loadStorageCore(FALSE);
+  if ($storageIsLoaded) list ($storageSettings, $settingsAreWhole) = storageSettings(TRUE);
+  if ($settingsAreWhole) foreach (librariesForAccount($storageSettings, $storageAccount) as $libraryRecord) $LibraryNames[] = (string)$libraryRecord['Name'];
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LibraryNames is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $storageIsLoaded, $settingsAreWhole, $storageAccount);
+  return $LibraryNames; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -388,8 +732,10 @@ list ($CommandLineHandled, $UserType, $CommandLineStatus) = runCommandLine(basen
 // / A web request is admitted by the kernel, which refuses root & every account but the web server's, & has the Engine prepare it.
 // / The Engine has answered it already where it was one of the Authentication Core's actions, & HRCloud3 draws nothing for one.
 // / Every other is drawn a page, & the Engine's finishWebRequest() ends it, after which nothing may be written.
+// / A request that asks HRAI something is answered by HRAI, from v1.1.0, & draws nothing either, unless the Engine answered it first.
 if (!$CommandLineHandled && $UserType === 'web' && admitWebRequest(basename(__FILE__))) {
-  if ($EngineAnswer !== 'answered') {
+  $AssistantAnswer = ($EngineAnswer !== 'answered') ? answerAssistantRequest() : '';
+  if ($EngineAnswer !== 'answered' && $AssistantAnswer !== 'answered') {
     $PageWasDrawn = servePage($PageRequested, $InterfaceRequested, $LanguageRequested, $ColorRequested);
     if ($PageWasDrawn && $Verbose) logEntry('Drew a page.'); }
   $WebRequestIsFinished = finishWebRequest(); }

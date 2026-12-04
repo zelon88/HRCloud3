@@ -276,11 +276,11 @@ list ($status, $said) = hrcloud3($hosted, array('-fp'));
 check('-fp installs HRCloud3 into Application in the data location, & runs the installed copy\'s -fp', $status === 0
   && preg_match('#  Installed   Installed [0-9]+ file\(s\) from /var/www/html/HRProprietary/HRCloud3 into /DATA/HRCloud3/Application\.\n#', $said) === 1
   && strpos($said, "  Running     /DATA/HRCloud3/Application/cloudCore.php -fp\n") !== FALSE && !phpComplained($said), $said);
-check('the installed copy publishes the loader & the interface\'s 14 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 14 other file\(s\)\.\n#', $said) === 1
+check('the installed copy publishes the loader & the interface\'s 15 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 15 other file\(s\)\.\n#', $said) === 1
   && namesIn($hosted) === array('DATA', 'UI', 'cloudCore.php'), implode(' ', namesIn($hosted)));
 $hostedInterface = namesBeneath($hosted.'/UI');
 check('the hosted location holds the stylesheet, the scripts & the icon, & no component, pack or other PHP file', count(preg_grep('/\.php$/', $hostedInterface)) === 0
-  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'favicon.svg'), $hostedInterface)) === 6, implode(' ', $hostedInterface));
+  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'HRC3-Home.js', 'favicon.svg'), $hostedInterface)) === 7, implode(' ', $hostedInterface));
 clearstatcache();
 check('the installation is whole, & root\'s', is_file($installed.'/cloudCore.php') && is_file($installed.'/Resources/Engine/engine.php') && is_file($installed.'/Resources/config.php')
   && is_file($installed.'/Documentation/CHANGELOG.txt') && fileowner($installed) === 0 && fileowner($installed.'/cloudCore.php') === 0 && (fileperms($installed) & 0022) === 0,
@@ -319,7 +319,7 @@ check('& a second -fp keeps the data key exactly as it was', strpos($said, '  Da
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('the installed copy\'s -v reports the installation & the hosted location as they are', $status === 0 && allIn(array_merge($tierRows, $coreRows, array($noPipelines,
   "  Installation                OK, /DATA/HRCloud3/Application\n",
-  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 14 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
+  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 15 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
   && !namesAnExample($said) && !phpComplained($said), $said);
 list ($status, $said) = hrcloud3($hosted, array('-v'));
 check('the loader runs the installed copy', $status === 0 && strpos($said, "HRCloud3 ".$release."\n") !== FALSE && strpos($said, "  Installation                OK, /DATA/HRCloud3/Application\n") !== FALSE
@@ -383,14 +383,19 @@ $settingsLine = 'Built the settings page with the Page Core '.$componentVersions
   .$builtFrom('header.php', 'header.php').', '.$builtFrom('taskbar.php', 'taskbar.php').', '.$builtFrom('settingsGui.php', 'settingsGui.php').', '.$builtFrom('footer.php', 'footer.php')
   .', '.$builtFrom('styleCore.php', 'styleCore.php').', '.$builtFrom('Languages/en', 'Languages/en/languageStrings.php').'. Assets: '.$builtFrom('Stylesheet', 'Resources/CSS/HRCloud3.css')
   .', '.$builtFrom('Library', 'Resources/JS/HRC3-Functions.js').', '.$builtFrom('SignIn', 'Resources/JS/HRC3-SignIn.js').', '.$builtFrom('SignInTimer', 'Resources/JS/HRC3-SignInTimer.js')
-  .', '.$builtFrom('Files', 'Resources/JS/HRC3-Files.js').', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
+  .', '.$builtFrom('Files', 'Resources/JS/HRC3-Files.js').', '.$builtFrom('Home', 'Resources/JS/HRC3-Home.js').', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
 check('with --Enhanced Logging Verbosity-- on, as HRCloud3 ships it, each page is logged with every file it was built from, its layer, its stamp & its fingerprint', webLogSays(array($settingsLine)),
   'expected '.$settingsLine."\nlogged ".webLogLinesWith('Built the settings page'));
 rewriteInstalled($configPath, str_replace("\n\$Verbose = TRUE;\n", "\n\$Verbose = FALSE;\n", $shippedConfig));
-list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'interface' => '../../Default', 'language' => 'fr', 'color' => 'dark', 'SignInKey' => $aliceKey));
-check('home is the App Launcher, in the color asked for, in English where the language asked for is not offered, & in Default', $status === 200
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'apps', 'interface' => '../../Default', 'language' => 'fr', 'color' => 'dark', 'SignInKey' => $aliceKey));
+check('apps is the App Launcher, from v1.1.0, in the color asked for, in English where the language asked for is not offered, & in Default', $status === 200
   && strpos($page, "<html lang='en' dir='ltr' data-color='dark'>") !== FALSE && strpos($page, 'No apps are installed yet.') !== FALSE && strpos($page, "href='UI/Default/") !== FALSE
-  && $complaint === '', $page.$complaint);
+  && strpos($page, '<title>Apps - HRCloud3</title>') !== FALSE && $complaint === '', $page.$complaint);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'SignInKey' => $aliceKey));
+preg_match_all("/data-hrc3-go='([a-z]+)'/", $page, $taskbarMatches);
+check('home welcomes her & holds HRAI, & the taskbar offers Home, Apps, Files & Settings, in that order', $status === 200 && strpos($page, '<h1 class=\'hrc3-page-heading\'>Welcome, alice</h1>') !== FALSE
+  && strpos($page, "id='hrc3AssistantForm' action='about:blank'") !== FALSE && strpos($page, "<div class='hrc3-assistant-log' id='hrc3AssistantLog' role='log'") !== FALSE && strpos($page, "<ol class='hrc3-assistant-thread' id='hrc3AssistantThread'>") !== FALSE && strpos($page, 'HRC3-Home.js?v=') !== FALSE
+  && $taskbarMatches[1] === array('home', 'apps', 'files', 'settings') && strpos($page, "data-hrc3-go='home' aria-current='page'") !== FALSE && $complaint === '' && !phpComplained($page), $page.$complaint);
 check('with it off, no page is logged', !webLogSays(array('Built the home page')), webLogLinesWith('Built the home page'));
 list ($madeStatus, $madeSaid) = runCommand(array('mkdir', '-p', $installed.'/UI/Second', $installed.'/UI/Broken'));
 rewriteInstalled($installed.'/UI/Second/uiVersionInfo.php', "<?php\n\$InterfaceVersion = 'v".$interfaceVersion."';\n");
@@ -433,11 +438,11 @@ check('the new one does', $aliceKey !== '', $page);
 rewriteInstalled($configPath, str_replace("\n\$MarkPageComponents = FALSE;\n", "\n\$MarkPageComponents = TRUE;\n", $shippedConfig));
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'SignInKey' => $aliceKey));
 check('with --Mark Page Components-- on, each component is marked in the page, & named as the log names it', $status === 200
-  && strpos($page, '<!-- Page component begins: '.$builtFrom('launcherGui.php', 'launcherGui.php').' -->') !== FALSE
+  && strpos($page, '<!-- Page component begins: '.$builtFrom('homeGui.php', 'homeGui.php').' -->') !== FALSE
   && strpos($page, '<!-- Page component ends: footer.php -->') !== FALSE && substr_count($page, '<!-- Page component begins: ') === 4, $page);
 rewriteInstalled($configPath, $shippedConfig);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'SignInKey' => $aliceKey));
-check('with it off, as it ships, nothing is marked', strpos($page, '<!-- Page component') === FALSE && strpos($page, 'No apps are installed yet.') !== FALSE, $page);
+check('with it off, as it ships, nothing is marked', strpos($page, '<!-- Page component') === FALSE && strpos($page, "id='hrc3Assistant'") !== FALSE, $page);
 $versionPath = mustBeInstallFolder($installed.'/UI/Default/uiVersionInfo.php');
 $shippedVersion = (string)file_get_contents($versionPath);
 if (substr_count($shippedVersion, "\$InterfaceVersion = 'v".$interfaceVersion."';") !== 1) testStop('The installed UI/Default/uiVersionInfo.php is not as it ships.');
@@ -763,27 +768,82 @@ check('alice has a space of her own in Drive, which bob never reaches', field($r
 check('no request to a library made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
+// From v1.1.0 a library above none seals every name a user gives a file or a folder, each under the IV the folder it is in keeps in a
+// file no user can name, so a path a user sees is found on the disk by opening each name in it with the keys that may have sealed it.
+// The tree's own Encryption Core opens them, lifted here, with each key this suite has opened itself, which knowNameKey() keeps.
+$EnableMemoryProtection = TRUE;
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'redeclare'), array());
+liftFunctions($tree.'/Resources/Engine/Cores/encryptionCore.php', array('encryptionFormat', 'encryptionIsAvailable', 'shredEncryptionBytes', 'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag',
+  'makeNameKey', 'sealedNameTag', 'openSealedName'), array());
+$NameKeys = array();
+
+// Keeps the keys that open the names a key sealed, by the key's identifier.
+function knowNameKey($sealKey, $keyId) {
+  list ($nameKeyMade, $nameKey) = (is_string($sealKey) && strlen($sealKey) === 32) ? makeNameKey($sealKey, (string)$keyId) : array(FALSE, array());
+  if ($nameKeyMade) $GLOBALS['NameKeys'][(string)$keyId] = $nameKey;
+  return $nameKeyMade; }
+
+// Reads the IV a folder keeps its names sealed under, as 16 bytes, or an empty string where it keeps none.
+function folderIvOf($folderPath) {
+  clearstatcache();
+  return (preg_match('/\AIV ([a-f0-9]{32})\n\z/', (string)@file_get_contents($folderPath.'/ .hrcloud3-iv'), $ivMatch) === 1) ? hex2bin($ivMatch[1]) : ''; }
+
+// Gives the name a user sees for a name on the disk, opened with every key this suite knows, or the name as it is where none opens it.
+function shownNameOf($folderIv, $diskName) {
+  $openedName = '';
+  if ($folderIv !== '' && sealedNameTag($diskName) !== '') list ($nameWasOpened, $openedName) = openSealedName($GLOBALS['NameKeys'], $folderIv, $diskName);
+  return (isset($nameWasOpened) && $nameWasOpened === TRUE) ? (string)$openedName : $diskName; }
+
+// Finds what a path a user sees is on the disk, beneath a space's Files, by each name in it, & hands it back, or the path as it was
+// beneath the first name that is not found, so a check that it is not there still reads as it did.
+function onDisk($plainPath) {
+  $filesAt = strpos($plainPath, '/Files/');
+  if ($filesAt === FALSE) return $plainPath;
+  $diskPath = substr($plainPath, 0, $filesAt + 6);
+  foreach (explode('/', substr($plainPath, $filesAt + 7)) as $plainName) {
+    if ($plainName === '') continue;
+    $foundName = '';
+    clearstatcache();
+    if (file_exists($diskPath.'/'.$plainName) or is_link($diskPath.'/'.$plainName)) $foundName = $plainName;
+    else foreach (namesIn($diskPath) as $diskName) if ($foundName === '' && shownNameOf(folderIvOf($diskPath), $diskName) === $plainName) $foundName = $diskName;
+    $diskPath .= '/'.($foundName !== '' ? $foundName : $plainName); }
+  return $diskPath; }
+
+// Gives every name beneath a folder as a user sees it, by its path beneath the folder, & never the file each folder keeps its IV in.
+function shownNamesBeneath($folderPath) {
+  $shownNames = array();
+  $folderIv = folderIvOf($folderPath);
+  foreach (namesIn($folderPath) as $diskName) {
+    if ($diskName === ' .hrcloud3-iv') continue;
+    $shownNames[] = shownNameOf($folderIv, $diskName);
+    if (is_dir($folderPath.'/'.$diskName) && !is_link($folderPath.'/'.$diskName)) foreach (shownNamesBeneath($folderPath.'/'.$diskName) as $innerName) $shownNames[] = shownNameOf($folderIv, $diskName).'/'.$innerName; }
+  sort($shownNames, SORT_STRING);
+  return $shownNames; }
+
 // Part 10. A library kept encrypted at the install level, from v1.0.2. Vault is added to config.php in the copy in memory, & taken out again
 // once the accounts are removed. Every file a page stores there is encrypted before it reaches the disk & decrypted as it is sent.
 $vaultFolder = $librariesFolder.'/Vault';
 $bobVault = $vaultFolder.'/'.$bobFolder;
+if (preg_match('/^Key ([a-f0-9]{64})$/m', $dataKeyText, $dataKeyMatch) !== 1 or !knowNameKey(hex2bin($dataKeyMatch[1]), $dataKeyId)) testStop('The data key could not be read, so the names it seals cannot be opened here.');
 $shippedLibraries = "\$Libraries = array(\n  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none'),\n";
 if (substr_count($shippedConfig, $shippedLibraries) !== 1) testStop('The installed config.php does not list Drive as HRCloud3 ships it.');
 $vaultConfig = str_replace($shippedLibraries, $shippedLibraries."  'Vault' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),\n", $shippedConfig);
 rewriteInstalled($configPath, $vaultConfig);
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('-v says Vault is encrypted & made on first use, on the disk its data key is on, & that the key is there, by its identifier',
-  strpos($said, '  '.str_pad('Vault', 28).'OK, personal, encrypted, made on first use at /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on'."\n") !== FALSE
+  strpos($said, '  '.str_pad('Vault', 28).'OK, personal, encrypted, its names sealed, made on first use at /DATA/HRCloud3/Libraries/Vault, on the disk its data key is on'."\n") !== FALSE
   && strpos($said, '  '.str_pad('Data key', 28).'OK, key '.$dataKeyId.', root:www-data 0640. Back it up with the libraries'."\n") !== FALSE
   && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
 $bigFile = random_bytes(200000);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Vault', 'StorageWhenTaken' => 'keep'),
   array(array('big.bin', $bigFile), array('hello.txt', $hello), array('empty.txt', '')));
-$storedBig = (string)@file_get_contents($bobVault.'/Files/big.bin');
-check('files uploaded to Vault are kept encrypted, each the size the format says, & nothing of what was uploaded is on the disk', field($reply, 'Outcome') === 'uploaded'
+$storedBig = (string)@file_get_contents(onDisk($bobVault.'/Files/big.bin'));
+check('files uploaded to Vault are kept encrypted, each the size the format says, & nothing of what was uploaded is on the disk, its names neither', field($reply, 'Outcome') === 'uploaded'
   && strlen($storedBig) === 200192 && substr($storedBig, 0, 8) === 'HRPCRYPT' && strpos($storedBig, substr($bigFile, 5000, 32)) === FALSE
-  && strpos((string)@file_get_contents($bobVault.'/Files/hello.txt'), 'Hello') === FALSE && filesize($bobVault.'/Files/hello.txt') === 128 + strlen($hello) + 16
-  && filesize($bobVault.'/Files/empty.txt') === 144 && webOwns($bobVault.'/Files/big.bin', 0600) && namesIn($bobVault.'/Incoming') === array(), $page);
+  && strpos((string)@file_get_contents(onDisk($bobVault.'/Files/hello.txt')), 'Hello') === FALSE && filesize(onDisk($bobVault.'/Files/hello.txt')) === 128 + strlen($hello) + 16
+  && filesize(onDisk($bobVault.'/Files/empty.txt')) === 144 && webOwns(onDisk($bobVault.'/Files/big.bin'), 0600) && namesIn($bobVault.'/Incoming') === array()
+  && onDisk($bobVault.'/Files/big.bin') !== $bobVault.'/Files/big.bin' && count(preg_grep('/big|hello|empty/', namesBeneath($bobVault))) === 0
+  && shownNamesBeneath($bobVault.'/Files') === array('big.bin', 'empty.txt', 'hello.txt'), $page.implode(' ', namesBeneath($bobVault)));
 check('Vault records the key its files need, in .hrcloud3 at its top, beside the space of each account', (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n"
   && webOwns($vaultFolder.'/.hrcloud3/Encryption', 0600) && webOwns($vaultFolder.'/.hrcloud3', 0700) && namesIn($vaultFolder) === array('.hrcloud3', $bobFolder), implode(' ', namesIn($vaultFolder)));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Vault'));
@@ -814,9 +874,10 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
   'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
 list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageFolder' => 'Photos', 'StorageName' => 'greeting.txt'));
 check('& a folder copied into Vault is encrypted file by file, & sent decrypted', field($reply, 'Outcome') === 'copied'
-  && substr((string)@file_get_contents($bobVault.'/Files/Photos/greeting.txt'), 0, 8) === 'HRPCRYPT' && $getPage === $hello, $page.$getPage);
+  && substr((string)@file_get_contents(onDisk($bobVault.'/Files/Photos/greeting.txt')), 0, 8) === 'HRPCRYPT' && $getPage === $hello && count(preg_grep('/Photos|greeting/', namesBeneath($bobVault))) === 0,
+  $page.$getPage);
 
-$storedBigPath = mustBeInstallFolder($bobVault.'/Files/big.bin');
+$storedBigPath = mustBeInstallFolder(onDisk($bobVault.'/Files/big.bin'));
 rewriteInstalled($storedBigPath, substr_replace($storedBig, chr(ord($storedBig[128 + 65552 + 50]) ^ 1), 128 + 65552 + 50, 1));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'));
 check('a file damaged in its second chunk is sent no further than its first, & the log says so', $status === 200 && $page === substr($bigFile, 0, 65536)
@@ -824,7 +885,7 @@ check('a file damaged in its second chunk is sent no further than its first, & t
 list ($firstStatus, $firstHeaders, $firstPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE=bytes=10-20'));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin'), array(), array('HTTP_RANGE=bytes=70000-70010'));
 check('a range in the chunk before the damage is sent, & one that begins in it is answered unavailable before anything is sent', $firstStatus === 206 && $firstPage === substr($bigFile, 10, 11)
-  && field($reply, 'Outcome') === 'unavailable' && webLogSays(array('/Files/big.bin is damaged, so it could not be read.')), $firstPage.' '.$page);
+  && field($reply, 'Outcome') === 'unavailable' && webLogSays(array('/Files/'.basename($storedBigPath).' is damaged, so it could not be read.')), $firstPage.' '.$page);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Vault', 'StorageName' => 'big.bin', 'StorageDestinationLibrary' => 'Drive',
   'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
 check('& it is never copied', field($reply, 'Outcome') === 'unavailable' && !file_exists($bobSpace.'/Files/big (2).bin') && namesIn($bobSpace.'/Incoming') === array(), $page);
@@ -843,9 +904,9 @@ check('--storage --encrypt asks first, & encrypts nothing where nobody answers',
 list ($status, $said) = hrcloud3($installed, array('--storage', '--encrypt', '-y'));
 clearstatcache();
 check('with -y, root hands it to the web server account, which encrypts the file, keeps when it was last changed, & says so', $status === 0
-  && strpos($said, 'Encrypting with the data key '.$dataKeyId."\n") !== FALSE && preg_match('/^  Vault {23}1 file\(s\) encrypted, [1-9][0-9]* already were, 0 failed$/m', $said) === 1
-  && substr((string)file_get_contents($beforeVault), 0, 8) === 'HRPCRYPT' && filemtime($beforeVault) === 1500000000 && webOwns($beforeVault, 0600) && namesIn($bobVault.'/Incoming') === array()
-  && !phpComplained($said), $said);
+  && strpos($said, 'Encrypting with the data key '.$dataKeyId."\n") !== FALSE && preg_match('/^  Vault {23}1 file\(s\) encrypted, [1-9][0-9]* already were, 1 name\(s\) sealed, 0 failed$/m', $said) === 1
+  && substr((string)file_get_contents(onDisk($beforeVault)), 0, 8) === 'HRPCRYPT' && filemtime(onDisk($beforeVault)) === 1500000000 && webOwns(onDisk($beforeVault), 0600)
+  && namesIn($bobVault.'/Incoming') === array() && !file_exists($beforeVault) && onDisk($beforeVault) !== $beforeVault && !phpComplained($said), $said);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'before.txt'));
 check('& it is sent as it was stored', $status === 200 && $page === 'kept here before Vault was encrypted', $headers.$page);
 $lockStatus = @lstat($librariesFolder.'/encrypting.lock');
@@ -871,7 +932,7 @@ check('-v says the key is missing & a library needs it, & counts it as failed', 
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
 list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Vault'), array(array('while-missing.txt', 'no key')));
 check('without it nothing in Vault is sent & nothing is kept, & the log says why, with error 53001', field($reply, 'Outcome') === 'unavailable' && field($upReply, 'Outcome') === 'unavailable'
-  && !file_exists($bobVault.'/Files/while-missing.txt') && webLogSays(array('HRCloud3-53001, ', 'The data key is missing, so no encrypted file can be written or read.')), $page.$upPage);
+  && !file_exists(onDisk($bobVault.'/Files/while-missing.txt')) && webLogSays(array('HRCloud3-53001, ', 'The data key is missing, so no encrypted file can be written or read.')), $page.$upPage);
 if (!rename($keyAside, $dataKeyPath)) testStop('The data key could not be put back.');
 list ($status, $said) = hrcloud3($installed, array('-fp'));
 list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageName' => 'hello.txt'));
@@ -928,7 +989,7 @@ function lockedIn($reply) {
 
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('-v says Mine is encrypted with each user\'s key & made on first use', strpos($said, '  '.str_pad('Mine', 28)
-  .'OK, personal, encrypted with each user\'s key, made on first use at /DATA/HRCloud3/Libraries/Mine'."\n") !== FALSE && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
+  .'OK, personal, encrypted with each user\'s key, its names sealed, made on first use at /DATA/HRCloud3/Libraries/Mine'."\n") !== FALSE && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
 check('every signed in request found the folder accounts keep their keys in, & no account has a key yet', webOwns($keysFolder, 0700) && namesIn($keysFolder) === array(), implode(' ', namesIn($keysFolder)));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Mine'), array(array('early.txt', 'written before a key')));
 check('a sign in made before Mine was at the user level keeps no key, so a write to Mine is answered sign-in-again, & nothing is kept', field($reply, 'Outcome') === 'sign-in-again'
@@ -943,6 +1004,7 @@ $bobKeysPath = $keysFolder.'/'.(string)reset($keyNames);
 $bobKeys = keysIn($bobKeysPath);
 $bobKeyId = (string)($bobKeys['Keys'][0]['Id'] ?? '');
 $bobUserKey = openWrapped($bobKeys['Keys'][0]['Wrap'] ?? '', $bobKeyId, $bobPassword, $bobKeys['KeySalt'] ?? '', $bobKeys['KeyCost'] ?? '');
+knowNameKey($bobUserKey, $bobKeyId);
 check('signing in again gives bob a key of his own, in a record of its own in Keys, the web server account\'s & 0600, whose name says nothing of him',
   count($keyNames) === 1 && preg_match('/^[0-9a-f]{64}\.php$/', (string)reset($keyNames)) === 1 && webOwns($bobKeysPath, 0600) && count($bobKeys['Keys'] ?? array()) === 1
   && preg_match('/^[0-9a-f]{16}$/', $bobKeyId) === 1 && ($bobKeys['Recovery'] ?? 'x') === '', implode(' ', $keyNames).json_encode($bobKeys));
@@ -952,9 +1014,10 @@ check('& its wrap opens with sodium alone under his password, at libsodium\'s in
 $mineBig = random_bytes(150000);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Mine'), array(array('mine.txt', $hello), array('mine-big.bin', $mineBig)));
 check('what bob uploads to Mine is sealed with his key, which each header names, & nothing of what he uploaded is on the disk', field($reply, 'Outcome') === 'uploaded'
-  && sealedWith($bobMine.'/Files/mine.txt') === $bobKeyId && sealedWith($bobMine.'/Files/mine-big.bin') === $bobKeyId
-  && strpos((string)@file_get_contents($bobMine.'/Files/mine-big.bin'), substr($mineBig, 3000, 32)) === FALSE && strpos((string)@file_get_contents($bobMine.'/Files/mine.txt'), 'Hello') === FALSE
-  && webOwns($bobMine.'/Files/mine.txt', 0600) && namesIn($bobMine.'/Incoming') === array(), $page);
+  && sealedWith(onDisk($bobMine.'/Files/mine.txt')) === $bobKeyId && sealedWith(onDisk($bobMine.'/Files/mine-big.bin')) === $bobKeyId
+  && strpos((string)@file_get_contents(onDisk($bobMine.'/Files/mine-big.bin')), substr($mineBig, 3000, 32)) === FALSE && strpos((string)@file_get_contents(onDisk($bobMine.'/Files/mine.txt')), 'Hello') === FALSE
+  && webOwns(onDisk($bobMine.'/Files/mine.txt'), 0600) && namesIn($bobMine.'/Incoming') === array() && count(preg_grep('/mine/', namesBeneath($bobMine.'/Files'))) === 0
+  && sealedNameTag(basename(onDisk($bobMine.'/Files/mine.txt'))) === nameKeyTag($bobKeyId), $page);
 check('his space records the key its files need, in Encryption beside Files, & Mine records no data key, because none was used',
   (string)@file_get_contents($bobMine.'/Encryption') === 'KeyId '.$bobKeyId."\n" && webOwns($bobMine.'/Encryption', 0600) && !file_exists($mineFolder.'/.hrcloud3/Encryption'),
   (string)@file_get_contents($bobMine.'/Encryption').implode(' ', namesIn($bobMine)));
@@ -977,12 +1040,13 @@ $oldInner = mustBeInstallFolder($oldFolder.'/inner.txt');
 rewriteInstalled($oldInner, 'kept in a folder of Mine before');
 chown($oldInner, 'www-data');
 chmod($oldInner, 0600);
-$storedMineText = (string)file_get_contents($bobMine.'/Files/mine.txt');
+$storedMineText = (string)file_get_contents(onDisk($bobMine.'/Files/mine.txt'));
 list ($status, $said) = hrcloud3($installed, array('--storage', '--encrypt', 'Mine', '-y'));
 clearstatcache();
 check('--storage --encrypt brings what Mine held before up to the data key, keeps when each was changed, & keeps what bob\'s key sealed as it was', $status === 0
-  && preg_match('/^  Mine {24}2 file\(s\) encrypted, 2 already were, 0 failed$/m', $said) === 1 && sealedWith($oldPlain) === $dataKeyId && sealedWith($oldInner) === $dataKeyId
-  && filemtime($oldPlain) === 1500000000 && (string)file_get_contents($bobMine.'/Files/mine.txt') === $storedMineText
+  && preg_match('/^  Mine {24}2 file\(s\) encrypted, 2 already were, 3 name\(s\) sealed, 0 failed$/m', $said) === 1 && sealedWith(onDisk($oldPlain)) === $dataKeyId
+  && sealedWith(onDisk($bobMine.'/Files/Old/inner.txt')) === $dataKeyId && sealedNameTag(basename(onDisk($oldPlain))) === nameKeyTag($dataKeyId)
+  && filemtime(onDisk($oldPlain)) === 1500000000 && (string)file_get_contents(onDisk($bobMine.'/Files/mine.txt')) === $storedMineText
   && (string)@file_get_contents($mineFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n" && !phpComplained($said), $said);
 $sealReplies = array();
 $sealedCount = 0;
@@ -995,8 +1059,10 @@ list ($oldStatus, $oldHeaders, $oldPage) = storageAsk('bob', array('StorageActio
 list ($innerStatus, $innerHeaders, $innerPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Mine', 'StorageFolder' => 'Old', 'StorageName' => 'inner.txt'));
 clearstatcache();
 check('bob\'s page asks Mine to convert until nothing is left, & each file the data key sealed is sealed with his key, keeping when it was changed', field($reply, 'Outcome') === 'converted'
-  && field($reply, 'More') === FALSE && field($reply, 'Failed') === 0 && $sealedCount === 2 && sealedWith($oldPlain) === $bobKeyId && sealedWith($oldInner) === $bobKeyId
-  && filemtime($oldPlain) === 1500000000 && $oldPage === 'kept in Mine before it was at the user level' && $innerPage === 'kept in a folder of Mine before'
+  && field($reply, 'More') === FALSE && field($reply, 'Failed') === 0 && $sealedCount === 2 && sealedWith(onDisk($oldPlain)) === $bobKeyId
+  && sealedWith(onDisk($bobMine.'/Files/Old/inner.txt')) === $bobKeyId && sealedNameTag(basename(onDisk($oldPlain))) === nameKeyTag($bobKeyId)
+  && sealedNameTag(basename(onDisk($bobMine.'/Files/Old'))) === nameKeyTag($bobKeyId) && filemtime(onDisk($oldPlain)) === 1500000000
+  && $oldPage === 'kept in Mine before it was at the user level' && $innerPage === 'kept in a folder of Mine before'
   && namesIn($bobMine.'/Incoming') === array(), implode("\n", $sealReplies).$oldPage.$innerPage);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Mine'));
 check('his space records that it is sealed, so its listing asks for nothing more, & the space\'s lock is a file of the web server account\'s beside his incoming folder',
@@ -1052,26 +1118,40 @@ check('--account --password gives bob a new password & locks his key, keeping on
 signInFor('bob', $resetPassword);
 $resetKeys = keysIn($bobKeysPath);
 $newKeyId = (string)($resetKeys['Keys'][0]['Id'] ?? '');
+$newUserKey = openWrapped($resetKeys['Keys'][0]['Wrap'] ?? '', $newKeyId, $resetPassword, $resetKeys['KeySalt'] ?? '', $resetKeys['KeyCost'] ?? '');
+knowNameKey($newUserKey, $newKeyId);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Mine'), array(array('after-reset.txt', 'written after the reset')));
-check('signing in with it gives him a new key, sealed for his recovery key as well, & what he writes now is sealed with it', count($resetKeys['Keys'] ?? array()) === 2
+check('signing in with it gives him a new key, sealed for his recovery key as well, & what he writes now, & its name, are sealed with it', count($resetKeys['Keys'] ?? array()) === 2
   && preg_match('/^[0-9a-f]{16}$/', $newKeyId) === 1 && $newKeyId !== $bobKeyId && ($resetKeys['Keys'][1]['Id'] ?? '') === $bobKeyId
   && preg_match('/^[0-9a-f]{160}$/', (string)($resetKeys['Keys'][0]['Seal'] ?? '')) === 1 && field($reply, 'Outcome') === 'uploaded'
-  && sealedWith($bobMine.'/Files/after-reset.txt') === $newKeyId, $page.json_encode($resetKeys));
+  && sealedWith(onDisk($bobMine.'/Files/after-reset.txt')) === $newKeyId && sealedNameTag(basename(onDisk($bobMine.'/Files/after-reset.txt'))) === nameKeyTag($newKeyId), $page.json_encode($resetKeys));
+// From v1.1.0 a name his locked key sealed is hidden until it is unlocked, & is listed as it is on the disk, sealed & locked.
+$hiddenMine = basename(onDisk($bobMine.'/Files/mine.txt'));
+$hiddenOld = basename(onDisk($bobMine.'/Files/Old'));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Mine'));
-check('a listing says which files are locked, without opening a key', lockedIn($reply) === array('Old' => FALSE, 'after-reset.txt' => FALSE, 'mine-big.bin' => TRUE, 'mine.txt' => TRUE,
-  'old-plain.txt' => TRUE), $page);
-list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Mine', 'StorageName' => 'mine.txt'));
-list ($copyStatus, $copyHeaders, $copyPage, $copyComplaint, $copyReply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Mine', 'StorageName' => 'mine.txt',
+$shownMine = $hiddenEntries = array();
+foreach ((array)field($reply, 'Entries') as $listedEntry) {
+  if (field($listedEntry, 'Sealed') === TRUE) $hiddenEntries[(string)field($listedEntry, 'Name')] = field($listedEntry, 'Locked');
+  else $shownMine[] = (string)field($listedEntry, 'Name'); }
+ksort($hiddenEntries, SORT_STRING);
+check('a listing shows what his new key sealed by its name, & each name his locked key sealed as it is on the disk, sealed & locked, without opening a key',
+  $shownMine === array('after-reset.txt') && count($hiddenEntries) === 4 && array_unique(array_values($hiddenEntries)) === array(TRUE) && isset($hiddenEntries[$hiddenMine], $hiddenEntries[$hiddenOld])
+  && count(preg_grep('/^~'.nameKeyTag($bobKeyId).'/', array_keys($hiddenEntries))) === 4, $page);
+list ($missingStatus, $missingHeaders, $missingPage, $missingComplaint, $missingReply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Mine', 'StorageName' => 'mine.txt'));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Mine', 'StorageName' => $hiddenMine));
+list ($copyStatus, $copyHeaders, $copyPage, $copyComplaint, $copyReply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Mine', 'StorageName' => $hiddenMine,
   'StorageDestinationLibrary' => 'Drive', 'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
-check('a locked file is never sent or copied, & each is answered locked', field($reply, 'Outcome') === 'locked' && strpos($page, $hello) === FALSE && field($copyReply, 'Outcome') === 'locked'
-  && !file_exists($bobSpace.'/Files/mine.txt') && namesIn($bobSpace.'/Incoming') === array(), $page.$copyPage);
-list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'delete', 'StorageLibrary' => 'Mine', 'StorageName' => 'Old'));
+check('a locked file is never found by the name it is hidden behind, & by the name it is shown by it is never sent or copied, & each is answered locked',
+  field($missingReply, 'Outcome') === 'missing' && field($reply, 'Outcome') === 'locked' && strpos($page, $hello) === FALSE && field($copyReply, 'Outcome') === 'locked'
+  && !file_exists($bobSpace.'/Files/mine.txt') && namesIn($bobSpace.'/Incoming') === array(), $missingPage.$page.$copyPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'delete', 'StorageLibrary' => 'Mine', 'StorageName' => $hiddenOld));
 list ($trashStatus, $trashHeaders, $trashPage, $trashComplaint, $trashReply) = storageAsk('bob', array('StorageAction' => 'trash', 'StorageLibrary' => 'Mine'));
 $trashEntries = (array)field($trashReply, 'Entries');
 $oldTrashId = (string)field(isset($trashEntries[0]) ? $trashEntries[0] : array(), 'Id');
 list ($restoreStatus, $restoreHeaders, $restorePage, $restoreComplaint, $restoreReply) = storageAsk('bob', array('StorageAction' => 'restore', 'StorageLibrary' => 'Mine', 'StorageTrashId' => $oldTrashId));
-check('a folder holding a locked file is deleted to the trash & put back as any other is', field($reply, 'Outcome') === 'trashed' && field($restoreReply, 'Outcome') === 'restored'
-  && sealedWith($bobMine.'/Files/Old/inner.txt') === $bobKeyId, $page.$trashPage.$restorePage);
+check('a folder whose name is hidden is deleted to the trash, which lists it hidden, & is not put back until its key is unlocked', field($reply, 'Outcome') === 'trashed'
+  && field(isset($trashEntries[0]) ? $trashEntries[0] : array(), 'Sealed') === TRUE && field($restoreReply, 'Outcome') === 'locked' && !file_exists(onDisk($bobMine.'/Files/Old')),
+  $page.$trashPage.$restorePage);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
 check('settings tells bob some of his files are locked, & offers to unlock them with his recovery key & his password',
   strpos($page, "<p class='hrc3-warning' id='hrc3LockedKeys'>Some of your files are locked") !== FALSE && strpos($page, "data-hrc3-action='recovery-unlock'") !== FALSE
@@ -1091,8 +1171,12 @@ check('typed back in lower case with spaces, it unlocks his old key, which his p
   outcomeIn($page) === 'recovery-unlocked' && strpos($page, '"Unlocked":1') !== FALSE
   && openWrapped($unlockedKeys['Keys'][1]['Wrap'] ?? '', $bobKeyId, $resetPassword, $unlockedKeys['KeySalt'] ?? '', $unlockedKeys['KeyCost'] ?? '') === $bobUserKey
   && $getPage === $hello && strpos($mailed, 'The recovery key of your account unlocked the files it had locked.') !== FALSE, $page.$getPage.json_encode($unlockedKeys));
+list ($restoreStatus, $restoreHeaders, $restorePage, $restoreComplaint, $restoreReply) = storageAsk('bob', array('StorageAction' => 'restore', 'StorageLibrary' => 'Mine', 'StorageTrashId' => $oldTrashId));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Mine'));
-check('& nothing is listed as locked', lockedIn($reply) === array('Old' => FALSE, 'after-reset.txt' => FALSE, 'mine-big.bin' => FALSE, 'mine.txt' => FALSE, 'old-plain.txt' => FALSE), $page);
+check('& nothing is listed as locked or hidden, & the folder he deleted is put back by its name, sealed with his newest key, & what it holds as it was',
+  lockedIn($reply) === array('Old' => FALSE, 'after-reset.txt' => FALSE, 'mine-big.bin' => FALSE, 'mine.txt' => FALSE, 'old-plain.txt' => FALSE) && field($restoreReply, 'Outcome') === 'restored'
+  && field($restoreReply, 'Name') === 'Old' && sealedNameTag(basename(onDisk($bobMine.'/Files/Old'))) === nameKeyTag($newKeyId) && sealedWith(onDisk($bobMine.'/Files/Old/inner.txt')) === $bobKeyId,
+  $restorePage.$page);
 check('no request to Mine made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
@@ -1104,12 +1188,12 @@ $choiceConfig = str_replace("  'Drive' => array('Kind' => 'personal', 'Location'
   "  'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),\n", $mineConfig);
 rewriteInstalled($configPath, $choiceConfig);
 
-// Gives the key each file beneath a folder is sealed with, by its path beneath the folder, an empty string for one that is not encrypted.
+// Gives the key each file beneath a folder is sealed with, by its path beneath the folder as a user sees it, from v1.1.0, an empty string for
+// one that is not encrypted.
 function sealsBeneath($folderPath) {
   $seals = array();
   if (!is_dir($folderPath)) return $seals;
-  $walker = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folderPath, FilesystemIterator::SKIP_DOTS));
-  foreach ($walker as $walkedFile) if (!$walkedFile->isLink() && $walkedFile->isFile()) $seals[substr($walkedFile->getPathname(), strlen($folderPath) + 1)] = sealedWith($walkedFile->getPathname());
+  foreach (shownNamesBeneath($folderPath) as $shownPath) if (is_file(onDisk($folderPath.'/'.$shownPath)) && !is_link(onDisk($folderPath.'/'.$shownPath))) $seals[$shownPath] = sealedWith(onDisk($folderPath.'/'.$shownPath));
   ksort($seals, SORT_STRING);
   return $seals; }
 
@@ -1187,11 +1271,11 @@ list ($getStatus, $getHeaders, $restoredPage) = storageAsk('bob', array('Storage
 list ($listStatus, $listHeaders, $settledPage, $listComplaint, $settledReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
 check('a plain file put in his space by another program is found as he lists its folder, which the log says, & his page seals it with his key as it converts the space again',
   $recordBeforeFound === TRUE && field($foundReply, 'Convert') === TRUE && in_array('restored by hand.txt', entryNames($foundReply), TRUE) && $recordAfterFound === FALSE
-  && field($foundReplies[0], 'Outcome') === 'converted' && field($foundReplies[0], 'More') === FALSE && sealedWith($restoredPath) === $newKeyId
+  && field($foundReplies[0], 'Outcome') === 'converted' && field($foundReplies[0], 'More') === FALSE && sealedWith(onDisk($restoredPath)) === $newKeyId && !file_exists($restoredPath)
   && $restoredPage === 'restored over the space by another program' && field($settledReply, 'Convert') === FALSE && file_exists($bobSpace.'/Conversion')
   && webLogSays(array('A file that is not encrypted was found in a space of the library Drive, which was recorded as encrypted at the user level, so the record was let go & its user\'s page encrypts the space again.'))
   && strpos(webLogLinesWith('A file that is not encrypted was found in a space of the library Drive'), 'WARNING!!! ') === 0,
-  json_encode(array($recordBeforeFound, $recordAfterFound, sealedWith($restoredPath), $newKeyId, $getStatus, $restoredPage, file_exists($bobSpace.'/Conversion'), $foundReplies))
+  json_encode(array($recordBeforeFound, $recordAfterFound, sealedWith(onDisk($restoredPath)), $newKeyId, $getStatus, $restoredPage, file_exists($bobSpace.'/Conversion'), $foundReplies))
   .$listPage.$settledPage.webLogLinesWith('was found in a space'));
 // & lowered to none, what he adds after is kept as it was given, & nothing already there is kept less encrypted.
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'none'));
@@ -1200,7 +1284,8 @@ list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageActio
 list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive'));
 check('lowered to none, what he adds after is kept as it was given, every file sealed before is still sealed with his key, & nothing asks to be converted',
   field($reply, 'Outcome') === 'level-set' && field($reply, 'Level') === 'none' && field($upReply, 'Outcome') === 'uploaded'
-  && (string)@file_get_contents($bobSpace.'/Files/after-none.txt') === 'added at none' && sealedWith($bobSpace.'/Files/'.$firstDriveFile) === $newKeyId && $getPage === $firstDriveText
+  && (string)@file_get_contents($bobSpace.'/Files/after-none.txt') === 'added at none' && sealedWith(onDisk($bobSpace.'/Files/'.$firstDriveFile)) === $newKeyId && $getPage === $firstDriveText
+  && sealedNameTag(basename(onDisk($bobSpace.'/Files/'.$firstDriveFile))) === nameKeyTag($newKeyId)
   && field($listReply, 'Convert') === FALSE && !file_exists($bobSpace.'/Conversion'), $page.$upPage.$listPage);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Vault', 'StorageLevel' => 'user'));
 list ($oddStatus, $oddHeaders, $oddPage, $oddComplaint, $oddReply) = storageAsk('bob', array('StorageAction' => 'level', 'StorageLibrary' => 'Drive', 'StorageLevel' => 'everything'));
@@ -1229,8 +1314,9 @@ list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('Sign
 list ($upStatus, $upHeaders, $upPage, $upComplaint, $upReply) = storageAsk('alice', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive'), array(array('held.txt', 'held for a recovery key')));
 list ($pageStatus, $pageHeaders, $settingsPage, $pageComplaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('alice')));
 $aliceKeys = keysIn($aliceKeysPath);
+knowNameKey(openWrapped($aliceKeys['Keys'][0]['Wrap'] ?? '', (string)($aliceKeys['Keys'][0]['Id'] ?? ''), $aliceNowPassword, $aliceKeys['KeySalt'] ?? '', $aliceKeys['KeyCost'] ?? ''), (string)($aliceKeys['Keys'][0]['Id'] ?? ''));
 check('once she makes one, what she adds is sealed with her key, & settings no longer asks for one', outcomeIn($page) === 'recovery-made' && field($upReply, 'Outcome') === 'uploaded'
-  && sealedWith($aliceSpace.'/Files/held.txt') === (string)($aliceKeys['Keys'][0]['Id'] ?? 'x') && strpos($settingsPage, 'hrc3RecoveryRequired') === FALSE
+  && sealedWith(onDisk($aliceSpace.'/Files/held.txt')) === (string)($aliceKeys['Keys'][0]['Id'] ?? 'x') && strpos($settingsPage, 'hrc3RecoveryRequired') === FALSE
   && strpos($settingsPage, "data-hrc3-needs-recovery='0'") !== FALSE, $page.$upPage);
 
 // --Recovery Keys-- is forbidden. None is made or used, & bob's is let go of as he signs in, & he is told.
@@ -1314,7 +1400,186 @@ check('where accounts are off, --config names --Recovery Keys-- as having no eff
 check('no request made PHP complain while users chose their levels & recovery keys were required & forbidden', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 13. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
+// Part 13. What v1.1.0 adds to a page: HRAI on the home page, a user's rules for organizing files & organizing what they upload, & this
+// server's terms of service & privacy policy, which an administrator may ask every user to agree to. bob's password is the one his reset
+// gave him, & Drive is where Part 12 left it, at none, with Vault & Mine beside it.
+$bobPasswordNow = $resetPassword;
+signInFor('bob', $bobPasswordNow);
+
+// Asks HRAI something as a user, or as a visitor where the user is empty, as the home page's script asks. Gives back what webForm() gives
+// back, & the reply read out of the answer, or NULL where there is none.
+function assistantAsk($username, $requestText) {
+  $fields = array('AssistantRequest' => $requestText);
+  if ($username !== '') $fields['SignInKey'] = keyFor($username);
+  list ($status, $headers, $page, $complaint) = webForm($fields, array(), array(), array());
+  $lines = explode("\n", trim($page));
+  $reply = json_decode((string)end($lines), TRUE);
+  if ($complaint !== '' or phpComplained($page)) $GLOBALS['storageComplaints'][] = $complaint.$page;
+  return array($status, $headers, $page, $complaint, (is_array($reply) && isset($reply['Assistant']) && is_array($reply['Assistant'])) ? $reply['Assistant'] : NULL); }
+
+list ($status, $headers, $page, $complaint, $reply) = assistantAsk('bob', 'What can you do?');
+list ($goStatus, $goHeaders, $goPage, $goComplaint, $goReply) = assistantAsk('bob', 'please open settings');
+list ($libraryStatus, $libraryHeaders, $libraryPage, $libraryComplaint, $libraryReply) = assistantAsk('bob', 'open my vault library');
+list ($unknownStatus, $unknownHeaders, $unknownPage, $unknownComplaint, $unknownReply) = assistantAsk('bob', 'open the pod bay doors');
+check('HRAI says what it can do, & opens a page or a library it is asked to, whatever the case it is named in, & says where there is no such library', $status === 200
+  && field($reply, 'Outcome') === 'help' && $goReply === array('Outcome' => 'go', 'Page' => 'settings') && $libraryReply === array('Outcome' => 'library', 'Library' => 'Vault')
+  && $unknownReply === array('Outcome' => 'library-unknown', 'Library' => 'pod bay doors') && stripos($headers, 'Cache-Control: no-store') !== FALSE && !phpComplained($page.$goPage.$libraryPage),
+  $page.$goPage.$libraryPage.$unknownPage);
+list ($status, $headers, $page, $complaint, $reply) = assistantAsk('bob', 'find greeting');
+$foundPlaces = array();
+foreach ((array)field($reply, 'Entries') as $foundEntry) $foundPlaces[] = field($foundEntry, 'Library').'/'.(field($foundEntry, 'Folder') === '' ? '' : field($foundEntry, 'Folder').'/').field($foundEntry, 'Name');
+sort($foundPlaces);
+list ($noneStatus, $noneHeaders, $nonePage, $noneComplaint, $noneReply) = assistantAsk('bob', 'where is my unicorn collection?');
+list ($slashStatus, $slashHeaders, $slashPage, $slashComplaint, $slashReply) = assistantAsk('bob', 'find a/b');
+check('HRAI finds files by what their names hold in every library he may open, the one sealed in Vault among them, says where nothing is, & searches for no slash',
+  field($reply, 'Outcome') === 'found' && field($reply, 'Query') === 'greeting' && in_array('Drive/Photos/greeting.txt', $foundPlaces, TRUE) && in_array('Vault/Photos/greeting.txt', $foundPlaces, TRUE)
+  && field($reply, 'More') === FALSE && $noneReply === array('Outcome' => 'found-none', 'Query' => 'unicorn collection') && $slashReply === array('Outcome' => 'query-invalid'),
+  $page.$nonePage.$slashPage);
+list ($status, $headers, $page, $complaint, $reply) = assistantAsk('bob', 'How much space am I using?');
+check('HRAI says how much space bob keeps & the quota he may keep, as the quota counts them', field($reply, 'Outcome') === 'space' && is_int(field($reply, 'Used')) && field($reply, 'Used') > 200000
+  && field($reply, 'Quota') === 1024 * 1048576, $page);
+list ($status, $headers, $page, $complaint, $reply) = assistantAsk('bob', 'Make a folder called "Rock in Roll" in Vault');
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listReply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Vault'));
+list ($againStatus, $againHeaders, $againPage, $againComplaint, $againReply) = assistantAsk('bob', 'make a folder called Rock in Roll in Vault');
+list ($namelessStatus, $namelessHeaders, $namelessPage, $namelessComplaint, $namelessReply) = assistantAsk('bob', 'new folder');
+check('HRAI makes a folder he names in the library he names, after the last in where it is not in quotes, which is sealed there as any name is, & says what kept it from making one',
+  $reply === array('Outcome' => 'folder-made', 'Library' => 'Vault', 'Folder' => 'Rock in Roll', 'Reason' => 'made') && in_array('Rock in Roll', entryNames($listReply), TRUE)
+  && is_dir(onDisk($bobVault.'/Files/Rock in Roll')) && onDisk($bobVault.'/Files/Rock in Roll') !== $bobVault.'/Files/Rock in Roll'
+  && $againReply === array('Outcome' => 'folder-failed', 'Library' => 'Vault', 'Folder' => 'Rock in Roll', 'Reason' => 'exists')
+  && $namelessReply === array('Outcome' => 'folder-named'), $page.$listPage.$againPage.$namelessPage);
+list ($status, $headers, $page, $complaint, $reply) = assistantAsk('', 'find greeting');
+list ($visitorStatus, $visitorHeaders, $visitorPage, $visitorComplaint, $visitorReply) = assistantAsk('', 'Hello, HRAI!');
+list ($longStatus, $longHeaders, $longPage, $longComplaint, $longReply) = assistantAsk('bob', str_repeat('find ', 60));
+list ($helloStatus, $helloHeaders, $helloPage, $helloComplaint, $helloReply) = assistantAsk('bob', 'Hello, HRAI!');
+list ($edgeStatus, $edgeHeaders, $edgePage, $edgeComplaint, $edgeReply) = assistantAsk('bob', 'find '.str_repeat('x', 251));
+list ($pastStatus, $pastHeaders, $pastPage, $pastComplaint, $pastReply) = assistantAsk('bob', 'find '.str_repeat('x', 252));
+list ($controlStatus, $controlHeaders, $controlPage, $controlComplaint, $controlReply) = assistantAsk('bob', "find\x01greeting");
+check('a visitor who must sign in first is answered signed-out, even to a greeting, & draws no page, a request of more than 256 characters, or with a control character, cannot be read, & HRAI greets a greeting',
+  $reply === array('Outcome' => 'signed-out') && $visitorReply === array('Outcome' => 'signed-out') && strpos($page.$visitorPage, '<html') === FALSE && $longReply === array('Outcome' => 'request-invalid') && $helloReply === array('Outcome' => 'greeting')
+  && field($edgeReply, 'Outcome') !== 'request-invalid' && field($edgeReply, 'Outcome') !== '' && $pastReply === array('Outcome' => 'request-invalid') && $controlReply === array('Outcome' => 'request-invalid'),
+  $page.$longPage.$helloPage.$edgePage.$pastPage.$controlPage);
+check('nothing a user asked HRAI is in a log', !webLogSays(array('unicorn collection')) && !webLogSays(array('Rock in Roll')) && !webLogSays(array('pod bay doors')));
+
+// A user's rules for organizing files, & organizing what they upload, from v1.1.0. A rule keeps its folder as its names on the disk.
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'rule-add', 'StorageRuleKind' => 'documents', 'StorageDestinationLibrary' => 'Vault',
+  'StorageDestinationFolder' => 'Rock in Roll'));
+list ($smartStatus, $smartHeaders, $smartPage, $smartComplaint, $smartReply) = storageAsk('bob', array('StorageAction' => 'smart-upload', 'StorageSmartUpload' => 'on'));
+$bobRulesPath = '/DATA/HRCloud3/Users/'.$bobFolder.'/Organize';
+check('bob adds a rule that puts documents in a folder of Vault, & turns organizing his uploads on, which his own folder in Users keeps, with no name of the folder as he named it',
+  field($reply, 'Outcome') === 'rule-added' && field($smartReply, 'Outcome') === 'smart-upload-set' && field($smartReply, 'SmartUpload') === TRUE
+  && count((array)field($smartReply, 'Rules')) === 1 && field(field($smartReply, 'Rules')[0], 'Folder') === 'Rock in Roll' && field(field($smartReply, 'Rules')[0], 'Usable') === TRUE
+  && webOwns($bobRulesPath, 0600) && strpos((string)@file_get_contents($bobRulesPath), 'Rock') === FALSE, $page.$smartPage.(string)@file_get_contents($bobRulesPath));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive', 'StorageWhenTaken' => 'keep'),
+  array(array('minutes.pdf', 'the minutes of a meeting'), array('song.mp3', 'a song')));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageFolder' => 'Rock in Roll', 'StorageName' => 'minutes.pdf'));
+check('an upload a rule matches goes where it says, encrypted & sealed there, & one no rule matches stays where it was uploaded', field($reply, 'Outcome') === 'uploaded'
+  && $getPage === 'the minutes of a meeting' && sealedWith(onDisk($bobVault.'/Files/Rock in Roll/minutes.pdf')) === $dataKeyId && !file_exists($bobSpace.'/Files/minutes.pdf')
+  && (string)@file_get_contents($bobSpace.'/Files/song.mp3') === 'a song', $page.$getPage);
+rewriteInstalled(mustBeInstallFolder($bobSpace.'/Files/agenda.txt'), 'an agenda');
+chown($bobSpace.'/Files/agenda.txt', 'www-data');
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'organize', 'StorageLibrary' => 'Drive', 'StorageName' => 'agenda.txt'));
+list ($noRuleStatus, $noRuleHeaders, $noRulePage, $noRuleComplaint, $noRuleReply) = storageAsk('bob', array('StorageAction' => 'organize', 'StorageLibrary' => 'Drive', 'StorageName' => 'song.mp3'));
+list ($trashStatus, $trashHeaders, $trashPage, $trashComplaint, $trashReply) = storageAsk('bob', array('StorageAction' => 'trash', 'StorageLibrary' => 'Drive'));
+check('organizing a file puts it where its rule says, copied to another library & moved to its own trash, & one no rule matches is left where it is',
+  $reply === array('Outcome' => 'organized', 'Library' => 'Vault', 'Folder' => 'Rock in Roll') && !file_exists($bobSpace.'/Files/agenda.txt') && in_array('agenda.txt', entryNames($trashReply), TRUE)
+  && field($noRuleReply, 'Outcome') === 'no-rule' && is_file($bobSpace.'/Files/song.mp3'), $page.$noRulePage.$trashPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
+list ($pageStatus, $pageHeaders, $settingsPage, $pageComplaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
+list ($filesStatus, $filesHeaders, $filesPage, $filesComplaint) = webRequest('POST', '', array('page' => 'files', 'SignInKey' => keyFor('bob')));
+check('the libraries say how many rules he has & that his uploads are organized, settings draws the card for his rules, & the Files page draws the bar for what he chooses',
+  field($reply, 'Rules') === 1 && field($reply, 'SmartUpload') === TRUE && strpos($settingsPage, "<section class='hrc3-card' id='hrc3OrganizeCard' aria-labelledby='hrc3OrganizeHeading'>") !== FALSE
+  && strpos($settingsPage, "<input type='checkbox' id='hrc3SmartUpload' aria-describedby='hrc3SmartUploadNote' disabled>") !== FALSE && strpos($settingsPage, '"extensionsWhat":"Files ending in {extensions}"') !== FALSE
+  && strpos($filesPage, "<div class='hrc3-selection' id='hrc3FilesSelection' hidden>") !== FALSE && strpos($filesPage, '"sealedName":"Hidden name"') !== FALSE
+  && !phpComplained($settingsPage.$filesPage) && $pageComplaint === '' && $filesComplaint === '', $page.$settingsPage.$filesPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'rule-remove', 'StorageRuleIndex' => '0'));
+list ($emptyStatus, $emptyHeaders, $emptyPage, $emptyComplaint, $emptyReply) = storageAsk('bob', array('StorageAction' => 'libraries'));
+check('& with his rule taken away, nothing he uploads is organized, though he left it on', field($reply, 'Outcome') === 'rule-removed' && field($reply, 'Rules') === array()
+  && field($emptyReply, 'Rules') === 0 && field($emptyReply, 'SmartUpload') === FALSE, $page.$emptyPage);
+
+// This server's terms of service & privacy policy, from v1.1.0. Each is a text file an administrator names, which every page offers to
+// show in a page of its own, as text, & which a user may be asked to agree to before they sign in.
+$documentsFolder = mustBeInstallFolder('/DATA/HRCloud3/Documents');
+if (!mkdir($documentsFolder, 0755)) testStop($documentsFolder.' could not be made.');
+$termsPath = $documentsFolder.'/terms.txt';
+$privacyPath = $documentsFolder.'/privacy.txt';
+rewriteInstalled($termsPath, "These are the terms of <b>this</b> server.\nBe kind.\n");
+rewriteInstalled($privacyPath, "We keep your files, & nothing else about you.\n");
+chmod($termsPath, 0644);
+chmod($privacyPath, 0644);
+$agreedHash = hash('sha256', 'terms:'.hash('sha256', "These are the terms of <b>this</b> server.\nBe kind.\n").'|privacy:'.hash('sha256', "We keep your files, & nothing else about you.\n"));
+if (substr_count($mineConfig, "\$TermsOfServiceFile = '';") !== 1 or substr_count($mineConfig, "\$PrivacyPolicyFile = '';") !== 1 or substr_count($mineConfig, "\$RequireAgreement = FALSE;") !== 1)
+  testStop('The installed config.php does not name the documents as HRCloud3 ships them.');
+$documentsConfig = str_replace(array("\$TermsOfServiceFile = '';", "\$PrivacyPolicyFile = '';"), array("\$TermsOfServiceFile = '".$termsPath."';", "\$PrivacyPolicyFile = '".$privacyPath."';"), $mineConfig);
+rewriteInstalled($configPath, $documentsConfig);
+list ($status, $headers, $page, $complaint) = webRequest('GET', '', array());
+list ($termsStatus, $termsHeaders, $termsPage, $termsComplaint) = webRequest('POST', '', array('SignInAction' => 'page', 'SignInPage' => 'terms'));
+list ($privacyStatus, $privacyHeaders, $privacyPage, $privacyComplaint) = webRequest('POST', '', array('SignInAction' => 'page', 'SignInPage' => 'privacy', 'SignInKey' => keyFor('bob')));
+check('every page offers both, each in a form of its own that opens it in a new tab, & each is shown alone, as text, to a visitor & to a user signed in alike',
+  strpos($page, "<form id='hrc3DocumentTerms' class='hrc3-footer-form'") !== FALSE && strpos($page, "<form id='hrc3DocumentPrivacy' class='hrc3-footer-form'") !== FALSE
+  && strpos($page, "method='post' target='_blank'>") !== FALSE && strpos($page, "name='SignInAgreement' value='".$agreedHash."'") !== FALSE && strpos($page, 'data-hrc3-agreement hidden') !== FALSE
+  && strpos($termsPage, '<title>Terms of Service - HRCloud3</title>') !== FALSE && strpos($termsPage, 'These are the terms of &lt;b&gt;this&lt;/b&gt; server.'."\n".'Be kind.') !== FALSE
+  && strpos($termsPage, "data-hrc3-signin='signin'") === FALSE && strpos($privacyPage, '<title>Privacy Policy - HRCloud3</title>') !== FALSE
+  && strpos($privacyPage, 'We keep your files, &amp; nothing else about you.') !== FALSE && $complaint.$termsComplaint.$privacyComplaint === '' && !phpComplained($page.$termsPage.$privacyPage),
+  $page.$termsPage.$privacyPage);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says both are offered, & that nobody is asked to agree to them yet', strpos($said, '  '.str_pad('Documents', 28).'Terms of service offered, privacy policy offered'."\n") !== FALSE
+  && $failedIn($said) === $failedBefore, $said);
+$agreeingConfig = str_replace("\$RequireAgreement = FALSE;", "\$RequireAgreement = TRUE;", $documentsConfig);
+rewriteInstalled($configPath, $agreeingConfig);
+// Each sign in here comes from an address of its own, because the suite's own address has failed often enough before now to be held to
+// --Sign In Attempt Limit--.
+function signInFrom($fields) {
+  return webExchange('POST', '', 'application/x-www-form-urlencoded', http_build_query(array_merge(array('SignInAction' => 'signin', 'SignInUsername' => 'bob'), $fields)),
+    array('REMOTE_ADDR=192.0.2.13'), array()); }
+list ($status, $headers, $page, $complaint) = signInFrom(array('SignInPassword' => 'not his password'));
+list ($needStatus, $needHeaders, $needPage, $needComplaint) = signInFrom(array('SignInPassword' => $bobPasswordNow));
+list ($oldStatus, $oldHeaders, $oldPage, $oldComplaint) = signInFrom(array('SignInPassword' => $bobPasswordNow, 'SignInAgreement' => str_repeat('a', 64)));
+list ($agreeStatus, $agreeHeaders, $agreePage, $agreeComplaint) = signInFrom(array('SignInPassword' => $bobPasswordNow, 'SignInAgreement' => $agreedHash));
+$bobAccounts = glob('/DATA/HRCloud3/Accounts/Users/*.php');
+$bobAgreed = FALSE;
+foreach ((array)$bobAccounts as $accountPath) { $accountRecord = json_decode(substr((string)file_get_contents($accountPath), strpos((string)file_get_contents($accountPath), "\n") + 1), TRUE);
+  if (is_array($accountRecord) && ($accountRecord['Username'] ?? '') === 'bob') $bobAgreed = $accountRecord['Agreed'] ?? FALSE; }
+check('where an administrator requires it, bob must agree before he is signed in, which only his password learns, & agreeing to the documents as they are signs him in & is kept',
+  outcomeIn($page) === 'credentials-wrong' && strpos($page, 'Agreement') === FALSE && outcomeIn($needPage) === 'agreement-needed' && strpos($needPage, '"Agreement":"'.$agreedHash.'"') !== FALSE
+  && keyIn($needPage) === '' && outcomeIn($oldPage) === 'agreement-changed' && outcomeIn($agreePage) === 'signed-in' && keyIn($agreePage) !== '' && is_array($bobAgreed)
+  && ($bobAgreed['terms'] ?? '') === hash('sha256', "These are the terms of <b>this</b> server.\nBe kind.\n") && $needComplaint.$agreeComplaint === '', $page.$needPage.$oldPage.$agreePage.json_encode($bobAgreed));
+list ($status, $said) = hrcloud3($installed, array('-v'));
+rewriteInstalled($termsPath, "These are the new terms of this server.\n");
+list ($changedStatus, $changedHeaders, $changedPage) = signInFrom(array('SignInPassword' => $bobPasswordNow, 'SignInAgreement' => $agreedHash));
+check('-v says a user must agree, & again once either changes, & once the terms change, he agrees again', strpos($said, '  '.str_pad('Documents', 28)
+  .'Terms of service offered, privacy policy offered, & a user must agree again once either changes'."\n") !== FALSE && outcomeIn($changedPage) === 'agreement-changed'
+  && strpos($changedPage, '"Agreement":"'.hash('sha256', 'terms:'.hash('sha256', "These are the new terms of this server.\n").'|privacy:'.hash('sha256', "We keep your files, & nothing else about you.\n")).'"') !== FALSE,
+  $said.$changedPage);
+chmod($termsPath, 0600);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+list ($pageStatus, $pageHeaders, $page, $complaint) = webRequest('GET', '', array());
+chmod($termsPath, 0644);
+check('terms the web server account cannot read are not offered, which -v fails & a page warns of', strpos($said, '  '.str_pad('Documents', 28)
+  .'FAILED, the terms of service cannot be read, privacy policy offered, & a user must agree again once either changes'."\n") !== FALSE && $failedIn($said) === $failedBefore + 1
+  && strpos($page, 'hrc3DocumentTerms') === FALSE && strpos($page, 'hrc3DocumentPrivacy') !== FALSE
+  && webLogSays(array('The terms of service --Terms Of Service File-- names, at '.$termsPath.', is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read')),
+  $said.webLogLinesWith('--Terms Of Service File--'));
+rewriteInstalled($configPath, $mineConfig);
+signInFor('bob', $bobPasswordNow);
+// A config.php from v1.0.5 names no document, which --config --repair adds, each at its default, & raises its version.
+$agreementStart = strpos($shippedConfig, "// / ------------------------------\n// / ---Agreement Information---\n");
+$agreementEnd = strpos($shippedConfig, "\$RequireAgreementAgain = TRUE;\n// / ------------------------------\n");
+if ($agreementStart === FALSE or $agreementEnd === FALSE) testStop('The installed config.php has no Agreement Information as HRCloud3 ships it.');
+$olderAgreementConfig = str_replace("\$ConfigVersion = 'v".$configVersion."';", "\$ConfigVersion = 'v1.0.4';",
+  substr($shippedConfig, 0, $agreementStart).substr($shippedConfig, $agreementEnd + strlen("\$RequireAgreementAgain = TRUE;\n// / ------------------------------\n")));
+rewriteInstalled($configPath, $olderAgreementConfig);
+list ($olderStatus, $olderSaid) = hrcloud3($installed, array('-v'));
+list ($repairStatus, $repairSaid) = hrcloud3($installed, array('--config', '--repair', '-y'));
+$repairedConfig = (string)file_get_contents($configPath);
+rewriteInstalled($configPath, $mineConfig);
+check('a config.php from v1.0.5 is refused for want of the documents, & --config --repair adds all four, at their defaults, & raises its version', $olderStatus !== 0
+  && strpos($olderSaid, 'Missing Variables: ') !== FALSE && strpos($olderSaid, 'TermsOfServiceFile') !== FALSE && $repairStatus === 0
+  && substr_count($repairedConfig, "\n\$TermsOfServiceFile = '';\n") === 1 && substr_count($repairedConfig, "\n\$RequireAgreementAgain = TRUE;\n") === 1
+  && strpos($repairedConfig, "\$ConfigVersion = 'v".$configVersion."';") !== FALSE && !phpComplained($olderSaid.$repairSaid), $olderSaid.$repairSaid);
+check('no request made PHP complain while HRAI answered, files were organized & documents were agreed to', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 14. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
 // among them, & the record of each one's keys.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
@@ -1334,7 +1599,7 @@ check('--account --remove -y removes alice, & Users & Drive are left empty but f
 rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 14. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 15. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);

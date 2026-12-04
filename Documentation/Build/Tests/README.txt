@@ -101,7 +101,17 @@ WHAT IS HERE.
                                      converted: the record let go & warned of once, & the space converted again, the folder
                                      listed the only one looked in, & nothing let go for a file with a second name, a damaged
                                      file, a folder on another disk, writes held, a record of keys that cannot be read, a space
-                                     at none or a shared library, or where the record cannot be let go, which is warned of.
+                                     at none or a shared library, or where the record cannot be let go, which is warned of. From
+                                     HRCloud3 v1.1.0, sealed names: each sealed under its folder's IV, which no listing shows, a
+                                     name of more than 127 bytes refused, a copy, a rename, a move, the trash & a restore each
+                                     sealing anew, a search that finds a name as its user sees it, an IV that is damaged or was
+                                     never whole made anew & a whole one never replaced, a name a locked key sealed listed as it
+                                     is on the disk & neither moved, copied nor put back until the key is unlocked, the walk
+                                     & --storage --encrypt sealing what was plain, in the trash & its records too, a listing
+                                     that finds a plain name, a space lowered to none, & a space unavailable while the data key
+                                     its names need is missing. The rules for organizing files: each kept as its folder's names
+                                     on the disk, the first that matches deciding, a file moved or copied & trashed, a rule whose
+                                     folder is gone, rules that are not whole, & each new field read whole or not at all.
   test_encryption-cli.php            The Encryption Core, from HRCloud3 v1.0.2: the format, read back by an opener of the
                                      suite's own, files of every length that matters, ranges, a file damaged, cut, spliced or
                                      swapped, what a stored file is taken for, short reads, shredding, & the data key made,
@@ -110,7 +120,11 @@ WHAT IS HERE.
                                      a user's key wrapped under a password & refused under any other, a cost below the floor
                                      refused, recovery keys written & read back typed every way a user might, sealed boxes, a
                                      sign in's ring of keys, & a file encrypted again from one key to another. From HRCloud3
-                                     v1.0.4, a ring holding a key whose identifier is only digits.
+                                     v1.0.4, a ring holding a key whose identifier is only digits. From HRCloud3 v1.1.0, sealed
+                                     names, each opened with sodium alone & a base32 reader of the suite's own: RFC 4648's own
+                                     examples, every spelling that is not the core's refused, a name key's halves, a name sealed
+                                     the same way each time under one IV & another way under another, its length, the longest,
+                                     what is never taken for a sealed name, & a folder's IV.
   test_userkeys-cli.php              Each user's own key, from HRCloud3 v1.0.3, through the Authentication Core's own functions
                                      against accounts it makes: a key given as a user signs in, & only where a library is at
                                      the user level, kept by the sign in & by each exchange of its key, wrapped again by a new
@@ -118,7 +132,11 @@ WHAT IS HERE.
                                      key made, refused & used, & a record of keys that cannot be read, never written over.
                                      Every key it is handed is opened again with sodium alone. From HRCloud3 v1.0.4,
                                      --Recovery Keys-- read, required & forbidden, what a sign in lets go & when it mails its
-                                     user, & a key whose identifier is only digits kept by a sign in & an exchange.
+                                     user, & a key whose identifier is only digits kept by a sign in & an exchange. From HRCloud3
+                                     v1.1.0, the terms of service & the privacy policy: each document read, refused or offered,
+                                     the hash a user agrees to, an account made & signed in only once it agrees, agreeing again
+                                     once a document changes or once only, a document that cannot be read, what root's -v judges
+                                     the web server account may read, & what a wrong password learns, which is nothing new.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -215,7 +233,11 @@ HRCLOUD3'S OWN.
                                      From v1.0.4 it raises & lowers Drive, requires & forbids recovery keys, runs -fp without
                                      sodium & with something else holding the install secret's name, & repairs a config.php from
                                      v1.0.3. From v1.0.5 it reads the name each settings form that asks for a password carries,
-                                     & puts a plain file in a user's space for a listing to find & his page to seal. It reads
+                                     & puts a plain file in a user's space for a listing to find & his page to seal. From v1.1.0
+                                     it opens every name sealed on the disk with sodium alone, as it opens a key, & seals names
+                                     a space held as his page converts it, asks HRAI every kind of request as a page does, offers
+                                     the terms of service & the privacy policy & requires agreeing to them, & to them again, &
+                                     organizes files by his rules, as he uploads them too. It reads
                                      every version it checks from the tree, the kernel's, the Engine's & each
                                      core's among them from v1.0.1, so a release changes it only where its checks change. It
                                      installs, so it runs inside contained-install.sh, from the root of the HRCloud3 tree.
@@ -225,6 +247,27 @@ HRCLOUD3'S OWN.
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+From the root of the HRCloud3 v1.1.0 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
+  test_storage-cli.php               237 checks, every one passed, inside contained.sh. Its Part 17 holds sealed names, search & the
+                                     rules for organizing files. Of twenty faults planted in what the Storage Core does from v1.1.0,
+                                     thirteen failed its first draft. Six it did not fail each have a check of their own now, & fail
+                                     it: a name of 127 bytes looked up as a shorter one would be, an IV whose line has no end taken
+                                     for a whole one, the data key outranking a user's, a later rule winning, a search finding a
+                                     hidden name by what it is on the disk, & a thirty third rule. The last made a folder's IV with a
+                                     mode that follows a link, which only another request racing this one could ever show.
+  test_encryption-cli.php            94 checks, every one passed, inside contained.sh. Of fifteen faults planted in the Encryption
+                                     Core's names, eleven failed its first draft, & a name of nothing, which the core never seals,
+                                     opening, has a check of its own now. Two each took away one of the reader's two guards against a
+                                     second spelling of the same bytes, which the other still kept, & the suite fails both taken away
+                                     at once. The last kept twelve bits where sixteen were kept, which is all the writer ever holds.
+  test_userkeys-cli.php              60 checks, every one passed, inside contained.sh. Of thirteen faults planted in the agreement,
+                                     eleven failed its first draft. A file a byte order mark takes past 256 KiB read, & a hash
+                                     shorter than 64 digits taken, have checks of their own now, & fail it.
+  test_hrcloud3-cli.php              228 checks, every one passed, inside contained-install.sh. Of nine faults planted in HRAI, eight
+                                     failed its first draft, & a visitor who must sign in first being greeted has a check now.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, test_install-cli.php inside contained-install.sh,
+  1,696 checks with test_storage-cli.php's, test_encryption-cli.php's & test_userkeys-cli.php's.
 
 From the root of the HRCloud3 v1.0.5 tree, on canon v5.0.1 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_storage-cli.php               207 checks, every one passed, inside contained.sh. Its Part 16 holds the listing that

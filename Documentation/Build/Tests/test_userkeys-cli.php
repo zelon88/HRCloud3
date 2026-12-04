@@ -1,7 +1,9 @@
 <?php
 // HRProprietary Engine v5.0.0ur. The unit suite of the encryption keys the Authentication Core keeps for each user, from HRCloud3 v1.0.3, held
 // to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From HRCloud3 v1.0.4 it holds the core to what --Recovery Keys--
-// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three.
+// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From HRCloud3 v1.1.0 it holds
+// the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
+// TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -42,11 +44,16 @@ $UserLoc = makeFolder($base.'/Users', 0700);
 $TestAuthenticationOn = TRUE;
 $TestRequireConfirmation = FALSE;
 $TestRecoveryKeys = 'offered';
+$TestTermsFile = $TestPrivacyFile = '';
+$TestRequireAgreement = FALSE;
+$TestAgreeAgain = TRUE;
 $EngineSettingNames = array('EnableAuthentication' => 'TestAuthenticationOn', 'AccountLocation' => 'AccountLoc', 'UserLocation' => 'UserLoc', 'RequireEmailConfirmation' => 'TestRequireConfirmation',
-  'RecoveryKeys' => 'TestRecoveryKeys');
+  'RecoveryKeys' => 'TestRecoveryKeys', 'TermsOfServiceFile' => 'TestTermsFile', 'PrivacyPolicyFile' => 'TestPrivacyFile', 'RequireAgreement' => 'TestRequireAgreement',
+  'RequireAgreementAgain' => 'TestAgreeAgain');
 $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
 
-liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'printableText', 'applicationSetting', 'sanitizeString', 'sanitize', 'redeclare'), array());
+liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'printableText', 'applicationSetting', 'sanitizeString', 'sanitize', 'redeclare',
+  'webServerAccountNumbers', 'findAccountDatabaseEntry'), array());
 liftFunctions($tree.'/Resources/Engine/engine.php', array('authenticationIsOn'), array());
 liftFunctions($tree.'/Resources/Engine/Cores/environmentCore.php', array('engineApplicationName', 'engineApplicationSlug'), array());
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'shredEncryptionBytes', 'dataKeyId', 'userKeysAreAvailable', 'userKeyCost', 'makeUserKey', 'passwordWrapKey', 'wrapUserKey',
@@ -59,7 +66,7 @@ liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenti
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
   'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
-  'describeRecoveryKeys'), array());
+  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 
@@ -549,6 +556,156 @@ check('a key whose identifier is a whole number in decimal digits is kept by a s
   preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $frankWrapMade && $frankWritten === TRUE && $frankOutcome === 'signed-in' && keysFor($frankSignIn)[1] === array($digitId => $digitKey)
   && $frankExchange === 'exchanged' && keysFor($frankExchanged)[1] === array($digitId => $digitKey) && count(preg_grep('/^(WARNING|ERROR)!!! /', $frankLog)) === 0,
   $digitId.' '.implode("\n", $frankLog));
+// Part 10. Agreeing to this server's terms of service & privacy policy, from HRCloud3 v1.1.0. A document is offered only where it can be
+// read, a user agrees by sending the hash of what their page showed, & an account keeps the hash of each document & when, & never the text.
+// An account that never agreed, & one whose documents changed where agreeing again is required, agrees before it is signed in, & only a
+// correct password learns that it must.
+$TestUserLevel = FALSE;
+$documentsFolder = makeFolder($base.'/Documents', 0700);
+writeScratchFile($documentsFolder.'/terms.txt', "\xEF\xBB\xBFThese are the terms.\r\nRule one: be kind.\r\n", 0600);
+writeScratchFile($documentsFolder.'/privacy.txt', "We keep your files & nothing about you.\n", 0600);
+writeScratchFile($documentsFolder.'/binary.txt', "not\0text", 0600);
+writeScratchFile($documentsFolder.'/large.txt', str_repeat('a', 262145), 0600);
+writeScratchFile($documentsFolder.'/largest.txt', str_repeat('a', 262144), 0600);
+writeScratchFile($documentsFolder.'/marked.txt', "\xEF\xBB\xBF".str_repeat('a', 262144), 0600);
+symlink($documentsFolder.'/terms.txt', $documentsFolder.'/link.txt');
+list ($termsRead, $termsText, $termsHash) = readAgreementDocument($documentsFolder.'/terms.txt');
+check('a document is read with its byte order mark dropped & each line ended as a page shows it, & its hash is of that text', $termsRead === TRUE
+  && $termsText === "These are the terms.\nRule one: be kind.\n" && $termsHash === hash('sha256', "These are the terms.\nRule one: be kind.\n"));
+// The limit is the file's, so one of 256 KiB is read, & one a byte order mark takes past it is not, though what it holds without the mark fits.
+check('a document that holds a NUL, is larger than 256 KiB, is a link, is empty, is missing or is a folder is never read',
+  readAgreementDocument($documentsFolder.'/binary.txt')[0] === FALSE && readAgreementDocument($documentsFolder.'/large.txt')[0] === FALSE
+  && readAgreementDocument($documentsFolder.'/link.txt')[0] === FALSE && readAgreementDocument($documentsFolder.'/missing.txt')[0] === FALSE
+  && readAgreementDocument($documentsFolder)[0] === FALSE && readAgreementDocument('')[0] === FALSE && readAgreementDocument(writeScratchFile($documentsFolder.'/empty.txt', " \n", 0600) ? $documentsFolder.'/empty.txt' : '')[0] === FALSE
+  && readAgreementDocument($documentsFolder.'/marked.txt')[0] === FALSE && readAgreementDocument($documentsFolder.'/largest.txt')[0] === TRUE);
+list ($noDocuments, $noHash, $noneWhole) = agreementDocuments();
+check('where no document is named, none is offered, nobody must agree & -v says none is offered', $noDocuments['terms']['Offered'] === FALSE && $noDocuments['privacy']['Offered'] === FALSE
+  && $noHash === '' && $noneWhole === TRUE && judgeAgreement(array())[0] === FALSE && describeAgreement() === array('None offered', FALSE));
+$TestTermsFile = $documentsFolder.'/terms.txt';
+$TestPrivacyFile = $documentsFolder.'/privacy.txt';
+list ($bothDocuments, $bothHash, $bothWhole) = agreementDocuments();
+$privacyHash = hash('sha256', "We keep your files & nothing about you.\n");
+check('both are offered with their text & their hashes, & a user agrees to the hash of both, which nobody must while agreement is not required',
+  $bothDocuments['terms'] === array('Offered' => TRUE, 'Text' => $termsText, 'Hash' => $termsHash) && $bothDocuments['privacy']['Hash'] === $privacyHash && $bothWhole === TRUE
+  && $bothHash === hash('sha256', 'terms:'.$termsHash.'|privacy:'.$privacyHash) && judgeAgreement(array())[0] === FALSE
+  && describeAgreement() === array('Terms of service offered, privacy policy offered', FALSE));
+$TestRequireAgreement = TRUE;
+forgetFailedAttempts('register', requestAddress());
+$_POST = array();
+$refusedRegistration = registerAccount('harriet', 'harriet@example.com', 'harriet password');
+$_POST = array('SignInAgreement' => str_repeat('0', 64));
+$staleRegistration = registerAccount('harriet', 'harriet@example.com', 'harriet password');
+$_POST = array('SignInAgreement' => $bothHash);
+$agreedRegistration = registerAccount('harriet', 'harriet@example.com', 'harriet password');
+$_POST = array();
+list ($harrietFound, $harrietRecord, $harrietName) = accountByUsername('harriet');
+check('where agreement is required, an account is made only once the request agrees to what the documents say now, & keeps the hash of each & when',
+  $refusedRegistration === 'agreement-needed' && $staleRegistration === 'agreement-changed' && $agreedRegistration === 'registered-ready' && $harrietFound === TRUE
+  && array_keys((array)$harrietRecord['Agreed']) === array('terms', 'privacy', 'At') && $harrietRecord['Agreed']['terms'] === $termsHash && $harrietRecord['Agreed']['privacy'] === $privacyHash
+  && abs((int)$harrietRecord['Agreed']['At'] - time()) < 60 && filesHolding($AccountLoc, 'Rule one') === array(),
+  json_encode(array($refusedRegistration, $staleRegistration, $agreedRegistration, $harrietRecord['Agreed'] ?? NULL)));
+check('& -v says both are offered, & that a user must agree again once either changes', describeAgreement() === array('Terms of service offered, privacy policy offered, & a user must agree again once either changes', FALSE));
+list ($harrietOutcome, $harrietKey) = signIn('harriet', 'harriet password');
+check('an account that agreed to what the documents say now signs in as it always did', $harrietOutcome === 'signed-in' && strlen($harrietKey) === 96, $harrietOutcome);
+// An account an administrator made has agreed to nothing, so it agrees as it first signs in, & a wrong password learns nothing of it.
+$TestRequireAgreement = FALSE;
+$ivanName = makeAccount('ivan', 'ivan password');
+$TestRequireAgreement = TRUE;
+list ($ivanWrong) = signIn('ivan', 'not ivan password');
+list ($ivanNeeds, $ivanNoKey) = signIn('ivan', 'ivan password');
+$_POST = array('SignInAgreement' => strtoupper($bothHash));
+list ($ivanCapitals) = signIn('ivan', 'ivan password');
+$_POST = array('SignInAgreement' => $bothHash);
+list ($ivanAgrees, $ivanKey) = signIn('ivan', 'ivan password');
+$_POST = array();
+list ($ivanFound, $ivanRecord) = accountByUsername('ivan');
+check('an account that never agreed is answered agreement-needed & not signed in, a wrong password is answered as always, & once it agrees it is signed in & its record keeps it',
+  $ivanWrong === 'credentials-wrong' && $ivanNeeds === 'agreement-needed' && $ivanNoKey === '' && $ivanCapitals === 'agreement-needed' && $ivanAgrees === 'signed-in' && strlen($ivanKey) === 96
+  && (string)($ivanRecord['Agreed']['terms'] ?? '') === $termsHash && logHolds('The account ivan agreed to this server\'s terms of service & privacy policy.'),
+  json_encode(array($ivanWrong, $ivanNeeds, $ivanCapitals, $ivanAgrees)));
+$_POST = array('SignInAction' => 'signin', 'SignInUsername' => 'ivan', 'SignInPassword' => 'not ivan password');
+forgetFailedAttempts('signin', requestAddress());
+$wrongReply = answerAuthenticationAction('signin');
+$_POST = array();
+check('a reply to a wrong password carries nothing of what an account must agree to', $wrongReply['Outcome'] === 'credentials-wrong' && !isset($wrongReply['Agreement']), json_encode($wrongReply));
+// A document that changes asks every account to agree again, where that is required, & a request agreeing to the old one is answered
+// agreement-changed with the new hash, which agreeing to signs it in.
+writeScratchFile($documentsFolder.'/terms.txt', "These are the new terms.\n", 0600);
+list ($newDocuments, $newHash) = agreementDocuments();
+$_POST = array('SignInAction' => 'signin', 'SignInUsername' => 'harriet', 'SignInPassword' => 'harriet password', 'SignInAgreement' => $bothHash);
+forgetFailedAttempts('signin', requestAddress());
+$changedReply = answerAuthenticationAction('signin');
+$_POST = array('SignInAction' => 'signin', 'SignInUsername' => 'harriet', 'SignInPassword' => 'harriet password', 'SignInAgreement' => (string)($changedReply['Agreement'] ?? ''));
+$againReply = answerAuthenticationAction('signin');
+$_POST = array();
+list ($harrietFound, $harrietAgain) = accountByUsername('harriet');
+check('once a document changes, an account agrees again, a request agreeing to the old one is answered agreement-changed with the new hash, & agreeing to that signs it in',
+  $newHash !== $bothHash && $changedReply['Outcome'] === 'agreement-changed' && ($changedReply['Agreement'] ?? '') === $newHash && $changedReply['Key'] === ''
+  && $againReply['Outcome'] === 'signed-in' && $harrietAgain['Agreed']['terms'] === hash('sha256', "These are the new terms.\n") && $harrietAgain['Agreed']['privacy'] === $privacyHash,
+  json_encode(array($changedReply, $againReply['Outcome'])));
+// Where agreeing again is not required, only a document an account never agreed to is asked for.
+$TestAgreeAgain = FALSE;
+writeScratchFile($documentsFolder.'/terms.txt', "These are the newest terms.\n", 0600);
+list ($harrietOnce) = signIn('harriet', 'harriet password');
+$TestPrivacyFile = '';
+$TestTermsFile = $documentsFolder.'/terms.txt';
+check('where agreeing again is not required, a changed document is not asked for again, & -v says a user agrees once', $harrietOnce === 'signed-in'
+  && describeAgreement() === array('Terms of service offered, & a user must agree once', FALSE), $harrietOnce);
+$TestAgreeAgain = TRUE;
+// A document named that cannot be read is not offered, so nobody is asked to agree to what they cannot be shown, which is a warning
+// once in a process & a failure in -v. An account agrees to it as it next signs in once it can be read, because it never agreed to it.
+$TestPrivacyFile = $documentsFolder.'/missing.txt';
+$TestLog = array();
+list ($partDocuments, $partHash, $partWhole) = agreementDocuments();
+list ($partAgain) = agreementDocuments();
+$partWarnings = count(preg_grep('/^WARNING!!! The privacy policy --Privacy Policy File-- names/', $TestLog));
+list ($missingRow, $missingFailed) = describeAgreement();
+$_POST = array('SignInAgreement' => $partHash);
+$jessRegistered = registerAccount('jess', 'jess@example.com', 'jess password');
+$_POST = array();
+list ($jessFound, $jessRecord) = accountByUsername('jess');
+writeScratchFile($documentsFolder.'/missing.txt', "The privacy policy, at last.\n", 0600);
+list ($jessLater) = signIn('jess', 'jess password');
+check('a document that cannot be read is not offered & is warned of once, -v fails its row, & an account that agreed without it agrees to it once it can be read',
+  $partDocuments['privacy']['Offered'] === FALSE && $partWhole === FALSE && $partWarnings === 1 && $missingFailed === TRUE
+  && $missingRow === 'FAILED, terms of service offered, the privacy policy cannot be read, & a user must agree again once either changes' && $jessRegistered === 'registered-ready'
+  && (string)$jessRecord['Agreed']['privacy'] === '' && $jessLater === 'agreement-needed', json_encode(array($missingRow, $partWarnings, $jessRecord['Agreed'] ?? NULL, $jessLater)));
+// -v is root's, which reads what a page could not, so it judges whether the web server account may read a document by its owner, its group
+// & its mode, & those of every folder above it, & says one it may not cannot be read.
+$ApacheUser = 'www-data';
+$RunningAsRoot = TRUE;
+chmod($base, 0755);
+chmod($documentsFolder, 0755);
+chmod($documentsFolder.'/terms.txt', 0644);
+writeScratchFile($documentsFolder.'/missing.txt', "The privacy policy, at last.\n", 0600);
+list ($rootOnlyRow, $rootOnlyFailed) = describeAgreement();
+chmod($documentsFolder.'/missing.txt', 0644);
+chmod($documentsFolder, 0700);
+list ($closedRow, $closedFailed) = describeAgreement();
+chmod($documentsFolder, 0755);
+list ($openRow, $openFailed) = describeAgreement();
+chmod($base, 0700);
+$RunningAsRoot = FALSE;
+check('as root, -v says a document only root may read, or in a folder the web server account cannot enter, cannot be read, & one it may read is offered',
+  $rootOnlyFailed === TRUE && $rootOnlyRow === 'FAILED, terms of service offered, the privacy policy cannot be read, & a user must agree again once either changes'
+  && $closedFailed === TRUE && $closedRow === 'FAILED, the terms of service cannot be read, the privacy policy cannot be read'
+  && $openFailed === FALSE && $openRow === 'Terms of service offered, privacy policy offered, & a user must agree again once either changes', json_encode(array($rootOnlyRow, $closedRow, $openRow)));
+// Where accounts are off nothing is offered, so nothing is asked, however it is set.
+$TestAuthenticationOn = FALSE;
+list ($offDocuments, $offHash) = agreementDocuments();
+check('where accounts are off no document is offered & nobody must agree', $offDocuments['terms']['Offered'] === FALSE && $offHash === '' && judgeAgreement(array())[0] === FALSE);
+$TestAuthenticationOn = TRUE;
+check('an agreement is sixty four lowest case hexadecimal digits & nothing else', authenticationInput('SignInAgreement', 'agreement') === array('', FALSE)
+  && (($_POST = array('SignInAgreement' => $bothHash.' ')) !== NULL) && authenticationInput('SignInAgreement', 'agreement') === array('', FALSE)
+  && (($_POST = array('SignInAgreement' => substr($bothHash, 1))) !== NULL) && authenticationInput('SignInAgreement', 'agreement') === array('', FALSE)
+  && (($_POST = array('SignInAgreement' => strtoupper($bothHash))) !== NULL) && authenticationInput('SignInAgreement', 'agreement') === array('', FALSE)
+  && (($_POST = array('SignInAgreement' => $bothHash)) !== NULL) && authenticationInput('SignInAgreement', 'agreement') === array($bothHash, TRUE)
+  && (($_POST = array('SignInPage' => 'terms')) !== NULL) && authenticationInput('SignInPage', 'page') === array('terms', TRUE)
+  && (($_POST = array('SignInPage' => 'contract')) !== NULL) && authenticationInput('SignInPage', 'page') === array('', FALSE));
+$_POST = array();
+$TestRequireAgreement = FALSE;
+$TestTermsFile = $TestPrivacyFile = '';
+
 check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose, & the one it kept from being written',
   count(preg_grep('/^ERROR!!! (?!43004|43003, The encryption keys of gina could not be written)/', $TestLog)) === 0, implode("\n", $TestLog));
 

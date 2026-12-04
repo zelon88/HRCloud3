@@ -15,7 +15,8 @@ This file documents the Storage Core, which keeps what signed in users store in 
 library, a user's space in one, the names a request may use, what a page may ask a library for & what it is answered, a download,
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
 The Storage Core is new in v5.0.0. HRCloud3 built it, & the Engine took it at that release. From HRCloud3 v1.0.2 a library may keep
-every file encrypted, which ABOUT_ENCRYPTION.txt documents.
+every file encrypted, which ABOUT_ENCRYPTION.txt documents, & from HRCloud3 v1.1.0 every name too. From HRCloud3 v1.1.0 a space is
+searched by name, & a user's rules organize files, which --Organizing Files-- documents.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -174,6 +175,13 @@ deleting moves it & never copies.
 A SHARED LIBRARY OTHER SOFTWARE WRITES IS TRUSTED AS FAR AS THAT SOFTWARE. A program that may write
 the library could swap a folder for a link between the Storage Core's look at it & its use of it. PHP
 cannot open a folder by a handle it has already checked, so give such a program no more than it needs.
+
+A LIBRARY ABOVE NONE SEALS EVERY NAME, from HRCloud3 v1.1.0, each under the IV its folder keeps in
+" .hrcloud3-iv", which begins with a space, so no name a request may use is it & no listing shows it.
+A request names everything as its user sees it, & the Storage Core finds each name on the disk by
+sealing it, so every action is still one rename there. A new name there may be at most 127 bytes, &
+a longer one is refused as name-long. Every log line, & what --storage --encrypt prints, names a path
+as it is on the disk. ABOUT_ENCRYPTION.txt says how a name is sealed & what it hides.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -237,6 +245,13 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageWhenTaken             refuse, which refuses a name that is taken, or keep, which keeps both. Default is refuse.
   StorageUpload[]              The files of an upload.
   StorageLevel                 none, install or user, the level a user chooses for their own space, from HRCloud3 v1.0.4.
+  StorageQuery                 What a name holds, for search, from HRCloud3 v1.1.0. Checked whole as a name is, once the spaces
+                               at either end are taken away, & up to 128 bytes.
+  StorageRuleKind              images, documents, audio, video, archives or extensions, which files a rule matches, from HRCloud3
+                               v1.1.0.
+  StorageRuleExtensions        For extensions, up to 16, each 1 to 16 lowest case letters & digits, joined by dashes.
+  StorageRuleIndex             A rule's place, 0 to 31, in the order the rules are tried.
+  StorageSmartUpload           on or off, whether what the user uploads is organized as it arrives.
 
   Action       Fields it uses                              Answered with
   libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
@@ -245,7 +260,7 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            From HRCloud3 v1.0.4 a personal library's Level is the one the user's
                                                            own space is at, & Levels the levels they may choose, lowest first,
                                                            which is empty where they may choose none.
-  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified & Locked, Cut,
+  list         Library, Folder                             listed, & Entries, each a Name, Kind, Size, Modified, Locked & Sealed, Cut,
                                                            Writable, Purgeable, Level, Convert & Held. Folders come first, & a
                                                            folder of more than 10,000 lists 10,000 & is Cut. Locked says a file is
                                                            sealed with a key of its user's they cannot open, & Convert that the
@@ -255,6 +270,9 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            From HRCloud3 v1.0.5 a plain file the folder holds that the walk would
                                                            encrypt lets a space recorded as converted Convert again, & is a
                                                            warning, because another program put it there. See ABOUT_ENCRYPTION.txt.
+                                                           From HRCloud3 v1.1.0 Sealed says a name is sealed with a key that is not
+                                                           here or is locked, & is the Name as it is on the disk, which is Locked
+                                                           too, & a name the walk would seal lets Convert again in the same way.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
@@ -263,9 +281,9 @@ answered signed-out, never a sign in page, so the script that asked can always r
   copy         Library, Folder, Name, DestinationLibrary,  copied, & the Name it was copied under
                DestinationFolder, WhenTaken
   delete       Library, Folder, Name                       trashed
-  trash        Library                                     trash-listed, & Entries, each an Id, Name, Folder, Kind, Size, Deleted
-                                                           & Purgeable, which says the user may delete it forever, newest first,
-                                                           with Writable & Purgeable
+  trash        Library                                     trash-listed, & Entries, each an Id, Name, Folder, Kind, Size, Deleted,
+                                                           Purgeable, which says the user may delete it forever, & from HRCloud3
+                                                           v1.1.0 Sealed, newest first, with Writable & Purgeable
   restore      Library, TrashId                            restored, & the Name & Folder it was put back under
   purge        Library, TrashId                            purged
   empty        Library                                     emptied, & Count
@@ -278,6 +296,21 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            space records the level, & what it holds is converted to it as the
                                                            page asks convert. level-refused where the library lets its user
                                                            choose no level, or not that one.
+  search       Library, Query                              found, & Entries, each a Name, Kind, the Folder it is in, Size &
+                                                           Modified, & More, from HRCloud3 v1.1.0. Folders nearer the top are
+                                                           searched first, & at most 100 are found among 20,000 names, in two
+                                                           seconds, so More says there may be more. A name is found where it holds
+                                                           the query as its user sees it, whatever its case. query-invalid where
+                                                           the query cannot be used.
+  organize     Library, Folder, Name                       organized, & the Library & the Folder it went to, or placed, where it is
+                                                           there already, no-rule, or rule-missing, where its rule's folder is
+                                                           gone, from HRCloud3 v1.1.0. See --Organizing Files--.
+  rules        none                                        rules, & Rules, each a Kind, Extensions, Library, Folder & Usable, the
+                                                           Kinds a rule may name, & SmartUpload, from HRCloud3 v1.1.0.
+  rule-add     RuleKind, RuleExtensions, Destination-      rule-added, & what rules answers, or rule-invalid, rules-full where 32
+               Library, DestinationFolder                  are kept, or missing, where the folder is not there.
+  rule-remove  RuleIndex                                   rule-removed, & what rules answers.
+  smart-upload SmartUpload                                 smart-upload-set, & what rules answers.
 
   Every other outcome says what stopped it.
   signed-out          The key signs nobody in.
@@ -301,9 +334,11 @@ answered signed-out, never a sign in page, so the script that asked can always r
                       HRCloud3 v1.0.3. Signing in again gives it the user's keys.
   recovery-needed     --Recovery Keys-- is required & the user holds no recovery key, so nothing is sealed with their key, from
                       HRCloud3 v1.0.4. Making one in Settings lets the write go ahead.
+  name-long           A new name in a library above none is longer than 127 bytes, which is the longest that is sealed, from
+                      HRCloud3 v1.1.0.
 
-EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry, StorageWhenTaken
-& StorageLevel are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
+EVERY FIELD IS CHECKED BEFORE ANYTHING IS TRIED. An action, a library, a trash entry, StorageWhenTaken,
+StorageLevel & the fields of a rule are sanitized & refused where sanitizing changed them. A name & a folder are checked whole, as
 --Names & Folders-- says. A field sent as anything but text of up to 4096 bytes is never used.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -394,6 +429,27 @@ decides how long a session's files live there. A library's files are kept until 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Organizing Files--
+
+A USER'S RULES PUT FILES AWAY FOR THEM, from HRCloud3 v1.1.0. A rule names which files it matches, by a kind, images, documents,
+audio, video or archives, or by extensions of the user's own, & a folder of a library they may write. The first rule that matches a
+file's extension decides where it goes, & a folder is never organized.
+
+  organize          Puts one file where its rule says. Within its library it is moved. To another library it is copied, with
+                    a number where its name is taken there, & what was copied goes to its own library's trash, so it can be
+                    put back. A file already in its rule's folder is placed, & one no rule matches stays where it is.
+  Organize as I upload
+                    Where it is on, each file a user uploads is kept where the first rule that matches it says, & one no rule
+                    matches is kept where it was uploaded. Each library's uploads are measured against the quota & the reserve
+                    of where they go, as any upload is.
+
+THE RULES ARE THE ACCOUNT'S OWN, in Organize in its folder in Users, as JSON, at most 32, & are taken away with the account. A rule
+keeps its folder as the names it has on the disk, so a folder in a library above none is never written down by the name its user
+gave it. A rule whose folder is gone is listed as not usable & matches nothing, & a file it would match is answered rule-missing.
+Rules that are not whole are never used, & are a warning, & saving a rule writes them again, whole.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Quota & Reserve--
 
 THE QUOTA HOLDS WHETHER OR NOT THE LISTENER RUNS. Every write into a personal space is held to
@@ -435,7 +491,7 @@ IN A SECTION OF ITS OWN, Libraries, after the interfaces.
     Drive                       OK, personal, /DATA/HRCloud3/Libraries/Drive
     Shared                      OK, shared, made on first use at /DATA/HRCloud3/Libraries/Shared
     Archive                     OK, shared, nobody writes, /srv/archive
-    Vault                       OK, personal, encrypted, /srv/vault
+    Vault                       OK, personal, encrypted, its names sealed, /srv/vault
     Media                       FAILED, /srv/media is not www-data's, & must be for it to be written
     System                      FAILED, its location /etc/hrcloud3 is in /etc, where the operating system keeps its own files
     Data key                    OK, key 0123456789abcdef, root:www-data 0640. Back it up with the libraries
@@ -445,7 +501,8 @@ A library is OK where its folder is there & is the web server account's, & is ma
 it is kept in the data location & nobody has opened it yet. A shared library nobody writes need only be
 there. A library that cannot be used says why, after every library that can. A library at the install level
 says it is encrypted, & the data key has a row of its own, from HRCloud3 v1.0.2, which ABOUT_ENCRYPTION.txt describes.
-A library at the user level says it is encrypted with each user's key, from HRCloud3 v1.0.3.
+A library at the user level says it is encrypted with each user's key, from HRCloud3 v1.0.3. From HRCloud3 v1.1.0 a library
+above none says its names are sealed, or are kept as they are where PHP's sodium extension cannot seal them, which fails nothing.
 
 A FAILED LIBRARY IS COUNTED AS A FAILED CHECK. -v reads the same settings a request reads, & neither
 warns, logs nor makes anything, because -v changes nothing. Where accounts are off, Libraries is named

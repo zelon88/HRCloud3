@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.0.5.
+v1.1.0.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -64,15 +64,20 @@ Every other request is drawn the page it asks for where HRCloud3 offers it, & ho
                              into the html element.
   taskbar.php                The bar at the top of every page a user sees signed in, with a button for
                              each page HRCloud3 offers & the account at its end.
-  launcherGui.php            Home, which is the App Launcher. No app is installed yet.
+  homeGui.php                Home, from v1.1.0: a welcome & HRAI's conversation, which HRC3-Home.js fills.
+  launcherGui.php            Apps, which is the App Launcher, & was home until v1.1.0. No app is installed yet.
   filesGui.php               The Files page's shell, which HRC3-Files.js fills, & the dialog it asks in.
-  settingsGui.php            The account, changing its password & its address, & the appearance form.
-  engineGui.php              The sign in pages, which are sections of one page.
+  settingsGui.php            The account, changing its password & its address, the rules for organizing
+                             files, from v1.1.0, & the appearance form.
+  engineGui.php              The sign in pages, which are sections of one page, & from v1.1.0 the terms of
+                             service or the privacy policy, alone.
   footer.php                 Starts the scripts with what the page supplies, & closes the body & the
-                             document.
+                             document. From v1.1.0 it offers the terms of service & the privacy policy
+                             below every page, where the Engine offers them.
   Languages/en/              The English pack, which is the last rung of the language ladder.
   Resources/CSS/             HRCloud3.css.
-  Resources/JS/              HRC3-Functions.js, HRC3-SignIn.js, HRC3-SignInTimer.js & HRC3-Files.js.
+  Resources/JS/              HRC3-Functions.js, HRC3-SignIn.js, HRC3-SignInTimer.js, HRC3-Files.js & from v1.1.0
+                             HRC3-Home.js.
   Resources/Image/           favicon.svg.
 
 A COMPONENT READS WHAT THE PAGE CORE SETS & THE LANGUAGE STRINGS, & NO REQUEST. $PageData is
@@ -127,12 +132,28 @@ tokens, the choices in use & the outcome messages.
                                  for each library whose Levels offers more than one, & shows the card only
                                  where there is one. Choosing sends the level action, & a choice that was
                                  not saved goes back to the level the library is at.
+  hrc3OrganizeCard               From v1.1.0. The card for the user's rules for organizing files. HRC3.organizeText,
+                                 which a script in the card sets, holds the words each rule is written in. The
+                                 library asks the Storage Core's rules & libraries actions once the page has begun.
+  hrc3Rules & hrc3RulesEmpty     The rules, each a sentence & a button that removes it, & what says there are none.
+                                 hrc3RulesCaption names the list for a screen reader, & is not shown.
+  hrc3RuleForm                   The form that adds a rule, never sent as a page. hrc3RuleKind, hrc3RuleExtensions,
+                                 with hrc3RuleExtensionsLabel, shown for extensions alone, hrc3RuleLibrary &
+                                 hrc3RuleFolder are its fields. Extensions are read between commas, spaces & dots.
+  hrc3SmartUpload                The checkbox, drawn as a switch, that organizes what the user uploads.
+  hrc3OrganizeStatus             What the Storage Core answered a change to the rules.
+HRC3-Functions.js also fills a sentence's places, chooses a sentence for a number, writes a number of bytes,
+as HRC3.fill(), HRC3.plural() & HRC3.size(), from v1.1.0, & HRC3.go() takes a fragment, which the Files page
+reads after # as the library & the folder to open.
 
 HRC3-SignIn.js IS THE PAGE'S HALF OF SIGNING IN, & the Engine's Authentication Core is the server's.
 It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js. footer.php starts it as HRC3SignIn.start()
 where accounts are on. It keeps the key in memory & in window.name, behind the prefix HRC3-SIGNIN:,
 & nowhere a browser keeps for a site, so HRCloud3 sets no cookie. It adds the key to every request
-the page sends cloudCore.php & to no other, & trades it on the timer. A page that loads without being
+the page sends cloudCore.php & to no other, & trades it on the timer. From v1.1.0 a form a script sends,
+as every button that goes to another page does, waits for a trade under way, as a form a user sends
+always has, & no trade is begun while a form takes the page away, so the next page never trades a key
+this one spent, which would end the sign in. A page that loads without being
 signed in, with a key in its tab, trades it & loads itself again, as the page it was. See
 ABOUT_AUTHENTICATION.txt for why the key is held this way & what that defends against.
   hrc3SignInBar                  The account's place in the taskbar, which says why a sign in ended.
@@ -143,6 +164,14 @@ HRC3SignInPage, in the same file, is the sign in pages' behavior, & engineGui.ph
   data-hrc3-show='<section>'     A link that shows another section.
   data-hrc3-home                 A link home without signing in, where anonymous visitors are allowed.
   hrc3SignInMessage              Where the sign in page says what the Engine answered.
+  data-hrc3-agreement            From v1.1.0. The agreement in a form, with a checkbox named SignInAgreement whose
+                                 value is the hash $EnginePageState gives as Agreement's Hash. The registration
+                                 form shows it where a user must agree, & the sign in form shows it where the
+                                 Engine answers agreement-needed or agreement-changed, with the hash it answered, &
+                                 keeps the password typed. A box that is not ticked is never sent.
+  hrc3DocumentTerms & hrc3DocumentPrivacy   From v1.1.0. The forms footer.php draws, which open each document in a
+                                 new tab, & which a button in an agreement sends by its form attribute. A form that
+                                 opens a new tab carries no key.
 
 HRC3-SignInTimer.js IS THE WORKER THE KEY IS TRADED ON, because a browser slows a hidden tab's own
 timers to once a minute. A page whose worker cannot start trades on its own timer instead.
@@ -169,6 +198,21 @@ form posted into a frame of its own, so a browser saves the file as it arrives. 
   hrc3FilesEmpty                 Says the folder or the trash is empty.
   hrc3FilesDialog & every hrc3FilesDialog name   The dialog that asks for a name, a folder or a yes. Its form
                                  names about:blank, so HRC3-SignIn.js never takes it for a post of the page's own.
+  hrc3FilesSelectAll             From v1.1.0. The box in the list's first heading that chooses every entry.
+  hrc3FilesSelection             The bar shown while entries are chosen, with hrc3FilesSelectionCount,
+                                 hrc3FilesOrganize, hrc3FilesMoveSelected, hrc3FilesDeleteSelected &
+                                 hrc3FilesClearSelection. The list's first column holds each entry's box.
+
+HRC3-Home.js IS HRAI'S HALF IN THE PAGE, from v1.1.0, & answerAssistantRequest() in cloudCore.php is the server's.
+homeGui.php starts it as HRC3Home.configure() with the endpoint, the tokens, its words, HRAI's replies & the
+Storage Core's outcomes. It posts AssistantRequest, which HRC3-SignIn.js stamps with the key, & reads one line of
+JSON under Assistant. Everything asked & answered is put on the page as text. A reply that opens a page or a
+library goes there with HRC3.go(). One request is sent at a time.
+  hrc3Assistant                  The card. Where it is missing nothing runs.
+  hrc3AssistantLog               The conversation, a region with role log, which scrolls.
+  hrc3AssistantThread            The ordered list in it, each message an item, because a list itself may not be a log.
+  hrc3AssistantForm, hrc3AssistantInput & hrc3AssistantAsk   The box a user asks in. Its form names about:blank.
+  data-hrc3-ask='<request>'      A suggestion, which asks what it says when pressed.
 
 AN INTERFACE THAT REPLACES A COMPONENT KEEPS THESE NAMES, OR REPLACES THE SCRIPT THAT READS THEM TOO.
 They are the only contract between the markup & the scripts.
@@ -209,7 +253,10 @@ Default offers blue, green, red, grey, orange, purple & dark.
 
 header.php writes the color into the html element as data-color, & HRCloud3.css gives each color a
 rule of its own that sets the same few custom properties, --hrc3-accent, --hrc3-page, --hrc3-card,
---hrc3-text & the rest. Every other rule is drawn with them. A new color is a name in styleCore.php
+--hrc3-text & the rest. Every other rule is drawn with them. From v1.1.0 each also sets --hrc3-bar, the
+taskbar's shade, --hrc3-accent-strong & --hrc3-accent-soft, & --hrc3-page-link, which is written on the
+surround, & dark sets --hrc3-texture, the woven surround, of its own. The texture is a few lines in an image
+the stylesheet carries, & is HRCloud3's own. Every pair of a text & what it sits on meets WCAG AA. A new color is a name in styleCore.php
 & one rule in the stylesheet. Its name is lower case letters & digits, & the language pack names it
 for a user in $TextColorNames.
 
@@ -292,4 +339,25 @@ From v1.0.4 a library its user raised to the install level is asked to convert w
 same way, & says how far it has got in words of its own, because it is encrypted with the server's key
 rather than the user's. A library whose writes are held, because a recovery key is required & the user
 has none, says why under the tools for as long as it is open, & is asked to convert nothing.
+
+From v1.1.0 each entry of a folder the user may write can be chosen, & the bar above the list organizes,
+moves or deletes what was chosen, one entry at a time, & says how many each became. Organizing asks the
+Storage Core to put an entry where the first of the user's rules that matches it says, & a user with no
+rules is told to add them in Settings. A name sealed with a key of the user's that is locked is shown as
+Hidden name, with the start of what it is on the disk, carries a lock that says why, & offers no move &
+no copy until the key is unlocked.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What Home & Apps Offer--
+
+From v1.1.0 Home welcomes a user & holds HRAI, an assistant that reads what a user asks in English, by rules,
+on this server, & sends nothing anywhere. It opens a page or a library, finds files by what their names hold
+in every library the user may open, says how much space they keep & what the quota is, & makes a folder in
+the place they name, after the last in, or in their first personal library. A name with in in it is put in
+quotes. Anything else is answered with what it can do. A visitor who is not signed in is told to sign in
+for what reaches a user's files. Nothing a user asks HRAI is logged. HRAI will be one of the things a user
+may pin to Home.
+
+Apps is the App Launcher, between Home & Files. Each app installed will be a tile there.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

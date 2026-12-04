@@ -7,43 +7,75 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.0.4.
+ * v1.1.0.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
- * header.php writes on the page, & each sets the same few custom properties the rest of the sheet is drawn with.
+ * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
  * An interface that inherits from Default & changes its look carries a stylesheet of its own at the same path.
+ * From v1.1.0 every page sits on a deep surround woven with a fine twill, drawn here as an image of a few lines & nothing else, which
+ * is HRCloud3's own, & each card is lit against it, so what a page holds stands out. The taskbar is the color's darkest shade, with
+ * the color beneath it. Every pair of a text & what it sits on meets WCAG AA, & every field's edge meets the 3:1 a control needs.
  *
  * <3 Open-Source
  * ----------------------------------------------------------------------------------- */
 
 :root {
-  --hrc3-accent: #2563eb;
+  /* The surround every card sits on, & what is written straight on it. */
+  --hrc3-page: #161b25;
+  --hrc3-page-text: #e8ecf3;
+  --hrc3-page-muted: #b4bccb;
+  --hrc3-page-link: #a9c3ff;
+  --hrc3-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M-2 2L2-2M0 8L8 0M6 10L10 6' stroke='%23000' stroke-opacity='.34' stroke-width='1.25'/%3E%3Cpath d='M-2 6L6-2M2 10L10 2' stroke='%23fff' stroke-opacity='.06' stroke-width='.9'/%3E%3Cpath d='M0 0L8 8' stroke='%23000' stroke-opacity='.12' stroke-width='.8'/%3E%3C/svg%3E");
+  --hrc3-glow: rgba(120, 150, 255, 0.10);
+  /* The taskbar. */
+  --hrc3-bar: #0a1430;
+  --hrc3-bar-text: #e6eaf2;
+  --hrc3-bar-muted: #b6bfcf;
+  /* The color, & what is written on it. */
+  --hrc3-accent: #1d4ed8;
+  --hrc3-accent-strong: #1e3a8a;
   --hrc3-accent-text: #ffffff;
-  --hrc3-page: #f4f6f9;
+  --hrc3-accent-soft: #e8efff;
+  /* A card, & what is written on it. */
   --hrc3-card: #ffffff;
-  --hrc3-text: #1d2330;
-  --hrc3-muted: #5b6474;
-  --hrc3-line: #d9dee7;
+  --hrc3-card-raised: #f3f5f9;
+  --hrc3-text: #151a24;
+  --hrc3-muted: #4a5466;
+  --hrc3-line: #d4dae4;
   --hrc3-field: #ffffff;
-  --hrc3-radius: 10px;
-  --hrc3-width: min(960px, 94vw);
+  --hrc3-field-line: #6f798b;
+  --hrc3-focus: var(--hrc3-accent);
+  --hrc3-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.32);
+  --hrc3-radius: 12px;
+  --hrc3-width: min(980px, 94vw);
 }
 
-html[data-color='blue'] { --hrc3-accent: #2563eb; }
-html[data-color='green'] { --hrc3-accent: #15803d; }
-html[data-color='red'] { --hrc3-accent: #b91c1c; }
-html[data-color='grey'] { --hrc3-accent: #4b5563; }
-html[data-color='orange'] { --hrc3-accent: #c2410c; }
-html[data-color='purple'] { --hrc3-accent: #7e22ce; }
+html[data-color='blue'] { --hrc3-accent: #1d4ed8; --hrc3-accent-strong: #1e3a8a; --hrc3-accent-soft: #e8efff; --hrc3-page-link: #a9c3ff; --hrc3-bar: #0a1430; }
+html[data-color='green'] { --hrc3-accent: #15803d; --hrc3-accent-strong: #14532d; --hrc3-accent-soft: #eef8f1; --hrc3-page-link: #8fe0ad; --hrc3-bar: #0a1f13; --hrc3-glow: rgba(110, 220, 150, 0.08); }
+html[data-color='red'] { --hrc3-accent: #b91c1c; --hrc3-accent-strong: #7f1d1d; --hrc3-accent-soft: #fdeaea; --hrc3-page-link: #fca5a5; --hrc3-bar: #250a0c; --hrc3-glow: rgba(255, 120, 120, 0.08); }
+html[data-color='grey'] { --hrc3-accent: #4b5563; --hrc3-accent-strong: #1f2937; --hrc3-accent-soft: #edf0f4; --hrc3-page-link: #d1d5db; --hrc3-bar: #0f1217; --hrc3-glow: rgba(200, 210, 225, 0.07); }
+html[data-color='orange'] { --hrc3-accent: #c2410c; --hrc3-accent-strong: #7c2d12; --hrc3-accent-soft: #fdefe6; --hrc3-page-link: #fdba74; --hrc3-bar: #251205; --hrc3-glow: rgba(255, 170, 110, 0.08); }
+html[data-color='purple'] { --hrc3-accent: #7e22ce; --hrc3-accent-strong: #581c87; --hrc3-accent-soft: #f3e9fd; --hrc3-page-link: #d8b4fe; --hrc3-bar: #1b0b2e; --hrc3-glow: rgba(200, 150, 255, 0.09); }
 html[data-color='dark'] {
-  --hrc3-accent: #60a5fa;
-  --hrc3-accent-text: #0b1220;
-  --hrc3-page: #0f141c;
-  --hrc3-card: #182030;
-  --hrc3-text: #e6eaf0;
-  --hrc3-muted: #a3adbd;
-  --hrc3-line: #2b3547;
-  --hrc3-field: #0f141c;
+  --hrc3-page: #07090d;
+  --hrc3-page-text: #e8ecf2;
+  --hrc3-page-muted: #a9b3c3;
+  --hrc3-page-link: #9cc2ff;
+  --hrc3-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M-2 2L2-2M0 8L8 0M6 10L10 6' stroke='%23000' stroke-opacity='.48' stroke-width='1.25'/%3E%3Cpath d='M-2 6L6-2M2 10L10 2' stroke='%23fff' stroke-opacity='.035' stroke-width='.9'/%3E%3Cpath d='M0 0L8 8' stroke='%23000' stroke-opacity='.18' stroke-width='.8'/%3E%3C/svg%3E");
+  --hrc3-glow: rgba(110, 168, 255, 0.06);
+  --hrc3-bar: #03050a;
+  --hrc3-accent: #6ea8ff;
+  --hrc3-accent-strong: #3b82f6;
+  --hrc3-accent-text: #06101f;
+  --hrc3-accent-soft: #15233d;
+  --hrc3-card: #141922;
+  --hrc3-card-raised: #1b2230;
+  --hrc3-text: #e8ecf2;
+  --hrc3-muted: #a4aebe;
+  --hrc3-line: #2a3343;
+  --hrc3-field: #0d1118;
+  --hrc3-field-line: #7d889b;
+  --hrc3-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 12px 30px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -52,63 +84,106 @@ html[data-color='dark'] {
 /* An element the page hides stays hidden, whatever display a rule below gives its class. */
 [hidden] { display: none !important; }
 
+/* Text a screen reader reads & a page does not show. */
+.hrc3-hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The texture is drawn on the root, so it covers the whole canvas however tall a page grows. */
+html {
+  background-color: var(--hrc3-page);
+  background-image: var(--hrc3-texture), radial-gradient(120% 70% at 50% -10%, var(--hrc3-glow), transparent 60%);
+}
+
 body {
   margin: 0;
-  background: var(--hrc3-page);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   color: var(--hrc3-text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
   font-size: 16px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2 { line-height: 1.25; margin: 0 0 0.75rem 0; }
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; }
 
+:focus-visible { outline: 3px solid var(--hrc3-focus); outline-offset: 2px; }
+
+/* The taskbar, the color's darkest shade with the color beneath it. */
 .hrc3-taskbar {
+  --hrc3-focus: var(--hrc3-page-link);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
-  padding: 0.75rem max(3vw, calc((100vw - 960px) / 2));
-  background: var(--hrc3-card);
-  border-block-end: 1px solid var(--hrc3-line);
+  padding: 0.7rem max(3vw, calc((100vw - 980px) / 2));
+  background: var(--hrc3-bar);
+  color: var(--hrc3-bar-text);
+  border-block-end: 3px solid var(--hrc3-accent);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
-.hrc3-brand { font-weight: 700; font-size: 1.1rem; color: var(--hrc3-accent); }
-.hrc3-nav { display: flex; gap: 0.25rem; flex: 1 1 auto; }
+.hrc3-brand { font-weight: 800; font-size: 1.15rem; letter-spacing: 0.01em; color: var(--hrc3-accent); }
+.hrc3-taskbar .hrc3-brand { color: var(--hrc3-page-link); }
+.hrc3-nav { display: flex; flex-wrap: wrap; gap: 0.25rem; flex: 1 1 auto; }
 
 .hrc3-nav-button {
   font: inherit;
-  padding: 0.4rem 0.8rem;
-  border: 0;
-  border-radius: var(--hrc3-radius);
+  font-weight: 600;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: transparent;
-  color: var(--hrc3-text);
+  color: var(--hrc3-bar-text);
   cursor: pointer;
 }
-.hrc3-nav-button:hover { background: var(--hrc3-page); }
-.hrc3-nav-button[aria-current='page'] { background: var(--hrc3-accent); color: var(--hrc3-accent-text); }
+.hrc3-nav-button:hover { background: rgba(255, 255, 255, 0.09); }
+.hrc3-nav-button[aria-current='page'] { background: var(--hrc3-accent); border-color: rgba(255, 255, 255, 0.45); color: var(--hrc3-accent-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 
-.hrc3-account { display: flex; align-items: center; gap: 0.75rem; margin-inline-start: auto; color: var(--hrc3-muted); }
+.hrc3-account { display: flex; align-items: center; gap: 0.75rem; margin-inline-start: auto; color: var(--hrc3-bar-muted); }
 .hrc3-account-name { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hrc3-account-name strong { color: var(--hrc3-text); }
+.hrc3-account-name strong { color: var(--hrc3-bar-text); }
+.hrc3-taskbar .hrc3-button-quiet { color: var(--hrc3-bar-text); border-color: rgba(255, 255, 255, 0.35); background: transparent; box-shadow: none; }
+.hrc3-taskbar .hrc3-button-quiet:hover { background: rgba(255, 255, 255, 0.09); }
 
-.hrc3-main { width: var(--hrc3-width); margin: 1.5rem auto 3rem auto; }
-.hrc3-page-heading { margin-block-end: 1rem; }
-.hrc3-welcome { color: var(--hrc3-muted); margin: 0 0 1rem 0; }
+/* What a page holds, & its heading, which is written on the surround. */
+.hrc3-main { width: var(--hrc3-width); margin: 1.75rem auto 2rem auto; flex: 1 0 auto; }
+.hrc3-page-heading { --hrc3-focus: var(--hrc3-page-link); color: var(--hrc3-page-text); font-size: 1.75rem; font-weight: 750; letter-spacing: -0.01em; margin-block-end: 1rem; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+.hrc3-welcome { color: var(--hrc3-page-muted); margin: 0 0 1rem 0; }
 
 .hrc3-card {
   background: var(--hrc3-card);
   border: 1px solid var(--hrc3-line);
   border-radius: var(--hrc3-radius);
-  padding: 1.25rem 1.5rem;
-  margin-block-end: 1rem;
+  padding: 1.35rem 1.6rem;
+  margin-block-end: 1.1rem;
+  box-shadow: var(--hrc3-shadow);
 }
 
 .hrc3-empty, .hrc3-note { color: var(--hrc3-muted); }
 .hrc3-launcher { min-height: 6rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 1rem; }
-.hrc3-launcher .hrc3-empty { grid-column: 1 / -1; }
+.hrc3-launcher .hrc3-empty-state { grid-column: 1 / -1; }
+
+/* A page that has nothing to show yet, from v1.1.0. */
+.hrc3-empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem; }
+.hrc3-empty-state p { margin: 0.35rem 0 0 0; }
+.hrc3-empty-state .hrc3-empty { color: var(--hrc3-text); font-weight: 600; font-size: 1.05rem; }
+.hrc3-empty-art { width: 3.5rem; height: 3.5rem; margin-block-end: 0.5rem; }
+.hrc3-empty-art rect { fill: var(--hrc3-accent-soft); stroke: var(--hrc3-accent); stroke-width: 1.6; }
+.hrc3-empty-art .hrc3-empty-art-open { fill: none; stroke-dasharray: 3 2.5; }
 
 .hrc3-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
 .hrc3-facts dt { color: var(--hrc3-muted); }
@@ -120,86 +195,151 @@ h2 { font-size: 1.2rem; }
 .hrc3-form-row .hrc3-button { align-self: flex-end; }
 .hrc3-form label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
 
-.hrc3-form input, .hrc3-form select {
+.hrc3-form input, .hrc3-form select, .hrc3-files-library select, .hrc3-dialog input, .hrc3-dialog select, .hrc3-assistant-form input {
   font: inherit;
   font-weight: 400;
   padding: 0.5rem 0.65rem;
-  border: 1px solid var(--hrc3-line);
-  border-radius: calc(var(--hrc3-radius) - 4px);
+  border: 1px solid var(--hrc3-field-line);
+  border-radius: 8px;
   background: var(--hrc3-field);
   color: var(--hrc3-text);
 }
-.hrc3-form input:focus-visible, .hrc3-form select:focus-visible, .hrc3-button:focus-visible, .hrc3-nav-button:focus-visible {
-  outline: 3px solid var(--hrc3-accent);
-  outline-offset: 2px;
-}
+.hrc3-form input:hover, .hrc3-form select:hover, .hrc3-assistant-form input:hover { border-color: var(--hrc3-text); }
+.hrc3-form input:focus-visible, .hrc3-form select:focus-visible, .hrc3-assistant-form input:focus-visible { border-color: var(--hrc3-accent); }
+.hrc3-form input[type='checkbox'], .hrc3-form input[type='radio'], .hrc3-choose input { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; accent-color: var(--hrc3-accent); cursor: pointer; }
 .hrc3-code { text-transform: uppercase; letter-spacing: 0.1em; }
 /* How a library keeps a user's files, from v1.0.4. Each library is a group of radio buttons, each on a line of its own beside
  * its words. */
 .hrc3-levels { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .hrc3-levels legend { padding: 0; margin-block-end: 0.4rem; font-weight: 600; }
 .hrc3-form .hrc3-levels label { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
-.hrc3-form .hrc3-levels input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; padding: 0; accent-color: var(--hrc3-accent); cursor: pointer; }
 /* A notice that something needs the user, & a recovery key shown once, from v1.0.3. The key is set large & spaced, so it is copied out
  * by hand without a character mistaken for another, & breaks only between its groups. */
-.hrc3-warning { margin: 0 0 1rem 0; padding: 0.6rem 0.8rem; border-radius: calc(var(--hrc3-radius) - 4px); border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-page); }
-.hrc3-recovery { margin-block-start: 1rem; padding: 0.75rem 1rem; border: 2px solid var(--hrc3-accent); border-radius: calc(var(--hrc3-radius) - 4px); }
+.hrc3-warning { margin: 0 0 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-card-raised); }
+.hrc3-recovery { margin-block-start: 1rem; padding: 0.75rem 1rem; border: 2px solid var(--hrc3-accent); border-radius: 8px; }
 .hrc3-recovery-key { margin: 0 0 0.5rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.08em; word-spacing: 0.3em; overflow-wrap: anywhere; user-select: all; }
 
+/* A button is the color, lit from above, & a quiet one is its outline. The light fades out above the middle, where its words are. */
 .hrc3-button {
   font: inherit;
-  font-weight: 600;
+  font-weight: 650;
   align-self: flex-start;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--hrc3-accent);
-  border-radius: var(--hrc3-radius);
-  background: var(--hrc3-accent);
+  padding: 0.5rem 1.05rem;
+  border: 1px solid var(--hrc3-accent-strong);
+  border-radius: 10px;
+  background-color: var(--hrc3-accent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 45%), linear-gradient(0deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0) 55%);
   color: var(--hrc3-accent-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 0, 0, 0.25), 0 3px 8px -3px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
+.hrc3-button:hover { background-color: var(--hrc3-accent-strong); }
+.hrc3-button:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3); }
 .hrc3-button:disabled { opacity: 0.6; cursor: progress; }
-.hrc3-button-quiet { background: transparent; color: var(--hrc3-accent); }
+.hrc3-button-quiet { background-color: var(--hrc3-card); background-image: none; color: var(--hrc3-accent); border-color: var(--hrc3-accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.hrc3-button-quiet:hover { background-color: var(--hrc3-accent-soft); }
+.hrc3-button-small { padding: 0.22rem 0.6rem; font-size: 0.85rem; font-weight: 600; border-radius: 8px; }
 
-.hrc3-status { margin: 0; padding: 0.5rem 0.75rem; border-radius: calc(var(--hrc3-radius) - 4px); background: var(--hrc3-page); }
+.hrc3-status { margin: 0; padding: 0.55rem 0.8rem; border-radius: 8px; border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-card-raised); }
 .hrc3-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 1rem 0 0 0; }
-.hrc3-links a { color: var(--hrc3-accent); }
+.hrc3-links a { color: var(--hrc3-accent); font-weight: 600; }
 
-.hrc3-signin { max-width: 26rem; margin-block-start: 8vh; }
-.hrc3-signin-brand { text-align: center; margin: 0 0 1rem 0; font-size: 1.4rem; }
+/* The page the Engine names, a card lit in the middle of the surround, & a document, which is read in a wider one, from v1.1.0. */
+.hrc3-signin { max-width: 28rem; margin-block-start: 8vh; }
+.hrc3-signin.hrc3-reading { max-width: 52rem; margin-block-start: 4vh; }
+.hrc3-signin-card { padding: 1.75rem 1.9rem; }
+.hrc3-signin-brand { text-align: center; margin: 0 0 1rem 0; font-size: 1.5rem; }
 .hrc3-signin-card h2 { font-size: 1.3rem; }
+.hrc3-signin-card > .hrc3-status { margin-block-end: 1rem; }
+.hrc3-document-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; max-width: 72ch; }
+/* Agreeing to the terms of service & the privacy policy, from v1.1.0. */
+.hrc3-agreement { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.75rem 0.9rem; border: 1px solid var(--hrc3-line); border-radius: 8px; background: var(--hrc3-card-raised); }
+.hrc3-agreement p { margin: 0; }
+.hrc3-documents { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
+.hrc3-documents .hrc3-link-button { font-weight: 600; }
+.hrc3-form .hrc3-check { flex-direction: row; align-items: center; gap: 0.55rem; font-weight: 400; cursor: pointer; }
+
+/* The terms of service & the privacy policy below every page, from v1.1.0. */
+.hrc3-footer { --hrc3-focus: var(--hrc3-page-link); width: var(--hrc3-width); margin: 0 auto 1.5rem auto; padding-block-start: 0.75rem; border-block-start: 1px solid rgba(255, 255, 255, 0.1); }
+.hrc3-footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.75rem; }
+.hrc3-footer-form { margin: 0; }
+.hrc3-footer .hrc3-link-button { color: var(--hrc3-page-link); font-size: 0.9rem; }
+
+/* HRAI, on the home page, from v1.1.0. Its conversation scrolls in a panel of its own, the user's words on the end side in the color
+ * & HRAI's on the start side on the card. */
+.hrc3-assistant-head { display: flex; align-items: center; gap: 1rem; }
+.hrc3-assistant-head h2 { margin: 0 0 0.15rem 0; font-size: 1.35rem; }
+.hrc3-assistant-head p { margin: 0; }
+.hrc3-assistant-mark { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0.45rem; border-radius: 12px; background: var(--hrc3-accent); fill: var(--hrc3-accent-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25); }
+.hrc3-assistant-log { margin: 1.1rem 0 0.9rem 0; padding: 0.85rem; min-height: 8rem; max-height: 26rem; overflow-y: auto; border: 1px solid var(--hrc3-line); border-radius: 10px; background: var(--hrc3-card-raised); }
+.hrc3-assistant-thread { display: flex; flex-direction: column; gap: 0.6rem; list-style: none; margin: 0; padding: 0; }
+/* A message holds the text that names who said it, so that text is placed in the conversation & scrolls with it, & never past the page. */
+.hrc3-message { position: relative; max-width: min(85%, 40rem); padding: 0.55rem 0.85rem; border-radius: 14px; overflow-wrap: anywhere; }
+.hrc3-message-hrai { align-self: flex-start; background: var(--hrc3-card); border: 1px solid var(--hrc3-line); border-end-start-radius: 4px; }
+.hrc3-message-you { align-self: flex-end; background: var(--hrc3-accent); color: var(--hrc3-accent-text); border-end-end-radius: 4px; }
+.hrc3-message-list { margin: 0.4rem 0 0 0; padding-inline-start: 1.2rem; }
+.hrc3-message-list li + li { margin-block-start: 0.3rem; }
+.hrc3-message .hrc3-button-small { margin-inline-start: 0.25rem; }
+.hrc3-meter { display: block; width: 100%; height: 0.8rem; margin-block-start: 0.5rem; accent-color: var(--hrc3-accent); }
+.hrc3-assistant-form { display: flex; gap: 0.5rem; }
+.hrc3-assistant-form input { flex: 1 1 auto; min-width: 0; }
+.hrc3-assistant-form .hrc3-button { align-self: stretch; }
+.hrc3-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.85rem; }
+.hrc3-chip { font: inherit; font-size: 0.9rem; padding: 0.28rem 0.8rem; border: 1px solid var(--hrc3-field-line); border-radius: 999px; background: var(--hrc3-card); color: var(--hrc3-text); cursor: pointer; }
+.hrc3-chip:hover { border-color: var(--hrc3-accent); background: var(--hrc3-accent-soft); }
+
+/* The rules for organizing files, & the switch that organizes uploads, from v1.1.0. Each rule is numbered in the order it is tried. */
+.hrc3-rules { counter-reset: hrc3-rule; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; margin: 0.25rem 0 1rem 0; padding: 0; }
+.hrc3-rules li { counter-increment: hrc3-rule; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--hrc3-line); border-radius: 8px; background: var(--hrc3-card-raised); }
+.hrc3-rules li::before { content: counter(hrc3-rule); flex: 0 0 auto; min-width: 1.6rem; height: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 999px; background: var(--hrc3-accent); color: var(--hrc3-accent-text); font-weight: 700; font-size: 0.85rem; }
+.hrc3-rule-text { flex: 1 1 auto; overflow-wrap: anywhere; }
+.hrc3-rule-unusable .hrc3-rule-text { color: var(--hrc3-muted); }
+/* Each field of a rule sits under its one line of label, & its note hangs under the field, so the fields & the button line up. */
+.hrc3-rule-form { margin-block-end: 1rem; align-items: flex-start; }
+.hrc3-rule-form label { flex: 1 1 12rem; }
+.hrc3-rule-form label .hrc3-note { font-weight: 400; font-size: 0.9rem; }
+.hrc3-rule-form .hrc3-button { align-self: flex-start; margin-block-start: 1.75rem; }
+.hrc3-switch-row { margin-block-start: 0.5rem; }
+.hrc3-switch-row .hrc3-note { margin: 0.25rem 0 0 0; }
+.hrc3-switch { display: inline-flex; align-items: center; gap: 0.65rem; font-weight: 600; cursor: pointer; }
+.hrc3-switch input[type='checkbox'] { appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto; width: 2.75rem; height: 1.55rem; margin: 0; border-radius: 999px; border: 1px solid var(--hrc3-field-line); background: var(--hrc3-card-raised); cursor: pointer; }
+.hrc3-switch input[type='checkbox']::before { content: ''; position: absolute; inset-block-start: 0.15rem; inset-inline-start: 0.15rem; width: 1.15rem; height: 1.15rem; border-radius: 999px; background: var(--hrc3-field-line); }
+.hrc3-switch input[type='checkbox']:checked { background: var(--hrc3-accent); border-color: var(--hrc3-accent-strong); }
+.hrc3-switch input[type='checkbox']:checked::before { inset-inline-start: 1.38rem; background: var(--hrc3-accent-text); }
+.hrc3-switch input[type='checkbox']:disabled { opacity: 0.55; cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .hrc3-switch input[type='checkbox']::before { transition: inset-inline-start 120ms ease; }
+}
 
 /* The Files page, from v1.0.0. A library's tools sit above its trail of folders, & its list scrolls sideways on a narrow screen. */
 .hrc3-files { width: min(1180px, 94vw); }
 .hrc3-files-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; }
 .hrc3-files-library { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
-.hrc3-files-library select, .hrc3-dialog input, .hrc3-dialog select {
-  font: inherit;
-  font-weight: 400;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--hrc3-line);
-  border-radius: calc(var(--hrc3-radius) - 4px);
-  background: var(--hrc3-field);
-  color: var(--hrc3-text);
-  min-width: 12rem;
-}
+.hrc3-files-library select, .hrc3-dialog input, .hrc3-dialog select { padding: 0.45rem 0.6rem; min-width: 12rem; }
 .hrc3-files-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .hrc3-files-upload { position: relative; overflow: hidden; }
 .hrc3-files-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
-.hrc3-files-upload:focus-within { outline: 3px solid var(--hrc3-accent); outline-offset: 2px; }
+.hrc3-files-upload:focus-within { outline: 3px solid var(--hrc3-focus); outline-offset: 2px; }
 .hrc3-files-trail ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; list-style: none; margin: 0.75rem 0; padding: 0; }
 .hrc3-files-trail li { overflow-wrap: anywhere; }
 .hrc3-files-trail li + li::before { content: '/'; color: var(--hrc3-muted); margin-inline-end: 0.25rem; }
-.hrc3-files-trail li[aria-current] { font-weight: 600; }
+.hrc3-files-trail li[aria-current] { font-weight: 650; }
 .hrc3-files .hrc3-status { margin-block-end: 0.75rem; }
-.hrc3-files-scroll { overflow-x: auto; border-radius: calc(var(--hrc3-radius) - 4px); outline: 2px dashed transparent; outline-offset: 4px; }
+/* What is chosen, & what may be done to it, from v1.1.0. */
+.hrc3-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-end: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--hrc3-accent); border-radius: 8px; background: var(--hrc3-accent-soft); }
+.hrc3-selection-count { font-weight: 650; margin-inline-end: 0.5rem; }
+.hrc3-files-scroll { overflow-x: auto; border-radius: 8px; outline: 2px dashed transparent; outline-offset: 4px; }
 .hrc3-files-scroll.hrc3-dropping { outline-color: var(--hrc3-accent); }
 .hrc3-files-table { width: 100%; border-collapse: collapse; }
 .hrc3-files-table caption { text-align: start; color: var(--hrc3-muted); font-size: 0.9rem; padding-block-end: 0.5rem; }
-.hrc3-files-table th, .hrc3-files-table td { text-align: start; padding: 0.45rem 0.6rem; border-block-end: 1px solid var(--hrc3-line); vertical-align: middle; }
-.hrc3-files-table th { font-size: 0.9rem; color: var(--hrc3-muted); font-weight: 600; white-space: nowrap; }
-.hrc3-files-table td:first-child { overflow-wrap: anywhere; min-width: 12rem; }
-.hrc3-files-table td:nth-child(2), .hrc3-files-table td:nth-child(3) { color: var(--hrc3-muted); white-space: nowrap; }
-.hrc3-files-table tbody tr:hover { background: var(--hrc3-page); }
+.hrc3-files-table th, .hrc3-files-table td { text-align: start; padding: 0.5rem 0.6rem; border-block-end: 1px solid var(--hrc3-line); vertical-align: middle; }
+.hrc3-files-table thead th { font-size: 0.85rem; color: var(--hrc3-muted); font-weight: 650; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em; background: var(--hrc3-card-raised); }
+.hrc3-files-table thead th:first-child { border-start-start-radius: 8px; }
+.hrc3-files-table thead th:last-child { border-start-end-radius: 8px; }
+.hrc3-files-table .hrc3-choose { width: 2.4rem; padding-inline: 0.5rem; text-align: center; }
+.hrc3-files-table td:nth-child(2) { overflow-wrap: anywhere; min-width: 12rem; }
+.hrc3-files-table td:nth-child(3), .hrc3-files-table td:nth-child(4) { color: var(--hrc3-muted); white-space: nowrap; }
+.hrc3-files-table tbody tr:hover { background: var(--hrc3-accent-soft); }
 .hrc3-number { font-variant-numeric: tabular-nums; }
 .hrc3-link-button {
   font: inherit;
@@ -212,16 +352,14 @@ h2 { font-size: 1.2rem; }
   overflow-wrap: anywhere;
 }
 .hrc3-link-button:hover { text-decoration: underline; }
-.hrc3-link-button:focus-visible { outline: 3px solid var(--hrc3-accent); outline-offset: 2px; }
 .hrc3-entry-folder::before, .hrc3-entry-file::before { display: inline-block; width: 1.4em; color: var(--hrc3-muted); }
 .hrc3-entry-folder::before { content: '\1F4C1'; }
 .hrc3-entry-file::before { content: '\1F4C4'; }
-.hrc3-entry-folder { font-weight: 600; }
-.hrc3-row-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-.hrc3-button-small { padding: 0.2rem 0.55rem; font-size: 0.85rem; font-weight: 600; }
+.hrc3-entry-folder { font-weight: 650; }
+.hrc3-row-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .hrc3-files-frame { display: none; }
-/* A file sealed with a key its user cannot open, from v1.0.3. */
-.hrc3-locked { display: inline-block; margin-inline-start: 0.5rem; padding: 0 0.45rem; border: 1px solid var(--hrc3-line); border-radius: 999px; font-size: 0.8rem; color: var(--hrc3-muted); cursor: help; }
+/* A file sealed with a key its user cannot open, from v1.0.3, & a name sealed with one, from v1.1.0. */
+.hrc3-locked { display: inline-block; margin-inline-start: 0.5rem; padding: 0 0.5rem; border: 1px solid var(--hrc3-field-line); border-radius: 999px; font-size: 0.8rem; color: var(--hrc3-muted); cursor: help; }
 .hrc3-locked::before { content: '\1F512'; margin-inline-end: 0.25rem; }
 
 .hrc3-dialog {
@@ -229,10 +367,11 @@ h2 { font-size: 1.2rem; }
   border-radius: var(--hrc3-radius);
   background: var(--hrc3-card);
   color: var(--hrc3-text);
-  padding: 1.25rem 1.5rem;
+  padding: 1.35rem 1.6rem;
   width: min(30rem, 92vw);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 }
-.hrc3-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.hrc3-dialog::backdrop { background: rgba(3, 6, 12, 0.62); }
 .hrc3-dialog p { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
 .hrc3-dialog .hrc3-note { font-weight: 400; font-size: 0.9rem; }
 .hrc3-dialog-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -240,7 +379,14 @@ h2 { font-size: 1.2rem; }
 @media (max-width: 600px) {
   .hrc3-card { padding: 1rem; }
   .hrc3-account { margin-inline-start: 0; }
-  .hrc3-files-table td:nth-child(3), .hrc3-files-table th:nth-child(3) { display: none; }
+  .hrc3-page-heading { font-size: 1.45rem; }
+  .hrc3-files-table td:nth-child(4), .hrc3-files-table th:nth-child(4) { display: none; }
   .hrc3-files-table th, .hrc3-files-table td { padding: 0.4rem 0.35rem; }
-  .hrc3-files-table td:first-child { min-width: 7rem; }
+  .hrc3-files-table td:nth-child(2) { min-width: 7rem; }
+  .hrc3-message { max-width: 92%; }
+  .hrc3-assistant-head { align-items: flex-start; }
+}
+
+@media (forced-colors: active) {
+  .hrc3-button, .hrc3-nav-button[aria-current='page'], .hrc3-message-you, .hrc3-switch input[type='checkbox']:checked { forced-color-adjust: auto; border: 1px solid ButtonText; }
 }

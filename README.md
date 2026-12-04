@@ -22,11 +22,19 @@
 
 ---
 
-HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, an empty App Launcher, Files & settings.
+HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher, Files & settings.
 
 ## 🧭 Where The Rebuild Stands
 
-v1.0.5 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.0 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.0 added:
+- Sealed names. A library at `install` or `user` seals the name of every file & folder it keeps, as it encrypts each file, so its disk shows no name a user gave. Pages show each name as it was given, & every action is still one rename. A name may be at most 127 bytes there.
+- HRAI, an assistant on Home that reads what you ask in English, by rules, on your own server. It opens a page or a library, finds files by name, says how much space you keep, & makes a folder. It sends nothing anywhere, & nothing you ask it is logged.
+- Apps, the App Launcher, has a tab of its own between Home & Files.
+- Rules for organizing files, in Settings. Choose files in Files to organize, move or delete them together, & turn on Organize as I upload to put each upload away as it arrives.
+- A terms of service & a privacy policy, offered on every page where you name them, & agreed to before registering & signing in where you require it, & again when either changes.
+- A new look, with more contrast & a woven texture of its own.
 
 What v1.0.5 added:
 - A plain file another program puts in an encrypted space, as a backup restored over it would, is found as its user lists the folder it is in, & their page encrypts the space again. The log says so. A file the walk passes over, as one with a second name, a damaged one or one on another disk, never starts it again.
@@ -76,10 +84,10 @@ The prototype that held this repository until v0.9.7 is retired. Its notes are k
 ## 🗺️ What Is Planned
 
 Roughly in this order:
-- Encrypting the names of files, as well as what they hold.
 - Compression with a dictionary of each user's own.
 - The rest of the web interface: administration.
-- An App Launcher for sandboxed apps, & first party apps such as Notes & HRAI.
+- Apps for the App Launcher, sandboxed & first party, such as Notes.
+- A Home of your own, with shortcuts & workflows pinned to it, & an HRAI that does more.
 - Sharing, friends & teams.
 
 ## 📦 Installing
@@ -102,6 +110,8 @@ sudo php cloudCore.php --account --list
 
 Libraries are listed in `Resources/config.php` under `--Libraries--`. By default there is a personal library, Drive, & a shared one, Shared, both kept in the data location. `-v` names each library & whether it can be used.
 
+Visitors may not register by default. Set `--Allow Registration--` to `TRUE` to let them.
+
 ### 🔐 Keeping a Library Encrypted
 
 To keep a library encrypted, set its `Encryption` to `install`, & encrypt what it already holds:
@@ -120,6 +130,20 @@ To let each user choose, give a personal library an `EncryptionUpTo` above its `
 'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'none', 'EncryptionUpTo' => 'user'),
 ```
 
+An encrypted library seals every name too. Each folder keeps the IV its names are sealed under in a file named ` .hrcloud3-iv`, which begins with a space, so back up every file in a folder, & nothing its names need is left behind.
+
+### 📄 Terms of Service & Privacy Policy
+
+Write each as a plain text file, & keep it beside `config.php` in the installation, `/DATA/HRCloud3/Application/Resources`, which nothing can fetch, so only HRCloud3 shows it. Then name both in that `config.php`:
+
+```
+$TermsOfServiceFile = '/DATA/HRCloud3/Application/Resources/terms.txt';
+$PrivacyPolicyFile = '/DATA/HRCloud3/Application/Resources/privacy.txt';
+$RequireAgreement = TRUE;
+```
+
+Every page then offers both, below what it holds. With `$RequireAgreement` set, a visitor agrees to them to register, & every user agrees before they next sign in, & again once either changes, unless `$RequireAgreementAgain` is `FALSE`. `-v` says whether the web server account can read each.
+
 ### ⬆️ Upgrading
 
 To upgrade an installation, unpack the new release into its application folder, `/DATA/HRCloud3/Application`. A release holds no `config.php`, so yours is kept. Then:
@@ -129,16 +153,16 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php --config --repair
 sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 ```
 
-`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults, & is refused where it drops code, as v1.0.1 drops `Resources/ScanCore`. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4 & the terms of service & privacy policy for v1.1.0, which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults, & is refused where it drops code, as v1.0.1 drops `Resources/ScanCore`. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
 
 ## 📚 Documentation
 
 | Document | What it covers |
 | --- | --- |
 | [`CHANGELOG.txt`](Documentation/CHANGELOG.txt) | Every change, newest first. |
-| [`ABOUT_AUTHENTICATION.txt`](Documentation/ABOUT_AUTHENTICATION.txt) | Accounts, each user's own key & recovery keys. |
-| [`ABOUT_STORAGE.txt`](Documentation/ABOUT_STORAGE.txt) | Libraries, the Files page & the trash. |
-| [`ABOUT_ENCRYPTION.txt`](Documentation/ABOUT_ENCRYPTION.txt) | Encrypted libraries, the data key, each user's own key & choice, recovery keys & what they protect. |
+| [`ABOUT_AUTHENTICATION.txt`](Documentation/ABOUT_AUTHENTICATION.txt) | Accounts, each user's own key, recovery keys, & the terms of service & privacy policy. |
+| [`ABOUT_STORAGE.txt`](Documentation/ABOUT_STORAGE.txt) | Libraries, the Files page, the trash, search & the rules that organize files. |
+| [`ABOUT_ENCRYPTION.txt`](Documentation/ABOUT_ENCRYPTION.txt) | Encrypted libraries & sealed names, the data key, each user's own key & choice, recovery keys & what they protect. |
 | [`CREATING_INTERFACES.txt`](Documentation/CREATING_INTERFACES.txt) | HRCloud3's interfaces & how to make one. |
 | [`ABOUT_PAGES.txt`](Documentation/ABOUT_PAGES.txt) | How the Engine's Page Core builds a page. |
 | [`ABOUT_ENGINE_CONTRACT.txt`](Documentation/ABOUT_ENGINE_CONTRACT.txt) | What HRCloud3 supplies to the Engine. |

@@ -15,6 +15,8 @@
 // the name, or a group cannot be given, happen exactly when it must.
 // From HRCloud3 v1.0.3 it makes users' keys, wraps them under passwords, recovery keys & sign ins, writes recovery keys as text & reads
 // them back, & encrypts files again under another key, & opens each with sodium alone, from what ABOUT_ENCRYPTION.txt says, as it opens files.
+// From HRCloud3 v1.1.0 it seals names, & opens each with sodium alone & a base32 reader of its own, as ABOUT_ENCRYPTION.txt describes a
+// sealed name, in Part 13.
 // It removes nothing itself. What the core removes is what it made, beneath the scratch folder.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -52,7 +54,8 @@ liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvaila
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
   'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'repairDataKeyAsRoot', 'settleDataKeyAsRoot', 'describeDataKey', 'userKeysAreAvailable',
   'reencryptFileStream', 'userKeyCost', 'makeUserKey', 'passwordWrapKey', 'wrapUserKey', 'unwrapUserKey', 'recoveryKeyText', 'makeRecoveryKey', 'readRecoveryKey', 'sealUserKey', 'openSealedUserKey',
-  'wrapKeyRing', 'openKeyRing'), array());
+  'wrapKeyRing', 'openKeyRing', 'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName',
+  'makeNameIvText'), array());
 liftFunctions($encryptionCoreFile, array('writeDataKeyAsRoot'), array('removeFileWithoutFollowing'));
 
 // Opens what the core wrote as ABOUT_ENCRYPTION.txt describes the format, with sodium & nothing of the core's. Gives back what the file holds,
@@ -727,6 +730,103 @@ list ($emptyMoved) = reencryptFileStream($emptyHandle, $emptyHeader, $emptyFileK
 if ($emptyMoved !== FALSE) $movingWrong[] = 'an empty file\'s only chunk';
 check('a file with a chunk changed, or more than its header says, is never encrypted again as though it were what was stored', count($movingWrong) === 0 && $longerMoved === FALSE
   && reencryptFileStream(memoryHandle($sourceBytes), array(), '', fopen('php://memory', 'w+b'), $firstUserKey, $firstUserId)[0] === FALSE, implode(' ', $movingWrong));
+
+// Part 13. Sealed names, from HRCloud3 v1.1.0. A name is ~, four letters naming the key that sealed it, & RFC 4648 base32, in lowest case &
+// without padding, of a seal of 16 bytes & the name padded to a whole number of 16 bytes, hidden. Each is opened here with sodium alone &
+// a base32 reader of this suite's own, as ABOUT_ENCRYPTION.txt describes one, so a fault the core's sealing & opening share is still caught.
+// Reads base32 as RFC 4648 writes it, a letter at a time as five bits written out, & hands back the bytes, or NULL where a letter is not one.
+function base32Independently($letters) {
+  $bits = '';
+  for ($letterIndex = 0; $letterIndex < strlen($letters); $letterIndex++) {
+    $letterValue = strpos('abcdefghijklmnopqrstuvwxyz234567', $letters[$letterIndex]);
+    if ($letterValue === FALSE) return NULL;
+    $bits .= str_pad(decbin($letterValue), 5, '0', STR_PAD_LEFT); }
+  $bytes = '';
+  for ($bitIndex = 0; $bitIndex + 8 <= strlen($bits); $bitIndex += 8) $bytes .= chr(bindec(substr($bits, $bitIndex, 8)));
+  return $bytes; }
+// Opens a sealed name with sodium alone: the seal is BLAKE2b of the folder's IV & the padded name, keyed by a key derived from the key for
+// purpose 1 with the context HRPnames, & the padded name is hidden with XChaCha20 under one derived for purpose 2, from a nonce that is
+// BLAKE2b of the seal, 24 bytes long. Hands back the name, or NULL where it does not open.
+function openNameIndependently($diskName, $sealKey, $folderIv) {
+  if (preg_match('/^~[a-z2-7]{4}([a-z2-7]+)$/D', $diskName, $nameMatch) !== 1) return NULL;
+  $sealedBytes = base32Independently($nameMatch[1]);
+  if (!is_string($sealedBytes) or strlen($sealedBytes) < 32 or (strlen($sealedBytes) - 16) % 16 !== 0) return NULL;
+  $nameSeal = substr($sealedBytes, 0, 16);
+  $paddedName = sodium_crypto_stream_xchacha20_xor(substr($sealedBytes, 16), sodium_crypto_generichash($nameSeal, '', 24), sodium_crypto_kdf_derive_from_key(32, 2, 'HRPnames', $sealKey));
+  if (!hash_equals($nameSeal, sodium_crypto_generichash($folderIv.$paddedName, sodium_crypto_kdf_derive_from_key(32, 1, 'HRPnames', $sealKey), 16))) return NULL;
+  $padBytes = ord(substr($paddedName, -1));
+  return ($padBytes >= 1 && $padBytes <= 16 && substr($paddedName, -$padBytes) === str_repeat(chr($padBytes), $padBytes)) ? substr($paddedName, 0, -$padBytes) : NULL; }
+
+check('this PHP seals names, & a sealed name is written in the form ABOUT_ENCRYPTION.txt gives it', nameSealingIsAvailable() === TRUE && nameFormat() === array('Prefix' => '~', 'TagChars' => 4,
+  'SivBytes' => 16, 'BlockBytes' => 16, 'MaxBytes' => 127, 'IvBytes' => 16, 'Alphabet' => 'abcdefghijklmnopqrstuvwxyz234567', 'Context' => 'HRPnames'));
+$vectorsWrong = array();
+foreach (array('' => '', 'f' => 'my', 'fo' => 'mzxq', 'foo' => 'mzxw6', 'foob' => 'mzxw6yq', 'fooba' => 'mzxw6ytb', 'foobar' => 'mzxw6ytboi') as $vectorBytes => $vectorText) {
+  if (encodeNameText((string)$vectorBytes) !== $vectorText) $vectorsWrong[] = 'wrote '.$vectorBytes;
+  if ($vectorText !== '' && decodeNameText($vectorText) !== array(TRUE, (string)$vectorBytes)) $vectorsWrong[] = 'read '.$vectorText; }
+for ($roundTrip = 0; $roundTrip < 300; $roundTrip++) {
+  $tripBytes = random_bytes(random_int(1, 160));
+  if (decodeNameText(encodeNameText($tripBytes)) !== array(TRUE, $tripBytes) or base32Independently(encodeNameText($tripBytes)) !== $tripBytes) $vectorsWrong[] = 'round trip '.bin2hex($tripBytes); }
+check('names are written in RFC 4648 base32 in lowest case without padding, as its own examples say, & read back whole, & this suite reads them the same way', $vectorsWrong === array(),
+  implode(' ', $vectorsWrong));
+check('only what the core would write is read, so no two spellings hold the same bytes: no capital, no letter outside the alphabet, nothing left over that is not zero & nothing empty',
+  decodeNameText('MY')[0] === FALSE && decodeNameText('m1')[0] === FALSE && decodeNameText('mz')[0] === FALSE && decodeNameText('m')[0] === FALSE && decodeNameText('')[0] === FALSE
+  && decodeNameText('my=')[0] === FALSE && decodeNameText('mzxw6ytbo')[0] === FALSE);
+$nameDataKey = random_bytes(32);
+$nameDataId = dataKeyId($nameDataKey);
+$nameOtherKey = random_bytes(32);
+$nameOtherId = dataKeyId($nameOtherKey);
+list ($nameKeyMade, $dataNameKey) = makeNameKey($nameDataKey, $nameDataId);
+list ($otherKeyMade, $otherNameKey) = makeNameKey($nameOtherKey, $nameOtherId);
+check('a name key is made from a key & its identifier, & neither of its halves is the key, & its letters are the first twenty bits of the identifier', $nameKeyMade === TRUE && $otherKeyMade === TRUE
+  && $dataNameKey['Tag'] === substr(encodeNameText(hex2bin(substr($nameDataId, 0, 6))), 0, 4) && $dataNameKey['Tag'] === nameKeyTag($nameDataId) && strlen($dataNameKey['Mac']) === 32
+  && strlen($dataNameKey['Enc']) === 32 && $dataNameKey['Mac'] !== $nameDataKey && $dataNameKey['Enc'] !== $nameDataKey && $dataNameKey['Mac'] !== $dataNameKey['Enc']
+  && makeNameKey(random_bytes(31), $nameDataId)[0] === FALSE && makeNameKey($nameDataKey, 'not an identifier')[0] === FALSE && nameKeyTag('0123456789ABCDEF') === '');
+$nameIv = random_bytes(16);
+$otherIv = random_bytes(16);
+$namesWrong = array();
+foreach (array('a', 'report.pdf', str_repeat('x', 15), str_repeat('y', 16), str_repeat('z', 127), "\u{00DC}n\u{00EF}c\u{00F6}d\u{00E9} \u{540D}\u{524D}.txt", '~'.str_repeat('a', 56), ' leading space', 'a.b.c') as $plainName) {
+  $sealedName = sealName($dataNameKey, $nameIv, $plainName);
+  if (openNameIndependently($sealedName, $nameDataKey, $nameIv) !== $plainName) $namesWrong[] = 'sodium opens '.$plainName;
+  if (openSealedName(array($nameOtherId => $otherNameKey, $nameDataId => $dataNameKey), $nameIv, $sealedName) !== array(TRUE, $plainName, $nameDataId)) $namesWrong[] = 'core opens '.$plainName;
+  if (strlen($sealedName) !== 1 + 4 + intdiv((16 + 16 * (intdiv(strlen($plainName), 16) + 1)) * 8 + 4, 5)) $namesWrong[] = 'length of '.$plainName;
+  if (sealName($dataNameKey, $nameIv, $plainName) !== $sealedName or sealName($dataNameKey, $otherIv, $plainName) === $sealedName or sealName($otherNameKey, $nameIv, $plainName) === $sealedName) $namesWrong[] = 'sameness of '.$plainName;
+  if (sealedNameTag($sealedName) !== $dataNameKey['Tag'] or strpos($sealedName, '~'.$dataNameKey['Tag']) !== 0) $namesWrong[] = 'letters of '.$plainName;
+  if (openSealedName(array($nameDataId => $dataNameKey), $otherIv, $sealedName)[0] !== FALSE or openSealedName(array($nameOtherId => $otherNameKey), $nameIv, $sealedName)[0] !== FALSE) $namesWrong[] = 'wrong opening of '.$plainName;
+  for ($letterIndex = 5; $letterIndex < strlen($sealedName); $letterIndex += 7) {
+    $changedName = substr_replace($sealedName, ($sealedName[$letterIndex] === 'a') ? 'b' : 'a', $letterIndex, 1);
+    if (openSealedName(array($nameDataId => $dataNameKey), $nameIv, $changedName)[0] !== FALSE) $namesWrong[] = 'changed letter '.$letterIndex.' of '.$plainName; } }
+check('a name is sealed under its folder\'s IV, opened by its key alone & by sodium alone, the same way each time, another way in another folder or by another key, & never opened changed',
+  $namesWrong === array(), implode(' | ', $namesWrong));
+check('a sealed name is as long as its name rounded up to 16 bytes says, so the longest is 236 letters, & a name of more than 127 bytes, or none, is never sealed',
+  strlen(sealName($dataNameKey, $nameIv, 'n')) === 57 && strlen(sealName($dataNameKey, $nameIv, str_repeat('n', 16))) === 82 && strlen(sealName($dataNameKey, $nameIv, str_repeat('n', 32))) === 108
+  && strlen(sealName($dataNameKey, $nameIv, str_repeat('n', 127))) === 236 && sealName($dataNameKey, $nameIv, str_repeat('n', 128)) === '' && sealName($dataNameKey, $nameIv, '') === ''
+  && sealName($dataNameKey, random_bytes(15), 'n') === '' && sealName(array('Tag' => 'aaaa'), $nameIv, 'n') === '');
+check('only a name written as one is sealed is taken for one, by its form alone, so a name a user gave a file is never opened as something else',
+  sealedNameTag('report.pdf') === '' && sealedNameTag('~abcd') === '' && sealedNameTag('~'.str_repeat('a', 56)) === 'aaaa' && sealedNameTag('~'.str_repeat('a', 55)) === ''
+  && sealedNameTag('~'.str_repeat('a', 57)) === '' && sealedNameTag('~'.str_repeat('A', 56)) === '' && sealedNameTag('~'.str_repeat('a', 237)) === '' && sealedNameTag('~aaaa'.str_repeat('1', 52)) === ''
+  && openSealedName(array($nameDataId => $dataNameKey), $nameIv, '~'.$dataNameKey['Tag'].str_repeat('a', 52))[0] === FALSE);
+// A name of nothing, which sealName() never writes, sealed here with sodium alone as one would be, a block of padding & nothing else.
+$emptyPadded = str_repeat(chr(16), 16);
+$emptySeal = sodium_crypto_generichash($nameIv.$emptyPadded, sodium_crypto_kdf_derive_from_key(32, 1, 'HRPnames', $nameDataKey), 16);
+$emptyHidden = sodium_crypto_stream_xchacha20_xor($emptyPadded, sodium_crypto_generichash($emptySeal, '', 24), sodium_crypto_kdf_derive_from_key(32, 2, 'HRPnames', $nameDataKey));
+$emptySealed = '~'.$dataNameKey['Tag'].encodeNameText($emptySeal.$emptyHidden);
+check('a name of nothing, which the core never seals, sealed here with sodium alone, is taken for a sealed name by its form, & never opened',
+  sealedNameTag($emptySealed) === $dataNameKey['Tag'] && openNameIndependently($emptySealed, $nameDataKey, $nameIv) === '' && openSealedName(array($nameDataId => $dataNameKey), $nameIv, $emptySealed)[0] === FALSE);
+$digitId = '';
+$digitKey = '';
+for ($digitTries = 0; $digitTries < 200000 && preg_match('/^[1-9][0-9]{15}$/D', $digitId) !== 1; $digitTries++) { $digitKey = random_bytes(32); $digitId = dataKeyId($digitKey); }
+list ($digitMade, $digitNameKey) = makeNameKey($digitKey, $digitId);
+$digitKeys = array();
+$digitKeys[$digitId] = $digitNameKey;
+$digitSealed = sealName($digitNameKey, $nameIv, 'kept by a key named in digits');
+check('a key whose identifier is only digits, which PHP keeps as a whole number where it names an array\'s key, opens what it sealed & is named as text',
+  preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $digitMade === TRUE && is_int(array_key_first($digitKeys)) && openSealedName($digitKeys, $nameIv, $digitSealed) === array(TRUE, 'kept by a key named in digits', $digitId)
+  && nameKeyTag((int)$digitId) === nameKeyTag($digitId), $digitId);
+$firstIvText = makeNameIvText();
+check('a folder\'s IV is a line of its own, IV & sixteen random bytes as hexadecimal, & no two are the same', preg_match('/\AIV [a-f0-9]{32}\n\z/', $firstIvText) === 1 && makeNameIvText() !== $firstIvText);
+shredEncryptionBytes($dataNameKey['Mac']);
+shredEncryptionBytes($dataNameKey['Enc']);
+check('a name key is shredded as any key is, & each half is left holding nothing', $dataNameKey['Mac'] === NULL && $dataNameKey['Enc'] === NULL);
 
 check('nothing was ever logged as an error by the core', count(preg_grep('/^ERROR!!! /', $TestLog)) === 0, implode("\n", $TestLog));
 

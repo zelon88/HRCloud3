@@ -56,6 +56,9 @@ $AuthenticationCoreVersion = 'v5.0.0ur';
 // / A key lives at least ten seconds & is exchanged at least twice in its life, & the grace for the key before it is a third of its life.
 // / RecoveryKeys is offered, required or forbidden, from HRCloud3 v1.0.4, as readRecoveryKeySetting() reads it, so reading the settings
 // / logs nothing.
+// / TermsFile & PrivacyFile name the text files holding this server's terms of service & privacy policy, from HRCloud3 v1.1.0, & are empty
+// / where none is offered. RequireAgreement says whether a user must agree to them, & AgreeAgain whether they agree again once either
+// / changes, as agreementDocuments() reads them.
 function authenticationSettings() {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -84,6 +87,10 @@ function authenticationSettings() {
     'UnconfirmedLifetime' => max(600, (int)applicationSetting('UnconfirmedAccountLifetime', 86400)),
     'RecoveryLifetime' => max(300, (int)applicationSetting('RecoveryCodeLifetime', 1800)),
     'RecoveryKeys' => $recoveryPolicy,
+    'TermsFile' => is_string(applicationSetting('TermsOfServiceFile', '')) ? trim((string)applicationSetting('TermsOfServiceFile', '')) : '',
+    'PrivacyFile' => is_string(applicationSetting('PrivacyPolicyFile', '')) ? trim((string)applicationSetting('PrivacyPolicyFile', '')) : '',
+    'RequireAgreement' => (applicationSetting('RequireAgreement', FALSE) === TRUE),
+    'AgreeAgain' => (applicationSetting('RequireAgreementAgain', TRUE) !== FALSE),
     'AccountLoc' => rtrim((string)applicationSetting('AccountLocation', ''), DIRECTORY_SEPARATOR),
     'UserLoc' => rtrim((string)applicationSetting('UserLocation', ''), DIRECTORY_SEPARATOR),
     'Title' => (string)applicationSetting('ApplicationTitle', engineApplicationName()),
@@ -104,6 +111,8 @@ function authenticationSettings() {
 // / logged or shown. sanitize() removes characters, & two different passwords it reduced to one would both open the account.
 // / A recovery key, from HRCloud3 v1.0.3, is a secret as a password is, & is checked the same way. It is letters, digits, dashes &
 // / spaces, as readRecoveryKey() reads it, & is never written, logged or shown.
+// / An agreement, from HRCloud3 v1.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
+// / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from HRCloud3 v1.1.0, which shows one of them.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -126,8 +135,9 @@ function authenticationInput($fieldName, $fieldKind) {
         else if ($fieldKind === 'code' && preg_match('/^[A-HJ-NP-Z2-9]{10}$/', strtoupper($cleanValue)) === 1) list ($InputValue, $InputIsUsable) = array(strtoupper($cleanValue), TRUE);
         else if ($fieldKind === 'key' && preg_match('/^[a-f0-9]{96}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
+        else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $rawValue, $cleanValue, $valueWasCleaned, $fieldName, $fieldKind);
   return array($InputValue, $InputIsUsable); }
@@ -750,20 +760,24 @@ function sendAccountCode($accountRecord, $codePurpose, $accountCode, $codeLifeti
 // / A username another account holds is said to be taken, because the user must choose another. An address is never said to be in use,
 // / because an address may hold several accounts, so registering tells nobody whether an address is known.
 // / The account is made exclusively, so two requests for one username cannot both have it.
+// / From HRCloud3 v1.1.0 a visitor agrees to the terms of service & the privacy policy as they register, where --Require Agreement--
+// / says they must, as judgeAgreement() reads from the request, & the account keeps what they agreed to from the moment it is made.
 function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $RegistrationOutcome = 'unavailable';
-  $authenticationSettings = $accountRecord = $existingRecord = array();
-  $attemptIsAllowed = $saltIsReady = $accountWasMade = $codeWasKept = $codeWasSent = $accountExists = FALSE;
-  $accountsSalt = $accountName = $accountPath = $passwordHash = $passwordScheme = $accountCode = $existingName = $existingPath = '';
+  $authenticationSettings = $accountRecord = $existingRecord = $agreementRecord = array();
+  $attemptIsAllowed = $saltIsReady = $accountWasMade = $codeWasKept = $codeWasSent = $accountExists = $agreementIsNeeded = $agreementIsGiven = FALSE;
+  $accountsSalt = $accountName = $accountPath = $passwordHash = $passwordScheme = $accountCode = $existingName = $existingPath = $agreementOutcome = '';
   $failuresCounted = 0;
   $authenticationSettings = authenticationSettings();
   list ($attemptIsAllowed, $failuresCounted) = attemptIsAllowed('register', requestAddress());
   list ($saltIsReady, $accountsSalt) = accountsSalt();
+  list ($agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $agreementRecord) = judgeAgreement(array());
   if (!$authenticationSettings['AllowRegistration']) $RegistrationOutcome = 'registration-closed';
   else if (!$attemptIsAllowed) $RegistrationOutcome = 'too-many';
   else if (mb_strlen((string)$accountPassword, 'UTF-8') < $authenticationSettings['MinimumPasswordLength']) $RegistrationOutcome = 'password-short';
+  else if ($agreementOutcome !== '') $RegistrationOutcome = $agreementOutcome;
   else if ($saltIsReady) {
     recordFailedAttempt('register', requestAddress());
     $accountName = accountRecordName($accountsSalt, 'account', $accountUsername);
@@ -772,6 +786,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
     $accountRecord = array('Username' => (string)$accountUsername, 'Email' => (string)$emailAddress, 'PasswordHash' => $passwordHash, 'PasswordScheme' => $passwordScheme,
       'Role' => 'user', 'Confirmed' => !$authenticationSettings['RequireConfirmation'], 'Disabled' => FALSE, 'Created' => time(), 'LastSignIn' => 0,
       'Folder' => bin2hex(random_bytes(9)), 'Generation' => 1);
+    if ($agreementIsGiven) $accountRecord['Agreed'] = $agreementRecord;
     if ($accountPath !== '' && $passwordHash !== '') $accountWasMade = createAuthenticationRecord($accountPath, $accountRecord);
     list ($accountExists, $existingRecord, $existingName, $existingPath) = accountByUsername($accountUsername);
     if (!$accountWasMade) $RegistrationOutcome = $accountExists ? 'username-taken' : 'unavailable';
@@ -783,7 +798,7 @@ function registerAccount($accountUsername, $emailAddress, $accountPassword) {
     if ($accountWasMade) logEntry('An account was registered for '.$accountUsername.'. Outcome: '.$RegistrationOutcome.'.'); }
   if ($RegistrationOutcome === 'unavailable') warningEntry('An account could not be registered for '.(string)$accountUsername.', because the accounts folder could not be written.');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $failuresCounted, $accountUsername, $emailAddress, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $accountRecord, $existingRecord, $agreementRecord, $attemptIsAllowed, $saltIsReady, $accountWasMade, $codeWasKept, $codeWasSent, $accountExists, $agreementIsNeeded, $agreementIsGiven, $accountsSalt, $accountName, $accountPath, $passwordHash, $passwordScheme, $accountCode, $existingName, $existingPath, $agreementOutcome, $failuresCounted, $accountUsername, $emailAddress, $accountPassword);
   return $RegistrationOutcome; }
 // / -----------------------------------------------------------------------------------
 
@@ -1025,6 +1040,180 @@ function describeRecoveryKeys() {
   // / $RowText is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $recoveryPolicy, $settingIsValid);
   return $RowText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read one document a user may be asked to agree to, from HRCloud3 v1.1.0.
+// / Accepts the path an administrator named. Returns whether it was read, its text & its hash, in that order.
+// / A document is a regular file, never a link, of 1 byte to 256 KiB of UTF-8 text without a NUL. A byte order mark it opens with is
+// / dropped & each line ends as a page shows it, so its hash is the SHA-256 of exactly the text a user is shown.
+// / The file is judged by the handle it was opened with, so it cannot be swapped for a link or a larger file once it was judged.
+// / Nothing is logged here, because agreementDocuments() says what could not be read.
+function readAgreementDocument($documentPath) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $DocumentWasRead = FALSE;
+  $DocumentText = $DocumentHash = '';
+  $documentHandle = NULL;
+  $documentBytes = '';
+  $documentStatus = array();
+  clearstatcache();
+  if (is_string($documentPath) && $documentPath !== '' && strpos($documentPath, "\0") === FALSE && is_file($documentPath) && !is_link($documentPath) && is_readable($documentPath)) $documentHandle = @fopen($documentPath, 'rb');
+  if (is_resource($documentHandle)) {
+    $documentStatus = fstat($documentHandle);
+    if (is_array($documentStatus) && ((int)$documentStatus['mode'] & 0170000) === 0100000 && (int)$documentStatus['size'] <= 262144) $documentBytes = (string)stream_get_contents($documentHandle, 262145);
+    fclose($documentHandle); }
+  if (strncmp($documentBytes, "\xEF\xBB\xBF", 3) === 0) $documentBytes = (string)substr($documentBytes, 3);
+  $documentBytes = str_replace(array("\r\n", "\r"), "\n", $documentBytes);
+  if (trim($documentBytes) !== '' && strlen($documentBytes) <= 262144 && mb_check_encoding($documentBytes, 'UTF-8') && strpos($documentBytes, "\0") === FALSE) list ($DocumentWasRead, $DocumentText, $DocumentHash) = array(TRUE, $documentBytes, hash('sha256', $documentBytes));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $DocumentWasRead, $DocumentText & $DocumentHash are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $documentHandle, $documentBytes, $documentStatus, $documentPath);
+  return array($DocumentWasRead, $DocumentText, $DocumentHash); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the documents a user may be asked to agree to, this server's terms of service & its privacy policy, from HRCloud3 v1.1.0.
+// / Accepts nothing. Returns each document, the hash of what a user agrees to & whether every document an administrator named could be
+// / read, in that order.
+// / Each document is keyed terms or privacy, & says whether it is Offered, & its Text & its Hash where it is.
+// / A document is offered only where accounts are on & --Terms Of Service File-- or --Privacy Policy File-- names one readAgreementDocument()
+// / can read. One that cannot be read is not offered, so nobody is asked to agree to what they cannot be shown, & is a warning once in a
+// / process for each document. A user who agreed while it could not be read agrees to it as they next sign in once it can, because what
+// / they agreed to did not hold it.
+// / The hash of what a user agrees to is the SHA-256 of both documents' hashes, & is empty where neither is offered.
+function agreementDocuments() {
+  // / Set variables.
+  global $AgreementDocumentsWereWarned, $EnableMemoryProtection;
+  $AgreementDocuments = array('terms' => array('Offered' => FALSE, 'Text' => '', 'Hash' => ''), 'privacy' => array('Offered' => FALSE, 'Text' => '', 'Hash' => ''));
+  $AgreementHash = '';
+  $DocumentsAreWhole = TRUE;
+  $authenticationSettings = $documentSettings = array();
+  $documentKind = $documentSetting = $documentPath = $documentText = $documentHash = '';
+  $documentWasRead = FALSE;
+  if (!isset($AgreementDocumentsWereWarned) or !is_array($AgreementDocumentsWereWarned)) $AgreementDocumentsWereWarned = array();
+  $authenticationSettings = authenticationSettings();
+  $documentSettings = array('terms' => array('TermsFile', 'The terms of service --Terms Of Service File-- names'), 'privacy' => array('PrivacyFile', 'The privacy policy --Privacy Policy File-- names'));
+  foreach ($documentSettings as $documentKind => $documentSetting) {
+    redeclare($documentPath, (string)$authenticationSettings[$documentSetting[0]]);
+    redeclare($documentWasRead, FALSE);
+    if ($authenticationSettings['Enabled'] && $documentPath !== '') {
+      list ($documentWasRead, $documentText, $documentHash) = readAgreementDocument($documentPath);
+      if ($documentWasRead) $AgreementDocuments[$documentKind] = array('Offered' => TRUE, 'Text' => $documentText, 'Hash' => $documentHash);
+      else $DocumentsAreWhole = FALSE;
+      if (!$documentWasRead && !isset($AgreementDocumentsWereWarned[$documentKind])) {
+        $AgreementDocumentsWereWarned[$documentKind] = TRUE;
+        warningEntry($documentSetting[1].', at '.printableText($documentPath, TRUE).', is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read, so it is not offered, & nobody is asked to agree to it until it can be read.'); } } }
+  if ($AgreementDocuments['terms']['Offered'] or $AgreementDocuments['privacy']['Offered']) $AgreementHash = hash('sha256', 'terms:'.$AgreementDocuments['terms']['Hash'].'|privacy:'.$AgreementDocuments['privacy']['Hash']);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AgreementDocuments, $AgreementHash & $DocumentsAreWhole are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $documentSettings, $documentKind, $documentSetting, $documentPath, $documentText, $documentHash, $documentWasRead);
+  return array($AgreementDocuments, $AgreementHash, $DocumentsAreWhole); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to judge whether a user must agree to this server's terms of service & privacy policy, & whether they did, from HRCloud3 v1.1.0.
+// / Accepts the account, or an empty array for one being registered. Returns whether it must agree, whether the request agrees, the
+// / outcome a page is answered with where it must & does not, & what its record keeps once it does, in that order.
+// / An account must agree where --Require Agreement-- is TRUE & a document is offered it never agreed to, or, where
+// / --Require Agreement Again-- is TRUE, one that changed since it agreed. An account an administrator made has agreed to nothing.
+// / A request agrees by sending SignInAgreement, the hash of what its page showed, which the page has from $EnginePageState. One that
+// / sends none is answered agreement-needed. One that sends another is answered agreement-changed, because a document changed after
+// / its page was drawn, & a user never agrees to what they were not shown.
+// / The agreement is read from the request here, because only a correct password may learn that an account must agree, so the
+// / functions that call this keep the arguments they always took.
+// / The record keeps the hash of each document, empty for one not offered, & when they were agreed to, & never their text.
+function judgeAgreement($accountRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AgreementIsNeeded = $AgreementIsGiven = FALSE;
+  $AgreementOutcome = '';
+  $AgreementRecord = $authenticationSettings = $agreementDocuments = $agreedBefore = $agreementDocument = array();
+  $agreementHash = $sentHash = $documentKind = '';
+  $documentsAreWhole = $hashWasSent = FALSE;
+  $authenticationSettings = authenticationSettings();
+  if ($authenticationSettings['RequireAgreement']) list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+  $agreedBefore = (is_array($accountRecord) && isset($accountRecord['Agreed']) && is_array($accountRecord['Agreed'])) ? $accountRecord['Agreed'] : array();
+  if ($agreementHash !== '') foreach ($agreementDocuments as $documentKind => $agreementDocument) {
+    if ($agreementDocument['Offered'] && (!isset($agreedBefore[$documentKind]) or !is_string($agreedBefore[$documentKind]) or $agreedBefore[$documentKind] === '')) $AgreementIsNeeded = TRUE;
+    else if ($agreementDocument['Offered'] && $authenticationSettings['AgreeAgain'] && !hash_equals($agreementDocument['Hash'], (string)$agreedBefore[$documentKind])) $AgreementIsNeeded = TRUE; }
+  if ($AgreementIsNeeded) {
+    list ($sentHash, $hashWasSent) = authenticationInput('SignInAgreement', 'agreement');
+    $AgreementIsGiven = ($hashWasSent && hash_equals($agreementHash, $sentHash));
+    if ($AgreementIsGiven) $AgreementRecord = array('terms' => $agreementDocuments['terms']['Hash'], 'privacy' => $agreementDocuments['privacy']['Hash'], 'At' => time());
+    else $AgreementOutcome = $hashWasSent ? 'agreement-changed' : 'agreement-needed'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AgreementIsNeeded, $AgreementIsGiven, $AgreementOutcome & $AgreementRecord are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $agreementDocuments, $agreedBefore, $agreementDocument, $agreementHash, $sentHash, $documentKind, $documentsAreWhole, $hashWasSent, $accountRecord);
+  return array($AgreementIsNeeded, $AgreementIsGiven, $AgreementOutcome, $AgreementRecord); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether the web server account may read a document a user may be asked to agree to, for the report -v prints, from
+// / HRCloud3 v1.1.0.
+// / Accepts the path. Returns TRUE where it may.
+// / Root reads whatever it is handed, so where root asks, the document & every folder above it are judged by their owners, their groups &
+// / their modes, as the kernel's webServerCanReadSecretCopy() judges a copy of the install secret: the owner's bits for the web server
+// / account, the group's for its group, & the rest's for anybody else. Where the account or its group cannot be looked up, nothing can be
+// / judged, & it may. Any other account is the one that reads it, so its own is_readable() decides.
+function webAccountMayReadDocument($documentPath) {
+  // / Set variables.
+  global $RunningAsRoot, $EnableMemoryProtection;
+  $MayRead = FALSE;
+  $webAccountNumber = $webGroupNumber = -1;
+  $pathStatus = array();
+  $folderPath = '';
+  $neededBits = 0;
+  clearstatcache();
+  if ($RunningAsRoot !== TRUE) $MayRead = is_readable((string)$documentPath);
+  else {
+    if (function_exists('webServerAccountNumbers')) list ($webAccountNumber, $webGroupNumber) = webServerAccountNumbers();
+    $MayRead = ($webAccountNumber < 0 or $webGroupNumber < 0);
+    if (!$MayRead) {
+      $pathStatus = @stat((string)$documentPath);
+      $MayRead = (is_array($pathStatus) && ((int)$pathStatus['mode'] & ((int)$pathStatus['uid'] === $webAccountNumber ? 0400 : ((int)$pathStatus['gid'] === $webGroupNumber ? 0040 : 0004))) !== 0);
+      $folderPath = dirname((string)$documentPath);
+      while ($MayRead && $folderPath !== '' && $folderPath !== '.') {
+        redeclare($pathStatus, @stat($folderPath));
+        redeclare($neededBits, (is_array($pathStatus) && (int)$pathStatus['uid'] === $webAccountNumber) ? 0100 : ((is_array($pathStatus) && (int)$pathStatus['gid'] === $webGroupNumber) ? 0010 : 0001));
+        $MayRead = (is_array($pathStatus) && ((int)$pathStatus['mode'] & $neededBits) !== 0);
+        redeclare($folderPath, ($folderPath === DIRECTORY_SEPARATOR) ? '' : dirname($folderPath)); } } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $MayRead is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $webAccountNumber, $webGroupNumber, $pathStatus, $folderPath, $neededBits, $documentPath);
+  return $MayRead; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to describe the documents a user may be asked to agree to, for the report -v prints, from HRCloud3 v1.1.0.
+// / Accepts nothing. Returns the row's text & whether it failed, in that order.
+// / It names each document that is offered & each that is named & cannot be read, which fails the row, & whether a user must agree.
+// / Each is read as readAgreementDocument() reads it, & one the web server account may not read, as webAccountMayReadDocument() judges,
+// / cannot be read, because root reads what a page could not. Nothing is logged, because -v changes nothing.
+function describeAgreement() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $RowText = '';
+  $RowFailed = FALSE;
+  $authenticationSettings = $rowParts = $documentNames = array();
+  $documentKind = $documentText = $documentHash = '';
+  $documentWasRead = $documentIsOffered = FALSE;
+  $authenticationSettings = authenticationSettings();
+  foreach (array('terms' => array('TermsFile', 'terms of service'), 'privacy' => array('PrivacyFile', 'privacy policy')) as $documentKind => $documentNames) {
+    redeclare($documentWasRead, FALSE);
+    if ((string)$authenticationSettings[$documentNames[0]] !== '') list ($documentWasRead, $documentText, $documentHash) = readAgreementDocument((string)$authenticationSettings[$documentNames[0]]);
+    if ($documentWasRead && !webAccountMayReadDocument((string)$authenticationSettings[$documentNames[0]])) $documentWasRead = FALSE;
+    if ($documentWasRead) list ($rowParts[], $documentIsOffered) = array($documentNames[1].' offered', TRUE);
+    else if ((string)$authenticationSettings[$documentNames[0]] !== '') list ($rowParts[], $RowFailed) = array('the '.$documentNames[1].' cannot be read', TRUE); }
+  if (count($rowParts) > 0) $RowText = implode(', ', $rowParts);
+  if ($documentIsOffered && $authenticationSettings['RequireAgreement']) $RowText .= ', & a user must agree'.($authenticationSettings['AgreeAgain'] ? ' again once either changes' : ' once');
+  // / A row that failed begins with FAILED, as every row of the report does.
+  if ($RowText === '') $RowText = 'None offered';
+  else $RowText = $RowFailed ? 'FAILED, '.$RowText : ucfirst($RowText);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $RowText & $RowFailed are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $rowParts, $documentNames, $documentKind, $documentText, $documentHash, $documentWasRead, $documentIsOffered);
+  return array($RowText, $RowFailed); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -1670,20 +1859,24 @@ function startSignIn($accountName, $accountRecord) {
 // / Without the Email Core an account cannot be recovered, so every incorrect password is a warning, because its owner has no way back in but the administrator.
 // / From HRCloud3 v1.0.3 the account's encryption keys are opened with the password as it signs in, while the account is locked, &
 // / the sign in keeps them for the page that holds its key, as openAccountKeys() & keepSignInKeys() say.
+// / From HRCloud3 v1.1.0 an account that must agree to the terms of service & the privacy policy, as judgeAgreement() says, is answered
+// / agreement-needed or agreement-changed & is not signed in until the request agrees, which its record keeps while it is locked.
+// / What an account must agree to is worked out for every attempt, so a wrong password takes as long whether it must or not.
 function signInAccount($accountUsername, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
   $SignInOutcome = 'credentials-wrong';
   $SignInKey = '';
-  $accountRecord = $lockedRecord = $openKeys = $keysBefore = $keysAfter = array();
+  $accountRecord = $lockedRecord = $openKeys = $keysBefore = $keysAfter = $agreementRecord = array();
   $accountAllowed = $addressAllowed = $accountWasFound = $passwordIsCorrect = $signInWasStarted = $recordWasRead = $keysWereKept = FALSE;
-  $keysWereReadBefore = $keysWereReadAfter = $recoveryWasLetGo = $noticeWasSent = FALSE;
-  $accountName = $accountPath = $newHash = $newScheme = $keyId = $userKey = '';
+  $keysWereReadBefore = $keysWereReadAfter = $recoveryWasLetGo = $noticeWasSent = $agreementIsNeeded = $agreementIsGiven = FALSE;
+  $accountName = $accountPath = $newHash = $newScheme = $keyId = $userKey = $agreementOutcome = '';
   $accountHandle = NULL;
   $accountFailures = $addressFailures = 0;
   list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
   list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', ($accountName === '' ? 'unknown' : $accountName));
   list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
+  list ($agreementIsNeeded, $agreementIsGiven, $agreementOutcome, $agreementRecord) = judgeAgreement($accountWasFound ? $accountRecord : array());
   if ($accountName === '') $SignInOutcome = 'unavailable';
   else if (!$accountAllowed or !$addressAllowed) $SignInOutcome = 'too-many';
   else {
@@ -1695,6 +1888,7 @@ function signInAccount($accountUsername, $accountPassword) {
       else logEntry('An incorrect password was entered for '.(string)$accountUsername.'.'); }
     else if (empty($accountRecord['Confirmed'])) $SignInOutcome = 'unconfirmed';
     else if (!empty($accountRecord['Disabled'])) $SignInOutcome = 'disabled';
+    else if ($agreementOutcome !== '') $SignInOutcome = $agreementOutcome;
     else {
       list ($signInWasStarted, $SignInKey) = startSignIn($accountName, $accountRecord);
       $SignInOutcome = $signInWasStarted ? 'signed-in' : 'unavailable';
@@ -1706,6 +1900,8 @@ function signInAccount($accountUsername, $accountPassword) {
       if ($recordWasRead) {
         $lockedRecord['LastSignIn'] = time();
         if ($newHash !== '') list ($lockedRecord['PasswordHash'], $lockedRecord['PasswordScheme']) = array($newHash, $newScheme);
+        // / What the account agreed to as it signed in, from HRCloud3 v1.1.0.
+        if ($signInWasStarted && $agreementIsGiven) $lockedRecord['Agreed'] = $agreementRecord;
         // / The account's keys are opened with the password while the account is locked, from HRCloud3 v1.0.3, & the sign in keeps them.
         // / Where recovery keys are forbidden, from HRCloud3 v1.0.4, whether one is held is read first, so its address is told it was
         // / let go.
@@ -1719,8 +1915,9 @@ function signInAccount($accountUsername, $accountPassword) {
       if (count($openKeys) > 0) $keysWereKept = keepSignInKeys($SignInKey, $openKeys);
       if (count($openKeys) > 0 && !$keysWereKept) warningEntry('The sign in of '.(string)$accountUsername.' could not keep their encryption keys, so what they keep at the user level cannot be read or written until they sign in again.');
       foreach ($openKeys as $keyId => $userKey) shredEncryptionBytes($openKeys[$keyId]);
+      if ($agreementIsGiven && $recordWasRead) logEntry('The account '.(string)$accountUsername.' agreed to this server\'s terms of service & privacy policy.');
       logEntry('The account '.(string)$accountUsername.' signed in.'); } }
-  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent);
+  purgeSensitiveMemory($EnableMemoryProtection, $openKeys, $keysWereKept, $keyId, $userKey, $keysBefore, $keysAfter, $keysWereReadBefore, $keysWereReadAfter, $recoveryWasLetGo, $noticeWasSent, $agreementRecord, $agreementIsNeeded, $agreementIsGiven, $agreementOutcome);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $accountAllowed, $addressAllowed, $accountWasFound, $passwordIsCorrect, $signInWasStarted, $recordWasRead, $accountName, $accountPath, $newHash, $newScheme, $accountHandle, $accountFailures, $addressFailures, $accountUsername, $accountPassword);
   return array($SignInOutcome, $SignInKey); }
@@ -2121,11 +2318,15 @@ function accountFolderPath($accountRecord) {
 // / from HRCloud3 v1.0.3. Each takes the page's key & the password, & the reply to recovery-make carries the recovery key, this once.
 // / Each answers recovery-forbidden where --Recovery Keys-- forbids them, from HRCloud3 v1.0.4, whatever else it was sent.
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
+// / A reply answering agreement-needed or agreement-changed, from HRCloud3 v1.1.0, carries the hash of what its user would agree to as
+// / Agreement, so a page that was drawn before a document changed sends what it shows now.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AuthenticationReply = array();
-  $authenticationSettings = array();
+  $authenticationSettings = $agreementDocuments = array();
+  $agreementHash = '';
+  $documentsAreWhole = FALSE;
   $actionOutcome = $signInKey = $recoveryText = $typedRecovery = '';
   $accountUsername = $emailAddress = $accountPassword = $accountCode = $presentedKey = $fileLifetime = $newPassword = '';
   $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = FALSE;
@@ -2204,7 +2405,9 @@ function answerAuthenticationAction($authenticationAction) {
   // / A recovery key is handed to the page that made it this once, from HRCloud3 v1.0.3, & to nothing else, ever.
   if ($actionOutcome === 'recovery-made' && $recoveryText !== '') $AuthenticationReply['RecoveryKey'] = $recoveryText;
   if ($actionOutcome === 'recovery-unlocked') $AuthenticationReply['Unlocked'] = (int)$keysUnlocked;
-  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked);
+  if ($actionOutcome === 'agreement-needed' or $actionOutcome === 'agreement-changed') list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+  if ($agreementHash !== '') $AuthenticationReply['Agreement'] = $agreementHash;
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $actionOutcome, $signInKey, $accountUsername, $emailAddress, $accountPassword, $accountCode, $presentedKey, $fileLifetime, $newPassword, $usernameIsUsable, $addressIsUsable, $passwordIsUsable, $codeIsUsable, $keyIsUsable, $lifetimeIsUsable, $newPasswordIsUsable, $outcomeIsJudged, $changeWasTried, $authenticationAction);
   return $AuthenticationReply; }
@@ -2265,10 +2468,17 @@ function sendOpenerPolicy() {
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
 // / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why.
+// / It holds Agreement, from HRCloud3 v1.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
+// / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
+// / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
+// / Document, which is the one document asked for & its text where it is offered.
 function adoptAuthenticationIdentity() {
   // / Set variables.
   global $RunningFromCLI, $CurrentUser, $ApacheUser, $SignedInAccount, $SignedInFolder, $EnginePageState, $EnableMemoryProtection;
   $EngineAnswer = '';
+  $agreementDocuments = array();
+  $agreementHash = '';
+  $documentsAreWhole = FALSE;
   $authenticationSettings = $authenticationReply = $accountRecord = $keyRecord = $keyIds = $lockedIds = array();
   $authenticationAction = $presentedKey = $requestedPage = $accountName = $signInId = $folderPath = $emailReason = '';
   $actionIsUsable = $keyIsUsable = $pageIsUsable = $keyIsValid = $folderIsReady = $saltIsReady = $accountsAreAvailable = $emailIsAvailable = $keysWereRead = FALSE;
@@ -2282,7 +2492,8 @@ function adoptAuthenticationIdentity() {
     'EmailAvailable' => (emailCoreIsLoaded() && $emailIsAvailable), 'MinimumPasswordLength' => $authenticationSettings['MinimumPasswordLength'],
     'KeyLifetime' => $authenticationSettings['KeyLifetime'], 'ExchangeInterval' => $authenticationSettings['ExchangeInterval'],
     'FileLifetimes' => accountFileLifetimes(), 'FileLifetime' => 0, 'Address' => '', 'UserKeys' => FALSE, 'HasRecoveryKey' => FALSE, 'LockedKeys' => 0,
-    'RecoveryKeys' => $authenticationSettings['RecoveryKeys']);
+    'RecoveryKeys' => $authenticationSettings['RecoveryKeys'], 'Agreement' => array('Terms' => FALSE, 'Privacy' => FALSE, 'Required' => FALSE, 'Hash' => ''),
+    'Document' => array('Kind' => '', 'Offered' => FALSE, 'Text' => ''));
   if ($authenticationSettings['Enabled'] && !$RunningFromCLI && (string)$CurrentUser === (string)$ApacheUser) {
     if (!sendOpenerPolicy()) warningEntry('This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers. A page of another site could reach the key a signed in tab holds.');
     list ($saltIsReady, $accountsSalt) = accountsSalt();
@@ -2295,6 +2506,10 @@ function adoptAuthenticationIdentity() {
       $authenticationReply = $accountsAreAvailable ? answerAuthenticationAction($authenticationAction) : array('Outcome' => 'unavailable', 'Key' => '', 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
       if (printAuthenticationReply($authenticationReply)) $EngineAnswer = 'answered'; }
     else {
+      // / The documents a user may be asked to agree to, from HRCloud3 v1.1.0.
+      list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
+      $EnginePageState['Agreement'] = array('Terms' => $agreementDocuments['terms']['Offered'], 'Privacy' => $agreementDocuments['privacy']['Offered'],
+        'Required' => ($authenticationSettings['RequireAgreement'] && $agreementHash !== ''), 'Hash' => $agreementHash);
       if ($accountsAreAvailable && $keyIsUsable) list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($presentedKey);
       if ($keyIsValid) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
       if ($keyIsValid && !$folderIsReady) errorEntry('The folder for the files of '.(string)($accountRecord['Username'] ?? '').' could not be made in '.$authenticationSettings['UserLoc'].', so they were not signed in!', 43001, FALSE);
@@ -2313,10 +2528,13 @@ function adoptAuthenticationIdentity() {
         $SignedInAccount['HasRecoveryKey'] = ($keysWereRead && (string)$keyRecord['Recovery'] !== '');
         $EnginePageState['UserKeys'] = (count($keyIds) > 0 or accountKeysAreOffered());
         list ($EnginePageState['HasRecoveryKey'], $EnginePageState['LockedKeys']) = array($SignedInAccount['HasRecoveryKey'], count($lockedIds)); }
-      if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
+      if ($actionIsUsable && $pageIsUsable && ($requestedPage === 'terms' or $requestedPage === 'privacy')) {
+        list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
+        $EnginePageState['Document'] = array('Kind' => $requestedPage, 'Offered' => $agreementDocuments[$requestedPage]['Offered'], 'Text' => $agreementDocuments[$requestedPage]['Text']); }
+      else if (!$EnginePageState['SignedIn'] && $actionIsUsable && $pageIsUsable) list ($EnginePageState['Page'], $EngineAnswer) = array($requestedPage, 'page');
       else if (!$EnginePageState['SignedIn'] && !$authenticationSettings['AllowAnonymous']) list ($EnginePageState['Page'], $EngineAnswer) = array('signin', 'page');
       if (!$accountsAreAvailable && !$authenticationSettings['AllowAnonymous']) errorEntry('A visitor must sign in & nobody can, because the accounts folder or the users folder is missing or cannot be written. Run -fp as root!', 43000, FALSE); } }
-  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead, $agreementDocuments, $agreementHash, $documentsAreWhole);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $authenticationReply, $accountRecord, $authenticationAction, $presentedKey, $requestedPage, $accountName, $signInId, $folderPath, $emailReason, $actionIsUsable, $keyIsUsable, $pageIsUsable, $keyIsValid, $folderIsReady, $saltIsReady, $accountsAreAvailable, $emailIsAvailable, $accountsSalt);
   return $EngineAnswer; }

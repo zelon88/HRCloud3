@@ -11,8 +11,10 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v0.9.9.
+// / v1.1.0.
 // / The end of every page. It starts the script library, & the sign in library where accounts are on, & closes what header.php opened.
+// / From v1.1.0 it draws a button for each of this server's terms of service & privacy policy the Engine offers, below every page. Each
+// / sends a form of its own, which opens the document in a new tab, & which a button on the sign in page sends as well, by its id.
 // / The footer is the one component every page shares, & each library must be running before the page sends anything.
 // / The page tells the sign in library only whether it is signed in, how often to trade its key & where to send it. The key is in the tab,
 // / & never in a page.
@@ -42,8 +44,30 @@ $footerHere = array(array('page', ($PageName === 'engine' ? (string)($PageData['
 $footerMessages = $TextOutcomes;
 $footerMessages['password-short'] = $TextOutcomes['password-short'].' '.(int)($footerState['MinimumPasswordLength'] ?? 12).'.';
 $footerFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+// / The documents the Engine offers, from v1.1.0, each by the id of its form, the page that shows it & its name.
+$footerAgreement = (isset($footerState['Agreement']) && is_array($footerState['Agreement'])) ? $footerState['Agreement'] : array();
+$footerDocuments = array();
+if (!empty($footerAgreement['Terms'])) $footerDocuments['hrc3DocumentTerms'] = array('terms', $TextTermsOfService);
+if (!empty($footerAgreement['Privacy'])) $footerDocuments['hrc3DocumentPrivacy'] = array('privacy', $TextPrivacyPolicy);
+$footerFormId = '';
+$footerDocument = array();
 // / -----------------------------------------------------------------------------------
 ?>
+    <?php if (count($footerDocuments) > 0) { ?>
+    <footer class='hrc3-footer'>
+      <nav class='hrc3-footer-nav' aria-label='<?php echo htmlspecialchars($TextDocumentsNavigation, ENT_QUOTES, 'UTF-8'); ?>'>
+        <?php foreach ($footerDocuments as $footerFormId => $footerDocument) { ?>
+        <form id='<?php echo $footerFormId; ?>' class='hrc3-footer-form' action='<?php echo htmlspecialchars($footerHome, ENT_QUOTES, 'UTF-8'); ?>' method='post' target='_blank'>
+          <input type='hidden' name='Token1' value='<?php echo htmlspecialchars((string)($PageData['Tokens']['Token1'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>'>
+          <input type='hidden' name='Token2' value='<?php echo htmlspecialchars((string)($PageData['Tokens']['Token2'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>'>
+          <input type='hidden' name='SignInAction' value='page'>
+          <input type='hidden' name='SignInPage' value='<?php echo $footerDocument[0]; ?>'>
+          <button type='submit' class='hrc3-link-button'><?php echo htmlspecialchars((string)$footerDocument[1], ENT_QUOTES, 'UTF-8'); ?><span class='hrc3-hidden-text'> <?php echo htmlspecialchars($TextOpensNewTab, ENT_QUOTES, 'UTF-8'); ?></span></button>
+        </form>
+        <?php } ?>
+      </nav>
+    </footer>
+    <?php } ?>
     <script>
       // / The page supplies values, & HRC3-Functions.js & HRC3-SignIn.js supply behavior.
       if (typeof HRC3 !== 'undefined' && typeof HRC3.start === 'function') {
@@ -63,6 +87,6 @@ $footerFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSO
 <?php
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
-$footerState = $footerChoices = $footerHome = $footerHere = $footerMessages = $footerFlags = NULL;
-unset($footerState, $footerChoices, $footerHome, $footerHere, $footerMessages, $footerFlags);
+$footerState = $footerChoices = $footerHome = $footerHere = $footerMessages = $footerFlags = $footerAgreement = $footerDocuments = $footerFormId = $footerDocument = NULL;
+unset($footerState, $footerChoices, $footerHome, $footerHere, $footerMessages, $footerFlags, $footerAgreement, $footerDocuments, $footerFormId, $footerDocument);
 ?>

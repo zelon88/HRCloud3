@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.4.
+// / v1.1.0.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,19 +37,20 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.0.4';
+$LanguageVersion = 'v1.1.0';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / What each page is called, in the title of the window.
-$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'files' => 'Files', 'settings' => 'Settings');
+$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'apps' => 'Apps', 'files' => 'Files', 'settings' => 'Settings');
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / The bar at the top of every page a signed in user sees.
 $TextMainNavigation = 'Main';
 $TextHome = 'Home';
+$TextApps = 'Apps';
 $TextFiles = 'Files';
 $TextSettings = 'Settings';
 $TextSignIn = 'Sign in';
@@ -58,10 +59,54 @@ $TextSignedInAs = 'Signed in as';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / The home page, which is the App Launcher.
+// / The Apps page, which is the App Launcher, from v1.1.0. It was the home page until then.
 $TextLauncherHeading = 'Apps';
-$TextWelcome = 'Welcome,';
 $TextNoApps = 'No apps are installed yet.';
+$TextAppsNote = 'Each app installed on this server will be a tile here.';
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / The home page, from v1.1.0, which welcomes a user & holds HRAI, the assistant, which answers what a user asks it in English.
+// / {page}, {library}, {query}, {count}, {used}, {quota}, {folder} & {name} are replaced by the page.
+$TextWelcome = 'Welcome,';
+$TextHomeHeading = 'Home';
+$TextAssistantHeading = 'HRAI';
+$TextAssistantIntro = 'Ask HRAI to open a page or a library, find a file by its name, make a folder, or say how much space you use.';
+$TextAssistantLabel = 'Ask HRAI';
+$TextAssistantPlaceholder = 'Find my tax return';
+$TextAssistantAsk = 'Ask';
+$TextAssistantConversation = 'Your conversation with HRAI';
+$TextAssistantYou = 'You';
+$TextAssistantName = 'HRAI';
+$TextAssistantSuggestionsLabel = 'Try asking';
+// / Each suggestion is sent as it is written when it is pressed, so none changes anything.
+$TextAssistantSuggestions = array('What can you do?', 'How much space am I using?', 'Find report', 'Open Files');
+$TextAssistantAbilities = array('Open a page: open Files, or open Settings.', 'Open a library: open Drive.', 'Find files by their names: find report.',
+  'Make a folder: make a folder called Projects in Drive.', 'Say how much space you use: how much space am I using?');
+$TextAssistantShowInFiles = 'Show in Files';
+$TextAssistantReplies = array(
+  'greeting' => 'Hello! What can I do for you?',
+  'help' => 'Here is what I can do:',
+  'unknown' => 'I do not know how to do that yet. Here is what I can do:',
+  'go' => 'Opening {page}.',
+  'library' => 'Opening the library {library}.',
+  'library-unknown' => 'You have no library called {library}.',
+  'found' => array('one' => 'I found {count} match for {query}:', 'other' => 'I found {count} matches for {query}:'),
+  'found-cut' => 'There may be more. Ask with more of the name to find fewer.',
+  'found-none' => 'I found nothing named like {query}.',
+  'space' => 'You are using {used} of the {quota} you may keep.',
+  'space-unlimited' => 'You are using {used}. This server sets no limit.',
+  'space-unknown' => 'I could not measure your files right now.',
+  'folder-made' => 'I made the folder {folder} in {library}.',
+  'folder-named' => 'What should the folder be called? Say, for example, make a folder called Projects in Drive.',
+  'folder-failed' => 'I could not make the folder {folder} in {library}.',
+  'signout' => 'Signing you out.',
+  'signed-out' => 'Sign in so I can reach your files.',
+  'no-storage' => 'This server keeps no files, so I cannot do that here.',
+  'query-invalid' => 'I cannot search for that. Leave out slashes, and keep it shorter.',
+  'request-invalid' => 'I could not read that. Ask in a sentence of up to 256 characters.',
+  'unavailable' => 'That could not be done right now. Please try again later.',
+  'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -120,6 +165,25 @@ $TextTrashKeeps = array('one' => 'What is deleted is kept here for {days} day, t
 $TextTrashKeepsForever = 'What is deleted is kept here until the trash is emptied.';
 $TextFolderCut = array('one' => 'This folder holds more than {count} item, so only the first is shown.', 'other' => 'This folder holds more than {count} items, so only the first {count} are shown.');
 $TextSizeUnits = array('B', 'KB', 'MB', 'GB', 'TB');
+// / Choosing several entries at once, & what each choice does to them, from v1.1.0.
+$TextSelectAll = 'Choose everything in this folder';
+$TextSelectEntry = 'Choose {name}';
+$TextSelectedCount = array('one' => '{count} chosen', 'other' => '{count} chosen');
+$TextOrganize = 'Organize';
+$TextClearSelection = 'Clear';
+$TextConfirmDeleteSelected = array('one' => 'Move {count} item to the trash?', 'other' => 'Move {count} items to the trash?');
+$TextMoveSelected = array('one' => 'Move {count} item', 'other' => 'Move {count} items');
+$TextMovedCount = array('one' => '{count} item was moved.', 'other' => '{count} items were moved.');
+$TextTrashedCount = array('one' => '{count} item was moved to the trash.', 'other' => '{count} items were moved to the trash.');
+$TextOrganizedCount = array('one' => '{count} item was put away.', 'other' => '{count} items were put away.');
+$TextPlacedCount = array('one' => '{count} was already where its rule says.', 'other' => '{count} were already where their rules say.');
+$TextNoRuleCount = array('one' => 'No rule matches {count}.', 'other' => 'No rule matches {count}.');
+$TextNotDoneCount = array('one' => '{count} could not be. {reason}', 'other' => '{count} could not be. {reason}');
+$TextNoRules = 'You have no rules yet. Add them in Settings, under Organize your files.';
+$TextWorking = array('one' => 'Working on {count} item.', 'other' => 'Working on {count} items.');
+// / A name sealed with a key of the user's that is locked, which is shown as it is on the disk, from v1.1.0.
+$TextSealedName = 'Hidden name';
+$TextSealedNote = 'This name is sealed with a key of yours that is locked, because your password was reset. Enter your recovery key in Settings to read it.';
 // / A file sealed with a key of the user's they cannot open, & the files a library at the user level seals with their key, from v1.0.3.
 $TextLocked = 'Locked';
 $TextLockedNote = 'This file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.';
@@ -157,6 +221,19 @@ $TextFileOutcomes = array(
   'locked' => 'That file is locked, because your password was reset. Enter your recovery key in Settings to unlock it.',
   'sign-in-again' => 'Sign out and sign in again to use the files your key encrypts.',
   'recovery-needed' => 'Make a recovery key in Settings first. This library encrypts your files with your own key, and this server keeps nothing encrypted with it until you have a recovery key.',
+  'name-long' => 'That name is too long for this library. A name here may be at most 127 bytes.',
+  'query-invalid' => 'That cannot be searched for. Leave out slashes, and keep it shorter.',
+  'found' => 'Found.',
+  'no-rule' => 'No rule matches that.',
+  'rule-missing' => 'The folder its rule names is not there any more. Fix the rule in Settings.',
+  'organized' => 'Put away.',
+  'placed' => 'That is already where its rule says.',
+  'rules-full' => 'You have as many rules as you may keep. Remove one first.',
+  'rule-invalid' => 'That rule cannot be used. Choose which files, a library and a folder.',
+  'rule-added' => 'The rule was added.',
+  'rule-removed' => 'The rule was removed.',
+  'smart-upload-set' => 'Saved.',
+  'no-rules' => 'You have no rules yet. Add them in Settings, under Organize your files.',
   'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------
 
@@ -184,6 +261,17 @@ $TextBackToSignIn = 'Back to sign in';
 $TextContinueWithout = 'Continue without signing in';
 $TextSigningInUnavailable = 'Signing in is unavailable on this server right now.';
 $TextNoEmail = 'This server cannot send email, so this cannot be done here. Contact the administrator.';
+// / This server's terms of service & privacy policy, & agreeing to them, from v1.1.0. The documents are the administrator's, & are
+// / shown as they are written.
+$TextTermsOfService = 'Terms of Service';
+$TextPrivacyPolicy = 'Privacy Policy';
+$TextDocumentsNavigation = 'About this server';
+$TextOpensNewTab = '(opens in a new tab)';
+$TextAgreementRegister = 'To create an account, read and agree to:';
+$TextAgreementSignIn = 'Before you sign in, read and agree to:';
+$TextAgreementCheck = 'I have read and agree to them.';
+$TextDocumentNone = 'This server does not offer this document.';
+$TextReturnTo = 'Return to {application}';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -224,6 +312,24 @@ $TextLockedForGood = 'Some of your files are locked for good, because your passw
 $TextLevelsHeading = 'How your files are kept';
 $TextLevelsNote = 'Choose how each library keeps the files in your own space. Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.';
 $TextLevelNames = array('none' => 'Not encrypted', 'install' => 'Encrypted with the server\'s key', 'user' => 'Encrypted with your own key');
+// / A user's rules for organizing files, & organizing what they upload, from v1.1.0.
+// / {what}, {where}, {extensions} & {library} are replaced by the page.
+$TextOrganizeHeading = 'Organize your files';
+$TextOrganizeNote = 'Rules put files away for you. The first rule that matches a file decides where it goes. In Files, choose some files and press Organize, or have each file put away as you upload it.';
+$TextRulesCaption = 'Your rules, in the order they are tried';
+$TextRulesEmpty = 'You have no rules yet.';
+$TextRuleKindLabel = 'Which files';
+$TextRuleKinds = array('images' => 'Images', 'documents' => 'Documents', 'audio' => 'Audio', 'video' => 'Video', 'archives' => 'Archives', 'extensions' => 'Files with these extensions');
+$TextRuleExtensionsLabel = 'Extensions';
+$TextRuleExtensionsNote = 'Separate them with commas, as in pdf, epub.';
+$TextRuleExtensionsWhat = 'Files ending in {extensions}';
+$TextRuleSentence = '{what} go to {where}';
+$TextRuleTop = 'the top of {library}';
+$TextRuleUnusable = 'Its folder is not there any more, so it is skipped.';
+$TextAddRule = 'Add the rule';
+$TextRemoveRule = 'Remove';
+$TextSmartUpload = 'Organize as I upload';
+$TextSmartUploadNote = 'Each file you upload goes where the first rule that matches it says. A file no rule matches stays where you upload it.';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -262,5 +368,7 @@ $TextOutcomes = array(
   'recovery-forbidden' => 'This server makes no recovery keys.',
   'level-set' => 'Saved.',
   'level-set-recovery' => 'Saved. Make a recovery key below before you add files to it, because this server requires one.',
-  'level-refused' => 'That level cannot be chosen for this library.');
+  'level-refused' => 'That level cannot be chosen for this library.',
+  'agreement-needed' => 'Read the documents below, and tick that you agree to them, to go on.',
+  'agreement-changed' => 'A document changed while you were reading it. Read it again, and tick that you agree to go on.');
 // / -----------------------------------------------------------------------------------

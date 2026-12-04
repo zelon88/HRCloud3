@@ -481,7 +481,9 @@ counted & left, so a run that stopped is finished by running it again. A run tha
 & the next run puts back each file it left set aside before it walks the space, & names it, as PUT BACK. It exits 0 when
 every file is encrypted & nothing was passed over, & 1 when anything was left as it was. From HRCloud3 v1.0.3 it takes each
 space's own lock before it walks the space, waiting where a user's page is sealing it, & a space whose lock or whose record
-of its user's keys cannot be had is PASSED OVER, & named.
+of its user's keys cannot be had is PASSED OVER, & named. From HRCloud3 v1.1.0 it seals each name a space holds as it walks
+it, in the trash & its records too, & says how many names it sealed in each library's line. A name of more than 127 bytes is
+left as it is, & a warning, & does not make it exit 1.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

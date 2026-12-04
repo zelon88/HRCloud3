@@ -9152,6 +9152,14 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! A recovery key could not be made for <USERNAME>, because their encryption keys could not be read or written.
       Their record of keys cannot be read, which is error 43004, or could not be written, which is error 43003. No recovery key was made,
       & any recovery key made before still opens what it was sealed for.
+  The Authentication Core raises this about the terms of service & the privacy policy an administrator offers, from HRCloud3 v1.1.0.
+  <DOCUMENT> is The terms of service --Terms Of Service File-- names, or The privacy policy --Privacy Policy File-- names.
+    WARNING!!! <DOCUMENT>, at <PATH>, is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read, so it is not offered, & nobody is asked to agree to it until it can be read.
+      The file is missing, is a link, is empty, holds a NUL or anything but UTF-8 text, is larger than 256 KiB, or the web server account
+      cannot read it, so no page offers it & nobody is asked to agree to it, rather than nobody signing in at all. It is said once in a
+      process, & -v fails its row, as root judges what the web server account may read. A user who agreed while it could not be read is
+      asked to agree to it as they next sign in once it can be. Put a text file the web server account can read at the path, or empty
+      the setting to offer none.
   The Authentication Core raises these about the recovery keys an administrator allows, from HRCloud3 v1.0.4.
     WARNING!!! --Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default. Set it to one of the three.
       config.php gives --Recovery Keys-- a value that cannot be used, so it falls back to its default, as a setting that cannot be used
@@ -10557,19 +10565,57 @@ WARNINGS ABOUT ENCRYPTION
       walk takes longer.
     WARNING!!! Converting a space in the library <LIBRARY> to the <LEVEL> level answered with nothing a page can read, so it was answered unavailable.
       A walk's own sanity check failed, which nothing a page sends can cause. Report it, with the log around it.
-  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from HRCloud3 v1.0.5.
-  <LEVEL> is install or user, the level the space is at.
-    WARNING!!! A file that is not encrypted was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, so the record was let go & its user's page encrypts the space again.
-      Its user listed a folder that holds a plain file with one name, which the walk that converts the space would encrypt. Nothing
-      HRCloud3 writes leaves one there, so another program put it there, as a backup restored over the space or a copy made into the
-      library's folder by hand would. The record of how far converting the space got was let go, & its user's Files page walks the
-      space again from the top, as it did when the space was put at its level, & encrypts the file. Nothing needs to be done. It is
-      said once each time a file is found in a space recorded as converted, & not again while the space is walked. Run
-      php <ENTRY_POINT> --storage --encrypt  as root to encrypt what is put in a folder its user does not open.
-    WARNING!!! A file that is not encrypted was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, but the record, <PATH>, could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write <FOLDER>.
+  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from HRCloud3 v1.0.5, & about a name
+  that is not sealed, from HRCloud3 v1.1.0.
+  <LEVEL> is install or user, the level the space is at. <FOUND> is one of these.
+    A file that is not encrypted
+    A name that is not sealed
+    WARNING!!! <FOUND> was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, so the record was let go & its user's page encrypts the space again.
+      Its user listed a folder that holds a plain file with one name, which the walk that converts the space would encrypt, or a name
+      it would seal. Nothing HRCloud3 writes leaves one there, so another program put it there, as a backup restored over the space or a
+      copy made into the library's folder by hand would. The record of how far converting the space got was let go, & its user's Files
+      page walks the space again from the top, as it did when the space was put at its level, & encrypts the file & seals the name.
+      Nothing needs to be done. It is said once each time one is found in a space recorded as converted, & not again while the space is
+      walked. Run  php <ENTRY_POINT> --storage --encrypt  as root to encrypt what is put in a folder its user does not open.
+    WARNING!!! <FOUND> was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, but the record, <PATH>, could not be let go, so the space is not encrypted again until it can be. The web server account must be able to write <FOLDER>.
       As above, & the record of how far converting the space got could not be taken away, usually because the space's own folder is
-      not the web server account's, or its disk is mounted read-only. The file is left exactly as it was, & it is said each time a
-      folder holding it is listed, until the folder can be written & the next listing lets the record go.
+      not the web server account's, or its disk is mounted read-only. The file & the name are left exactly as they were, & it is said
+      each time a folder holding one is listed, until the folder can be written & the next listing lets the record go.
+  The Storage Core raises these about the names it seals, from HRCloud3 v1.1.0. ABOUT_ENCRYPTION.txt says how a name is sealed.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under, at <PATH>, <FINDING>, so <RESULT>.
+      <FINDING> is was never whole or is damaged, & <RESULT> is one of these.
+        a new one was made, & a name sealed under it before cannot be opened again
+        it could not be taken away, & no name can be sealed there until it is
+      Each folder of a space above none keeps the IV its names are sealed under in a file named with a leading space, which no user can
+      name. The file was cut short more than a minute after it was begun, or holds something else, so it was made anew, which a name
+      sealed under the old one never opens with again. Such a name is listed as it is on the disk, & can be renamed or deleted. A crash
+      while the file was first written, or another program writing it, leaves it so. Restore the folder from a backup to read the names.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under, at <PATH>, is <FINDING>, so no name was sealed there.
+    WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under could not be made at <PATH>, so no name was sealed there. The web server account must be able to write <FOLDER>.
+      <FINDING> is damaged, where what is at the path is a link, a folder or anything but a plain file, which is never taken away, or
+      unreadable, where the web server account could not open it as what it looked at. A name given in that folder is refused until it
+      is put right, & a name the walk would seal there is left as it is. Take what is at the path away, or let the web server account
+      write the folder, & the next name given there makes it.
+    WARNING!!! A name in the library <LIBRARY> was kept as it was given, because PHP's sodium extension cannot seal names here. Run -v to see why.
+      The library is above none, & this PHP has no XChaCha20 stream or no key derivation, which PHP 8.1 & later offer, so the name is
+      kept as it was given, as it was before HRCloud3 v1.1.0. Its file is encrypted all the same. -v says each library's names are kept as
+      they are. Run a PHP that offers both, & the next walk of each space seals them.
+    WARNING!!! A name of more than 127 bytes in the library <LIBRARY>, in <PATH>, was kept as it is, because a name that long is never sealed.
+      The walk that seals what a space holds found a name longer than a sealed name may be, which a library above none refuses to be
+      given, so another program or an earlier release gave it. It is kept as it is, & does not keep the space from being recorded as
+      converted. Rename it to 127 bytes or fewer in Files, & it is sealed as it is renamed.
+  The Storage Core raises these about a user's rules for organizing files, from HRCloud3 v1.1.0.
+    WARNING!!! The rules <USERNAME> organizes files by, at <PATH>, cannot be read, so none were used. Saving a rule in Settings writes them again.
+      The rules are kept in Organize in the account's own folder in Users, & the file is a link, is larger than 64 KiB, or holds anything
+      but whole rules, so nothing was put where a damaged rule says & no upload was organized. Adding or removing a rule in Settings
+      writes them again, whole.
+    WARNING!!! The rules <USERNAME> organizes files by could not be written to <PATH>. The web server account must be able to write <FOLDER>.
+      A rule was added or removed in Settings, or organizing uploads was turned on or off, & the file could not be written, usually
+      because the disk is full. The rules are as they were, & the page says the change was not saved.
+    WARNING!!! A file organized into the library <LIBRARY> was copied there, & could not be moved to the trash of the library <LIBRARY>, so it is in both.
+      A rule put the file in another library, which takes a copy & then sends what was copied to its own library's trash. The copy is
+      whole, & the original could not be sent to the trash, usually because the library it was in became read only. Delete the one you
+      do not want.
   The Storage Core raises these about the level of encryption each user chooses for their own space, from HRCloud3 v1.0.4.
     WARNING!!! The users of the library <LIBRARY> may choose no level of encryption, because <REASON>.
       <REASON> is one of these.
@@ -12181,4 +12227,8 @@ WARNINGS ABOUT HRCLOUD3
       From v0.9.9. The Page Core could not be loaded, or could not choose an interface & a language, or could not build the page.
       The visitor is answered with status 503 & one sentence of plain text, because a blank page tells nobody anything. Until
       v0.9.9 every web request was refused with 503, because HRCloud3 had no interface yet.
+    WARNING!!! HRAI could not work out an answer a page can read, so it was answered unavailable.
+      From v1.1.0. HRAI, the assistant on the home page, worked out what a user asked, or did it, & its own sanity check failed, which
+      nothing a page sends can cause. The page says it could not be done. Nothing a user asked HRAI is ever logged, so the log around
+      this says what failed. Report it, with the log around it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

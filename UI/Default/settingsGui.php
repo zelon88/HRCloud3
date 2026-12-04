@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.0.5.
+// / v1.1.0.
 // / The settings page: the signed in user's account, & the interface, language & color they see.
 // / The Engine's file lifetime is not offered, because HRCloud3 keeps a user's files until the user deletes them.
 // / Each account form names the Engine's action in data-hrc3-action, & HRC3-Functions.js sends it with the page's key & says what the
@@ -26,6 +26,9 @@
 // / choice for each that offers more than one level, in the words this page hands it, & shows the card only where there is one.
 // / From v1.0.5 each form that asks for a password carries the account's name in a field drawn hidden, which has no name, so nothing
 // / sends it. A browser & a password manager read it to know whose password it is.
+// / From v1.1.0, where this server keeps libraries, a card of its own lists the user's rules for organizing files, with a form that adds
+// / one & a switch that has each upload put away as it arrives. HRC3-Functions.js asks the Storage Core for the rules & the libraries,
+// / & draws each rule in the words this page hands it. Its form is never sent, & names about:blank as where it would go.
 // / It reads $PageData, $PageChoices, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -55,6 +58,11 @@ $settingsLocked = ((int)($settingsState['LockedKeys'] ?? 0) > 0);
 $settingsPolicy = in_array((string)($settingsState['RecoveryKeys'] ?? ''), array('offered', 'required', 'forbidden'), TRUE) ? (string)$settingsState['RecoveryKeys'] : 'offered';
 $settingsLevel = '';
 $settingsNameField = "<input type='text' autocomplete='username' value='".htmlspecialchars((string)($settingsState['Username'] ?? ''), ENT_QUOTES, 'UTF-8')."' hidden>";
+// / Whether the user keeps files here, so has rules to keep, & the words HRC3-Functions.js draws them in, from v1.1.0.
+$settingsOrganize = ($settingsSignedIn && in_array('files', (array)($PageData['Pages'] ?? array()), TRUE));
+$settingsKind = '';
+$settingsOrganizeText = array('kinds' => $TextRuleKinds, 'extensionsWhat' => $TextRuleExtensionsWhat, 'sentence' => $TextRuleSentence, 'top' => $TextRuleTop,
+  'unusable' => $TextRuleUnusable, 'remove' => $TextRemoveRule, 'outcomes' => $TextFileOutcomes);
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main' id='hrc3Main'>
@@ -110,6 +118,37 @@ $settingsNameField = "<input type='text' autocomplete='username' value='".htmlsp
         <p class='hrc3-note'><?php echo htmlspecialchars($TextLevelsNote, ENT_QUOTES, 'UTF-8'); ?></p>
         <div id='hrc3Levels'></div>
       </section>
+      <?php if ($settingsOrganize) { ?>
+      <section class='hrc3-card' id='hrc3OrganizeCard' aria-labelledby='hrc3OrganizeHeading'>
+        <h2 id='hrc3OrganizeHeading'><?php echo htmlspecialchars($TextOrganizeHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
+        <p class='hrc3-note'><?php echo htmlspecialchars($TextOrganizeNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        <p class='hrc3-hidden-text' id='hrc3RulesCaption'><?php echo htmlspecialchars($TextRulesCaption, ENT_QUOTES, 'UTF-8'); ?></p>
+        <ol class='hrc3-rules' id='hrc3Rules' aria-labelledby='hrc3RulesCaption' hidden></ol>
+        <p class='hrc3-empty' id='hrc3RulesEmpty'><?php echo htmlspecialchars($TextRulesEmpty, ENT_QUOTES, 'UTF-8'); ?></p>
+        <form class='hrc3-form hrc3-form-row hrc3-rule-form' id='hrc3RuleForm' action='about:blank'>
+          <label><?php echo htmlspecialchars($TextRuleKindLabel, ENT_QUOTES, 'UTF-8'); ?>
+            <select id='hrc3RuleKind'>
+              <?php foreach ((array)$TextRuleKinds as $settingsKind => $settingsName) { ?>
+              <option value='<?php echo htmlspecialchars((string)$settingsKind, ENT_QUOTES, 'UTF-8'); ?>'><?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?></option>
+              <?php } ?>
+            </select>
+          </label>
+          <label id='hrc3RuleExtensionsLabel' hidden><?php echo htmlspecialchars($TextRuleExtensionsLabel, ENT_QUOTES, 'UTF-8'); ?><input type='text' id='hrc3RuleExtensions' maxlength='300' autocomplete='off' spellcheck='false' dir='ltr' aria-describedby='hrc3RuleExtensionsNote'><span class='hrc3-note' id='hrc3RuleExtensionsNote'><?php echo htmlspecialchars($TextRuleExtensionsNote, ENT_QUOTES, 'UTF-8'); ?></span></label>
+          <label><?php echo htmlspecialchars($TextIntoLibrary, ENT_QUOTES, 'UTF-8'); ?><select id='hrc3RuleLibrary'></select></label>
+          <label><?php echo htmlspecialchars($TextIntoFolder, ENT_QUOTES, 'UTF-8'); ?><input type='text' id='hrc3RuleFolder' maxlength='4096' autocomplete='off' spellcheck='false' aria-describedby='hrc3RuleFolderNote'><span class='hrc3-note' id='hrc3RuleFolderNote'><?php echo htmlspecialchars($TextIntoFolderNote, ENT_QUOTES, 'UTF-8'); ?></span></label>
+          <button type='submit' class='hrc3-button'><?php echo htmlspecialchars($TextAddRule, ENT_QUOTES, 'UTF-8'); ?></button>
+        </form>
+        <div class='hrc3-switch-row'>
+          <label class='hrc3-switch'><input type='checkbox' id='hrc3SmartUpload' aria-describedby='hrc3SmartUploadNote' disabled><span><?php echo htmlspecialchars($TextSmartUpload, ENT_QUOTES, 'UTF-8'); ?></span></label>
+          <p class='hrc3-note' id='hrc3SmartUploadNote'><?php echo htmlspecialchars($TextSmartUploadNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        </div>
+        <p class='hrc3-status' id='hrc3OrganizeStatus' role='status' aria-live='polite' hidden></p>
+        <script>
+          // / The page supplies the words, & HRC3-Functions.js draws the rules in them once it has begun.
+          if (typeof HRC3 !== 'undefined') HRC3.organizeText = <?php echo json_encode($settingsOrganizeText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
+        </script>
+      </section>
+      <?php } ?>
       <?php if ($settingsKeys) { ?>
       <section class='hrc3-card' aria-labelledby='hrc3KeysHeading'>
         <h2 id='hrc3KeysHeading'><?php echo htmlspecialchars($TextKeysHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
@@ -197,5 +236,7 @@ $settingsNameField = "<input type='text' autocomplete='username' value='".htmlsp
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
 $settingsState = $settingsSignedIn = $settingsMinimum = $settingsChoice = $settingsName = $settingsHasChoices = $settingsKeys = $settingsRecovery = $settingsLocked = $settingsPolicy = $settingsLevel = $settingsNameField = NULL;
+$settingsOrganize = $settingsKind = $settingsOrganizeText = NULL;
 unset($settingsState, $settingsSignedIn, $settingsMinimum, $settingsChoice, $settingsName, $settingsHasChoices, $settingsKeys, $settingsRecovery, $settingsLocked, $settingsPolicy, $settingsLevel, $settingsNameField);
+unset($settingsOrganize, $settingsKind, $settingsOrganizeText);
 ?>
