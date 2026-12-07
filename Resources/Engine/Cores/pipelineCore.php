@@ -12,13 +12,17 @@
 // / a server for users of any web browser without authentication.
 // /
 // / File Information ...
-// / v5.0.0.
+// / v5.1.0.
 // / The Pipeline Core, one of the Engine's cores.
 // / It verifies, describes & dispatches the pipelines under Resources/Pipelines, each at the exact version the application pins.
 // / Which pipelines are accepted is the application's decision, read from its contract, so this file names none of them.
 // / The application pins it exactly via $RequiredPipelineCoreVersion, & the Engine's startEngine() loads it as the Engine starts, from v4.2.4.
 // / Without an Engine nothing converts, so nothing needs the pipeline list without one either.
-// / Error block 34000 through 34019 is reserved, & 34001 through 34008 are used here.
+// / A pipeline names the gate program that judges each of its inputs, & the Gate Core runs it at dispatch, before the pipeline opens
+// / the file, from v5.1.0. See Documentation/ABOUT_THE_GATE.txt.
+// / A pipeline's folder holds the record of who approved what it runs, & where --Require Current Dependency Approvals-- is TRUE a
+// / pipeline is offered & run only while that record holds a current approval of each, from v5.1.0. See ABOUT_DEPENDENCIES.txt.
+// / Error block 34000 through 34019 is reserved, & 34001 through 34008, 34010 & 34011 are used here.
 // / 34000 is the direct load guard of every pipeline file, which stay outside the Engine.
 // / See Documentation/ABOUT_PIPELINE_COMPONENTS.txt for the contracts this file enforces.
 // /
@@ -37,7 +41,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by convertCore.php WITHOUT executing this file.
-$PipelineCoreVersion = 'v5.0.0';
+$PipelineCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -183,17 +187,19 @@ function verifyPipelineComponent($pipelineFolderName, $requiredPipelineVersion) 
         // / Clear every declaration so a config that omits one cannot inherit the last one.
         $PipelineVersion = $PipelineFamily = $PipelineDisplayName = $PipelineEntryPoint = $PipelineSubsystem = NULL;
         $PipelinePriority = $PipelineRequestFields = $Capabilities = $PipelineExclude = NULL;
-        $PipelineKind = $PipelineSharedModules = $PipelineUsage = $PipelineDependencies = $PipelineRequiredDependencies = NULL;
+        $PipelineKind = $PipelineSharedModules = $PipelineUsage = $PipelineDependencies = $PipelineRequiredDependencies = $PipelineGates = NULL;
         require ($configPath);
         list ($declarationsAreValid, $PipelineRecord) = validatePipelineDeclarations($pipelineFolderName, $converterPath, $PipelineFamily, $PipelineDisplayName, $PipelinePriority, $PipelineEntryPoint, $PipelineSubsystem, $PipelineRequestFields, $Capabilities, $PipelineExclude, $PipelineKind, $PipelineSharedModules, $PipelineUsage, $PipelineDependencies);
         if ($declarationsAreValid) {
           $PipelineRecord['Version'] = $cleanDetected;
           // / What the pipeline cannot run without, from v4.2.1. It decides where the pipeline is offered & never whether it is verified.
           $PipelineRecord['Required'] = readPipelineRequirements($pipelineFolderName, $PipelineRequiredDependencies);
+          // / The gate program that judges each input before the pipeline opens it, from v5.1.0.
+          $PipelineRecord['Gates'] = readPipelineGates($pipelineFolderName, $PipelineGates, $PipelineRecord['Input']);
           $PipelineIsAvailable = TRUE; } } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $PipelineRecord is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pipelineFolder, $configPath, $converterPath, $configContents, $detectedVersion, $cleanDetected, $cleanRequired, $versionMatches, $declarationsAreValid, $PipelineVersion, $PipelineFamily, $PipelineDisplayName, $PipelinePriority, $PipelineEntryPoint, $PipelineSubsystem, $PipelineRequestFields, $Capabilities, $PipelineExclude, $PipelineKind, $PipelineSharedModules, $PipelineUsage, $PipelineDependencies, $PipelineRequiredDependencies, $pipelineFolderName, $requiredPipelineVersion);
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineFolder, $configPath, $converterPath, $configContents, $detectedVersion, $cleanDetected, $cleanRequired, $versionMatches, $declarationsAreValid, $PipelineVersion, $PipelineFamily, $PipelineDisplayName, $PipelinePriority, $PipelineEntryPoint, $PipelineSubsystem, $PipelineRequestFields, $Capabilities, $PipelineExclude, $PipelineKind, $PipelineSharedModules, $PipelineUsage, $PipelineDependencies, $PipelineRequiredDependencies, $PipelineGates, $pipelineFolderName, $requiredPipelineVersion);
   return array($PipelineIsAvailable, $PipelineRecord); }
 // / -----------------------------------------------------------------------------------
 
@@ -304,6 +310,57 @@ function readPipelineRequirements($pipelineFolderName, $declaredRequirements) {
   // / $RequirementGroups is not purged, because it is a return value.
   purgeSensitiveMemory($EnableMemoryProtection, $requirementGroup, $requirementEntry, $groupMember, $pipelineFolderName, $declaredRequirements);
   return $RequirementGroups; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read which gate program a pipeline names for each of its inputs, from v5.1.0.
+// / Accepts the folder name, the $PipelineGates the pipeline declared & the inputs it declared, in that order.
+// / Returns the programs keyed by input extension, lowercased.
+// / A pipeline that declares nothing has every input open, as every pipeline was before v5.1.0, & an input it names no program for is open.
+// / An entry for an extension the pipeline does not read is left out with a warning, because nothing would ever be judged by it.
+// / An entry for an input it does read is kept whatever it names, so a program it names wrongly is refused when the gate loads it &
+// / the input is refused with it. Leaving such an entry out would hand that input to the pipeline unjudged.
+function readPipelineGates($pipelineFolderName, $declaredGates, $inputExtensions) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $GatePrograms = array();
+  $gateExtension = $cleanExtension = $programName = NULL;
+  if ($declaredGates !== NULL && !is_array($declaredGates)) warningEntry('The '.$pipelineFolderName.' pipeline declares $PipelineGates as something other than an array, so none of its inputs is judged by the gate.');
+  else if (is_array($declaredGates)) foreach ($declaredGates as $gateExtension => $programName) {
+    $cleanExtension = strtolower(trim((string)$gateExtension, '. '));
+    if (!is_array($inputExtensions) or !in_array($cleanExtension, $inputExtensions, TRUE)) warningEntry('The '.$pipelineFolderName.' pipeline names a gate program for '.$cleanExtension.', which it does not read. The entry was left out.');
+    else $GatePrograms[$cleanExtension] = ((is_string($programName) && trim($programName) !== '') ? trim($programName) : '(none named)'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $GatePrograms is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $gateExtension, $cleanExtension, $programName, $pipelineFolderName, $declaredGates, $inputExtensions);
+  return $GatePrograms; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to have the gate judge one input for one pipeline, before that pipeline opens it, from v5.1.0.
+// / Accepts the pipeline's folder name, the input's path & its extension, in that order.
+// / Returns the gate's outcome, the path the pipeline is to read & the gate's folder, in that order, as gateUpload() gives them.
+// / An input the pipeline names no program for is open, & read where it is. One it names a program for where no Gate Core is loaded
+// / is unavailable, so a pipeline is never handed a file its own declaration says must be judged first, unjudged.
+function judgeInputAtGate($pipelineFolderName, $inputPath, $inputExtension) {
+  // / Set variables.
+  global $Pipelines, $EnableMemoryProtection;
+  $GateOutcome = 'open';
+  $GatedPath = (string)$inputPath;
+  $GateFolder = '';
+  $pipelineRecord = array();
+  $cleanExtension = '';
+  $cleanExtension = strtolower(trim((string)$inputExtension, '. '));
+  if (is_array($Pipelines) && isset($Pipelines[(string)$pipelineFolderName]) && is_array($Pipelines[(string)$pipelineFolderName])) $pipelineRecord = $Pipelines[(string)$pipelineFolderName];
+  if (isset($pipelineRecord['Gates']) && is_array($pipelineRecord['Gates']) && isset($pipelineRecord['Gates'][$cleanExtension])) {
+    if (!function_exists('gateUpload')) {
+      $GateOutcome = 'unavailable';
+      warningEntry('The '.(string)$pipelineFolderName.' pipeline names the gate program '.(string)$pipelineRecord['Gates'][$cleanExtension].' for '.$cleanExtension.', & no Gate Core is loaded to run it.'); }
+    else list ($GateOutcome, $GatedPath, $GateFolder) = gateUpload($pipelineRecord, $inputPath, $cleanExtension); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / The three return values are not purged.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineRecord, $cleanExtension, $pipelineFolderName, $inputPath, $inputExtension);
+  return array($GateOutcome, $GatedPath, $GateFolder); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -606,6 +663,9 @@ function loadPipelineCore($pipelineFolderName) {
     // / caller mistake, & the caller is told without it taking anything else down.
     $activeSurface = (isset($EngineActiveSurface) && is_string($EngineActiveSurface)) ? trim(strtolower($EngineActiveSurface)) : '';
     if ($activeSurface !== '' && !empty($pipelineRecord['Usage']) && !in_array($activeSurface, $pipelineRecord['Usage'], TRUE)) warningEntry('The '.$pipelineFolderName.' pipeline permits '.implode(', ', $pipelineRecord['Usage']).' & was asked for from '.$activeSurface.'. It was refused.');
+    // / A pipeline whose approvals do not let it run is refused here, from v5.1.0, so a request for one no page offered is
+    // / refused as well. approvalsLetPipelineRun() has said why.
+    else if (!approvalsLetPipelineRun($pipelineFolderName)) $PipelineIsReady = FALSE;
     else {
     // / Shared modules load FIRST. A converter that calls into one would otherwise be
     // / parsed & called before the functions it depends on exist. A module that refuses to
@@ -630,6 +690,39 @@ function loadPipelineCore($pipelineFolderName) {
   // / $PipelineEntryPointName is not purged, because it is a return value.
   purgeSensitiveMemory($EnableMemoryProtection, $activeSurface, $sharedModuleName, $pipelineRecord, $pipelineFolderName);
   return array($PipelineIsReady, $PipelineEntryPointName); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to decide whether a pipeline's approvals let it run, & to say where they fall short, from v5.1.0.
+// / Accepts the pipeline's folder name. Returns TRUE where it may run.
+// / Where --Require Current Dependency Approvals-- is TRUE, a pipeline runs only where every dependency its record names holds a current
+// / approval, & one that is refused says why. Where it is FALSE, every pipeline runs, & one whose record holds an approval that has
+// / lapsed says that it runs on it. An approval never given does not, because -v & --setup --check-depends report it, & an installation
+// / would otherwise warn on every conversion for an audit nobody has begun.
+// / Each warning is written once a request for each pipeline, & $ApprovalWarningsGiven keeps which, because a request that converts
+// / many files loads the same pipeline for each of them.
+function approvalsLetPipelineRun($pipelineFolderName) {
+  // / Set variables.
+  global $RequireCurrentDependencyApprovals, $ApprovalWarningsGiven, $EnableMemoryProtection;
+  $PipelineMayRun = TRUE;
+  $approvalsAreCurrent = $recordWasRead = $warningIsDue = FALSE;
+  $lackingApprovals = $approvalRecord = $lackingNames = $lapsedNames = array();
+  $dependencyName = '';
+  if (!isset($ApprovalWarningsGiven) or !is_array($ApprovalWarningsGiven)) $ApprovalWarningsGiven = array();
+  $warningIsDue = !isset($ApprovalWarningsGiven[(string)$pipelineFolderName]);
+  list ($approvalsAreCurrent, $lackingApprovals, $recordWasRead) = pipelineApprovalsAreCurrent($pipelineFolderName);
+  foreach ($lackingApprovals as $dependencyName => $approvalRecord) {
+    $lackingNames[] = (string)$dependencyName;
+    if ((string)$approvalRecord['State'] === 'lapsed') $lapsedNames[] = (string)$dependencyName; }
+  if (isset($RequireCurrentDependencyApprovals) && $RequireCurrentDependencyApprovals === TRUE && !$approvalsAreCurrent) {
+    $PipelineMayRun = FALSE;
+    if ($warningIsDue && !$recordWasRead) warningEntry('The '.$pipelineFolderName.' pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its DEPENDENCY_APPROVALS.txt cannot be read.');
+    else if ($warningIsDue) warningEntry('The '.$pipelineFolderName.' pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its record holds no current approval of '.namesInSentence($lackingNames).'.'); }
+  else if ($warningIsDue && count($lapsedNames) > 0) warningEntry('The '.$pipelineFolderName.' pipeline runs on '.(count($lapsedNames) === 1 ? 'a lapsed approval' : 'lapsed approvals').' of '.namesInSentence($lapsedNames).'. Its DEPENDENCY_APPROVALS.txt is due a fresh audit.');
+  $ApprovalWarningsGiven[(string)$pipelineFolderName] = TRUE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalsAreCurrent, $recordWasRead, $warningIsDue, $lackingApprovals, $approvalRecord, $lackingNames, $lapsedNames, $dependencyName, $pipelineFolderName);
+  return $PipelineMayRun; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -713,6 +806,74 @@ function pipelineToolsAreInstalled($pipelineFolderName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name the dependency approval record a pipeline carries, from v5.1.0.
+// / Accepts the pipeline's folder name. Returns the path of the DEPENDENCY_APPROVALS.txt in its folder, which may not exist.
+// / A pipeline is detachable, so the record of what it runs & who approved it travels in its folder. See ABOUT_DEPENDENCIES.txt.
+function pipelineApprovalRecordPath($pipelineFolderName) {
+  // / Set variables.
+  global $InstLoc, $DirSep, $EnableMemoryProtection;
+  $RecordPath = '';
+  $RecordPath = $InstLoc.$DirSep.'Resources'.$DirSep.'Pipelines'.$DirSep.(string)$pipelineFolderName.$DirSep.'DEPENDENCY_APPROVALS.txt';
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineFolderName);
+  return $RecordPath; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether every dependency a pipeline's record names holds a current approval, from v5.1.0.
+// / Accepts the pipeline's folder name.
+// / Returns whether every one does, each approval that is not current keyed by the dependency's name, & whether the record was read,
+// / in that order. Each approval holds its State, Reason & Expires, as the Dependency Core's readApprovalRecord() gives them.
+// / The record is the pipeline's own, & its sections are its dependencies, as the approvals tool wrote them from what it runs.
+// / A record that cannot be read approves nothing, & neither does one where the Dependency Core cannot be loaded to read it.
+function pipelineApprovalsAreCurrent($pipelineFolderName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ApprovalsAreCurrent = $RecordWasRead = FALSE;
+  $LackingApprovals = array();
+  $recordApprovals = $approvalRecord = array();
+  $dependencyName = '';
+  $manifestIsLoaded = $dependencyCoreIsLoaded = FALSE;
+  list ($manifestIsLoaded, $dependencyCoreIsLoaded) = loadDependencyKnowledge();
+  if ($dependencyCoreIsLoaded && function_exists('readApprovalRecord')) list ($RecordWasRead, $recordApprovals) = readApprovalRecord(pipelineApprovalRecordPath($pipelineFolderName), date('Y-m-d'));
+  if ($RecordWasRead) {
+    $ApprovalsAreCurrent = TRUE;
+    foreach ($recordApprovals as $dependencyName => $approvalRecord) {
+      if ((string)$approvalRecord['State'] === 'current') continue;
+      $ApprovalsAreCurrent = FALSE;
+      $LackingApprovals[(string)$dependencyName] = $approvalRecord; } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LackingApprovals is not purged, because it is a return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordApprovals, $approvalRecord, $dependencyName, $manifestIsLoaded, $dependencyCoreIsLoaded, $pipelineFolderName);
+  return array($ApprovalsAreCurrent, $LackingApprovals, $RecordWasRead); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a pipeline may be offered, from v5.1.0.
+// / Accepts the pipeline's folder name.
+// / Returns whether it may be, each requirement that is not installed, each approval that is not current keyed by the dependency's name,
+// / & whether its record was read, in that order. The approvals are empty, & the record is said to be read, where they were not asked.
+// / A pipeline is offered where the tools it cannot run without are installed, as pipelineToolsAreInstalled() says, & where
+// / --Require Current Dependency Approvals-- is TRUE, only where every dependency its record names holds a current approval as well.
+// / The record is read only where that setting is TRUE, so a page reads none unless the approvals decide what it offers.
+function pipelineMayBeOffered($pipelineFolderName) {
+  // / Set variables.
+  global $RequireCurrentDependencyApprovals, $EnableMemoryProtection;
+  $PipelineMayBeOffered = FALSE;
+  $RecordWasRead = TRUE;
+  $UnmetRequirements = $LackingApprovals = array();
+  $toolsAreInstalled = FALSE;
+  $approvalsAreCurrent = TRUE;
+  list ($toolsAreInstalled, $UnmetRequirements) = pipelineToolsAreInstalled($pipelineFolderName);
+  if (isset($RequireCurrentDependencyApprovals) && $RequireCurrentDependencyApprovals === TRUE) list ($approvalsAreCurrent, $LackingApprovals, $RecordWasRead) = pipelineApprovalsAreCurrent($pipelineFolderName);
+  $PipelineMayBeOffered = ($toolsAreInstalled && $approvalsAreCurrent);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $UnmetRequirements & $LackingApprovals are not purged, because they are return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $toolsAreInstalled, $approvalsAreCurrent, $pipelineFolderName);
+  return array($PipelineMayBeOffered, $UnmetRequirements, $LackingApprovals, $RecordWasRead); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to hand a pipeline a verified tool by manifest name.
 // / Accepts the name as the dependency manifest spells it. Returns the path to the binary,
 // / or FALSE when it is missing, too old or unusable.
@@ -742,8 +903,9 @@ function verifiedToolPath($manifestName) {
       // / application's own build where it has one, so the program verified is the program run.
       list ($dependencyIsPresent, $detectedVersion, $dependencyStatus, $rawOutput, $binaryPath, $binaryOrigin) = resolveDependencyChoice($manifestEntry);
       // / The verdict is kept for verifiedToolVerdict(), so a pipeline that is refused a tool can say why.
+      // / The version found is kept third, from v5.1.0, so -v can say what it found, through the Engine's toolShortfall().
       if (!isset($ToolVerdicts) or !is_array($ToolVerdicts)) $ToolVerdicts = array();
-      $ToolVerdicts[(string)$manifestName] = array((string)$dependencyStatus, (string)$rawOutput);
+      $ToolVerdicts[(string)$manifestName] = array((string)$dependencyStatus, (string)$rawOutput, (string)$detectedVersion);
       // / ok is the only status a pipeline may run on. absent, outdated, too-new,
       // / unsupported, misconfigured & refused all mean the same thing to a caller.
       if ($dependencyStatus === 'ok') {
@@ -1064,18 +1226,19 @@ function scannerPipelineFolder($scannerName) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to say whether a scanner is installed, with the tools it cannot run without.
-// / Accepts the scanner's name, such as clamav or scancore. Returns TRUE where its pipeline is installed & its tools are.
+// / Accepts the scanner's name, such as clamav or scancore. Returns TRUE where its pipeline is installed & may be offered, as pipelineMayBeOffered() says.
 // / The Scan pipeline asks it, so all is every scanner this server has, & a scanner that is not installed is left out rather than reported as a scan that did not run.
 function scannerIsInstalled($scannerName) {
   // / Set variables.
   global $EnableMemoryProtection;
-  $ScannerIsInstalled = FALSE;
+  $ScannerIsInstalled = $recordWasRead = FALSE;
   $scannerFolder = '';
-  $unmetRequirements = array();
+  $unmetRequirements = $lackingApprovals = array();
   $scannerFolder = scannerPipelineFolder($scannerName);
-  if ($scannerFolder !== '') list ($ScannerIsInstalled, $unmetRequirements) = pipelineToolsAreInstalled($scannerFolder);
+  // / A scanner is offered as any pipeline is, from v5.1.0, so one whose record does not approve what it runs is left out where approvals are required.
+  if ($scannerFolder !== '') list ($ScannerIsInstalled, $unmetRequirements, $lackingApprovals, $recordWasRead) = pipelineMayBeOffered($scannerFolder);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $scannerFolder, $unmetRequirements, $scannerName);
+  purgeSensitiveMemory($EnableMemoryProtection, $scannerFolder, $unmetRequirements, $lackingApprovals, $recordWasRead, $scannerName);
   return $ScannerIsInstalled; }
 // / -----------------------------------------------------------------------------------
 
@@ -1140,6 +1303,13 @@ function runOperationPipeline($operationFamily, $selectedFiles, $userFilename, $
 // / Every converter in this application decides success by testing file_exists on the
 // / output path. A failed attempt can leave a partial file behind, so a second attempt that
 // / did not clear the path first would inherit it & report a success that never happened.
+// /
+// / Each candidate has its input judged by the gate program it names for the format, before it
+// / opens the file, from v5.1.0. A refusal ends the conversion, because the file is
+// / what was wrong & the next candidate would be handed the same file. A gate that could not judge
+// / the file costs that candidate the conversion as a missing tool does, so it is a warning while
+// / another candidate is behind it, & error 34011 once none is. A copy the gate rewrote is what the
+// / candidate reads, & its folder goes once the candidate returns.
 function runConversion($conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate) {
   // / Set variables.
   global $Verbose, $EnableMemoryProtection;
@@ -1150,7 +1320,7 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
   $WorkerPID = 0;
   $candidatesAreResolved = $pipelineIsReady = $outputIsUsable = FALSE;
   $candidateFolders = array();
-  $entryPointName = $inputExtension = $outputNotice = '';
+  $entryPointName = $inputExtension = $outputNotice = $gateOutcome = $gatedPath = $gateFolder = '';
   $attemptCount = 0;
   $inputExtension = getExtension($pathname);
   list ($candidatesAreResolved, $candidateFolders) = resolvePipelineCandidates($conversionFamily, $inputExtension, $extension);
@@ -1162,11 +1332,28 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
     foreach ($candidateFolders as $candidateFolder) {
       $attemptCount++;
       list ($pipelineIsReady, $entryPointName) = loadPipelineCore($candidateFolder);
-      if (!$pipelineIsReady) continue;
+      // / A candidate that is not ready has said why, as loadPipelineCore() always does, so from v5.1.0 it is a reason given,
+      // / never the silence 34003 reports. A pipeline its approvals do not let run is one.
+      if (!$pipelineIsReady) {
+        $ConversionErrors = TRUE;
+        continue; }
+      // / The gate judges the input before this candidate opens it. The gate has warned of a refusal & of why it could not judge.
+      list ($gateOutcome, $gatedPath, $gateFolder) = judgeInputAtGate($candidateFolder, $pathname, $inputExtension);
+      if ($gateOutcome === 'refuse') {
+        $ConversionErrors = TRUE;
+        break; }
+      if ($gateOutcome !== 'open' && $gateOutcome !== 'pass' && $gateOutcome !== 'rewrite') {
+        $ConversionErrors = TRUE;
+        if (count($candidateFolders) > $attemptCount) warningEntry('The gate could not judge '.basename((string)$pathname).' for the '.$candidateFolder.' pipeline, so the next pipeline that claims the conversion is tried.');
+        else errorEntry('The '.$conversionFamily.' conversion of '.$inputExtension.' to '.$Extension.' was not run, because no pipeline that claims it could have '.basename((string)$pathname).' judged by its gate!', 34011, FALSE);
+        continue; }
       // / Clear any partial output an earlier candidate left behind before trying again.
       if ($attemptCount > 1 && file_exists($NewPathname)) @unlink($NewPathname);
       if ($Verbose) logEntry('Dispatching a '.$conversionFamily.' conversion to the '.$candidateFolder.' pipeline.');
-      list ($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID) = $entryPointName($pathname, $NewPathname, $Extension, $height, $width, $rotate, $bitrate);
+      list ($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID) = $entryPointName($gatedPath, $NewPathname, $Extension, $height, $width, $rotate, $bitrate);
+      // / A copy the gate rewrote is the candidate's to read only while it runs. A stream supervised after this returns reads the staged
+      // / input, because a stream's pipeline names no gate program.
+      if ($gateFolder !== '') removeGateFolder($gateFolder);
       // / A pipeline that says it succeeded is held to what it left. A stream is still being written
       // / by the process it reports, so it is judged by that process instead. What it left is a
       // / warning while another implementation is behind it, & error 34010 once none is.
@@ -1185,9 +1372,10 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
     // / A pipeline that reported a reason has already been heard, & a duplicate would misreport the origin.
     // / A refused stream is HRConvert2 working correctly, & the Stream pipeline has already said so under its own number.
     // / So 34003 fires only when a pipeline failed & said nothing at all about why, which is a defect worth its own number.
+    // / A refusal by the gate has been warned of, & a gate that could not judge has been heard, so neither reaches 34003.
     if (!$ConversionSuccess) {
       if ($ConversionErrors) {
-        if ($Verbose) logEntry('The '.$conversionFamily.' conversion of '.$inputExtension.' to '.$Extension.' did not complete. The reason is logged above under the pipeline that reported it.'); }
+        if ($Verbose) logEntry('The '.$conversionFamily.' conversion of '.$inputExtension.' to '.$Extension.' did not complete. The reason is logged above under the pipeline or the gate that reported it.'); }
       else {
         $ConversionErrors = TRUE;
         if (count($candidateFolders) > 1) errorEntry('All '.count($candidateFolders).' installed '.$conversionFamily.' pipelines failed to convert '.$inputExtension.' to '.$Extension.' & none reported a reason!', 34003, FALSE);
@@ -1197,7 +1385,7 @@ function runConversion($conversionFamily, $pathname, $newPathname, $extension, $
   if (!is_string($OutputFilename) or $OutputFilename === '') $OutputFilename = basename($NewPathname);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / The six contract values are not purged, because they are return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $candidatesAreResolved, $candidateFolders, $pipelineIsReady, $outputIsUsable, $outputNotice, $entryPointName, $inputExtension, $attemptCount, $conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate);
+  purgeSensitiveMemory($EnableMemoryProtection, $candidateFolder, $candidatesAreResolved, $candidateFolders, $pipelineIsReady, $outputIsUsable, $outputNotice, $entryPointName, $inputExtension, $attemptCount, $gateOutcome, $gatedPath, $gateFolder, $conversionFamily, $pathname, $newPathname, $extension, $height, $width, $rotate, $bitrate);
   return array($ConversionSuccess, $ConversionErrors, $NewPathname, $Extension, $OutputFilename, $WorkerPID); }
 // / -----------------------------------------------------------------------------------
 ?>

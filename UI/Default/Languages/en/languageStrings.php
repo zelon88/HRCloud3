@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.1.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.1.0';
+$LanguageVersion = 'v1.1.1';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
@@ -309,9 +309,14 @@ $TextRecoveryRequired = 'This server keeps nothing encrypted with your own key u
 $TextRecoveryForbidden = 'This server makes no recovery keys. If you forget your password and reset it, the files your own key encrypts are lost.';
 $TextLockedForGood = 'Some of your files are locked for good, because your password was reset and this server makes no recovery keys. They can only be deleted.';
 // / How each library a user may choose for keeps the files in their own space, from v1.0.4.
+// / From v1.1.1 the note is in two parts, & the second, about levels, is shown only where a library offers a level.
 $TextLevelsHeading = 'How your files are kept';
-$TextLevelsNote = 'Choose how each library keeps the files in your own space. Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.';
+$TextLevelsNote = 'Choose how each library keeps the files in your own space.';
+$TextLevelsMore = 'Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.';
 $TextLevelNames = array('none' => 'Not encrypted', 'install' => 'Encrypted with the server\'s key', 'user' => 'Encrypted with your own key');
+// / Compressing what a user adds to a library that offers it, from v1.1.1. {library} is replaced by the page.
+$TextCompress = 'Compress what I add to {library}';
+$TextCompressNote = 'Your files take less room, and less of your storage, while the library keeps them encrypted. What you add is compressed from then on, and what is there already stays as it is. The server can tell how far each part of a file shrank, though never what it holds.';
 // / A user's rules for organizing files, & organizing what they upload, from v1.1.0.
 // / {what}, {where}, {extensions} & {library} are replaced by the page.
 $TextOrganizeHeading = 'Organize your files';
@@ -369,6 +374,8 @@ $TextOutcomes = array(
   'level-set' => 'Saved.',
   'level-set-recovery' => 'Saved. Make a recovery key below before you add files to it, because this server requires one.',
   'level-refused' => 'That level cannot be chosen for this library.',
+  'compression-set' => 'Saved.',
+  'compression-refused' => 'This library does not offer that.',
   'agreement-needed' => 'Read the documents below, and tick that you agree to them, to go on.',
   'agreement-changed' => 'A document changed while you were reading it. Read it again, and tick that you agree to go on.');
 // / -----------------------------------------------------------------------------------

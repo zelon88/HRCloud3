@@ -42,6 +42,7 @@ $resourceManagerFile = $tree.'/Resources/Engine/Managers/resourceManager.php';
 $libreOfficeFile = $tree.'/Resources/Pipelines/Shared/libreOffice.php';
 $ocrFile = $tree.'/Resources/Pipelines/OCR/pipeline.php';
 $identifyFile = $tree.'/Resources/Pipelines/Identify/pipeline.php';
+$pipelineCoreFile = $tree.'/Resources/Engine/Cores/pipelineCore.php';
 
 // What this suite answers for wherever it is asked. Each is here only so a stand-in can be made for it, & stops the suite where it
 // is reached, because nothing here may ask the host what the real one would.
@@ -91,6 +92,10 @@ function sleepsLeft($seconds) {
 liftFunctions($kernelFile, array('getChildFunction', 'purgeSensitiveMemory', 'redeclare', 'sanitizeString', 'sanitize', 'getExtension'), array());
 liftFunctions($engineFile, array('resolveDeleteThreshold'), array());
 liftFunctions($identifyFile, array('identifyRunCommand'), array('proc_open'));
+// An application's own pipelines may judge how a command ended by the Pipeline Core, as HRConvert2's shared LibreOffice module & its
+// OCR pipeline do, so the three functions they ask are lifted too, each exactly as the tree has it. Every command run here exits 0 or
+// is refused, so discardInterruptedOutput() never meets one that was interrupted, & removes nothing.
+liftFunctions($pipelineCoreFile, array('pipelineCommandWasStopped', 'pipelineCommandWasInterrupted', 'discardInterruptedOutput'), array('unlink'));
 standInFor('lim', array('locateDependency', 'webServerAccountNumbers', 'resolveConversionLimit', 'resolveConversionRuntime', 'sandboxProfileAsks', 'cgroupDelegationIsAvailable'));
 liftFunctionsInto('lim', $engineFile, array('verifySystemdRun', 'limitCommand'), array('exec'));
 standInFor('sc', array('verifySandboxLauncher', 'sandboxIdentityFlags', 'sandboxProfileAsks', 'sandboxAccountFlags', 'sandboxProfileFlags', 'sandboxOverlayFlags', 'sandboxIsRequired', 'sandboxRequiredProfiles', 'limitCommand', 'sandboxWasBuilt'));

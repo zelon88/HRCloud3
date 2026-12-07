@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.0.
+v1.1.1.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -132,6 +132,15 @@ tokens, the choices in use & the outcome messages.
                                  for each library whose Levels offers more than one, & shows the card only
                                  where there is one. Choosing sends the level action, & a choice that was
                                  not saved goes back to the level the library is at.
+                                 From v1.1.1 its data-hrc3-compress & data-hrc3-compress-note hold the words of
+                                 the switch for compressing what a user adds, & where {library} is replaced by
+                                 the library's name. The library draws a switch, hrc3Compress<n>, with its note,
+                                 hrc3CompressNote<n>, for each library whose Compression is offered, on where its
+                                 CompressChosen is, & shows the card where there is a switch or a choice of level.
+                                 Turning it sends the compress action, with StorageCompress on or off, & a choice
+                                 that was not saved goes back to what it was.
+  hrc3LevelsMore                 From v1.1.1. What choosing a level does, drawn hidden, & shown only where a
+                                 library offers a choice of level.
   hrc3OrganizeCard               From v1.1.0. The card for the user's rules for organizing files. HRC3.organizeText,
                                  which a script in the card sets, holds the words each rule is written in. The
                                  library asks the Storage Core's rules & libraries actions once the page has begun.

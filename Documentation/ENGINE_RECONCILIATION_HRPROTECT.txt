@@ -65,6 +65,11 @@ engineConfig.php & the kernel. It put a scan on a schedule, & the Engine had no 
 application to have a timer written. Changes 10, 11 & 12 are what it changed, & the last of
 them is a comment.
 
+HRProtect v0.0.8 changed no file of the Engine's. It has systemd run a check of which of its
+parts are watching, & the timer of that check is one more record from the function Change 10
+has an application name. It is the first timer of the confined reach an application asks for.
+What it met on the way is entered below, under what the Engine assumes about an application.
+
 The maintainer holds the Engine at v4.2.5 until it has been reconciled with the Engine as it is
 distributed. Changes 8 through 12 were made after the Engine was given that version, so engine.php,
 the kernel & the Setup Core report v4.2.5 with them as they did without them. engineConfig.php was
@@ -122,7 +127,7 @@ from one or changed in one, & every other document is the kit's, byte for byte.
   Documentation/ERROR_DESCRIPTIONS.txt               HRProtect's entries, its warnings, the kernel's two, the Setup Core's nine & seven FILE lines.
   Documentation/CODING_CONVENTIONS.txt               Changes 6 & 10.
   Documentation/CODING_CONVENTIONS.md                Changes 6 & 7.
-  Documentation/ABOUT_COMMAND_LINE_ARGUMENTS.txt     Changes 1, 8, 10 & 11, & HRProtect's ten commands.
+  Documentation/ABOUT_COMMAND_LINE_ARGUMENTS.txt     Changes 1, 8, 10 & 11, & HRProtect's eleven commands.
   Documentation/ABOUT_COMPONENTS.txt                 A Core of an application's own, from HRProtect v0.0.3.
   Documentation/ABOUT_ENGINE_CONTRACT.txt            Changes 1, 8 & 10.
   Documentation/ABOUT_MANAGED_LOCATIONS.txt          Changes 3 & 9.
@@ -747,7 +752,7 @@ kit's would be missing from what it wrote.
      HRProtect-35000. Each is added after the last entry of the same number, beside the
      reference application's. The checks allow one number under two labels.
   4. HRProtect's own block is added at the end, as errors 50000 through 50006, the
-     reservation of 50000 through 50999 & five blocks of warnings. Two more blocks of warnings
+     reservation of 50000 through 50999 & six blocks of warnings. Two more blocks of warnings
      follow them, for what the Engine itself raises & the kit's catalogue does not hold.
      The first documents the two the kernel raises for an argument beginning --app. One is the
      kit's & was not in the kit's catalogue. The other is Change 1's.
@@ -760,6 +765,8 @@ The third block of warnings, from v0.0.3, is the two about the event record.
 Error 50006, from v0.0.4, is raised for scanning, as 50000 through 50004 are.
 The fourth block of warnings, from v0.0.5, is the six about coverage.
 The fifth, from v0.0.7, is the six about a scan on a schedule.
+The sixth, from v0.0.8, is the seven about a check of coverage on a schedule. Three lines of the block
+about a timer of an application's own, which say what HRProtect's timers are, were brought up to two timers.
 
 An entry for a pipeline HRProtect does not carry is one HRProtect cannot raise. It stays,
 because it is the Engine's document.
@@ -789,7 +796,7 @@ engine_document_additions.txt, kept with HRProtect's tests, with the place it is
                                        other what printableText() is for.
   ABOUT_COMMAND_LINE_ARGUMENTS.txt     Five paragraphs at the end of the section about --app, on the exit
                                        status, on what sanitizes a value, on a flag, on a worker & on a
-                                       schedule. Ten sections below it, one for each of HRProtect's commands.
+                                       schedule. Eleven sections below it, one for each of HRProtect's commands.
                                        One paragraph in the section about --setup, on the timers
                                        --install-service writes & on an application with no listener.
   ABOUT_COMPONENTS.txt                 One part at the end of the section about adding a component, on a
@@ -807,10 +814,10 @@ engine_document_additions.txt, kept with HRProtect's tests, with the place it is
                                        use of it, one below what it says of root's logfile, on a handle,
                                        & one section at the end, on text nobody vetted.
   DEVELOPMENT_NOTES.txt                Six entries at the end of --Kernel--, four at the end of --Engine--
-                                       & one at the end of --Managed Locations & Trust--. Six sections at
+                                       & one at the end of --Managed Locations & Trust--. Seven sections at
                                        the end, which are --The Engine's Documents In An Application--,
-                                       --Scanning--, --Quarantine--, --Events--, --Coverage-- &
-                                       --A Scan On A Schedule--.
+                                       --Scanning--, --Quarantine--, --Events--, --Coverage--,
+                                       --A Scan On A Schedule-- & --A Check Of Coverage On A Schedule--.
 
 An addition names a place by a whole line of the kit's, or by the title of a section. The
 script finds every place in the kit's own copy before it adds anything. It writes nothing
@@ -1021,6 +1028,47 @@ It tells one filesystem from another by its device number.
   Nothing HRProtect removes is a tree anything is mounted in, so nothing was changed.
   The kernel's own list of mounts tells the two apart, & filesystemKindOf() in protectCore.php
   already reads it.
+
+It falls back to daily for every timer.
+  From HRProtect v0.0.8. examineApplicationTimer() writes a timer whose calendar systemd cannot
+  read with daily in its place, whatever the application meant the command to run on.
+  HRProtect's check of coverage runs hourly as shipped, & a mistyped --Scheduled Coverage Calendar--
+  has it run daily, with the warning Change 10 gave. A record that named its own fallback would
+  keep the application's default. Nothing was changed, because daily is still a schedule & the
+  warning says which timer & what it runs on.
+
+It writes no order between two timers of an application.
+  From HRProtect v0.0.8. Each timer is two units that know nothing of any other. Two commands that
+  must not run at one moment cannot say so through $EngineTimerProvider, & two timers on one
+  calendar are started within the same five minutes. HRProtect's scan & its check would both want
+  the lock that keeps two scans apart if the check handed a scanner a file. So the check hands
+  none & takes no lock, & nothing was changed. A record that named a timer to be run after would
+  let an application have systemd keep two of its commands apart.
+
+It lists what a setting of config.php switches off, & nothing else.
+  From HRProtect v0.0.8. The report -v prints lists what is available & switched off, & the
+  function named in $EngineReportProvider adds a feature to it with the setting that switches it
+  on. HRProtect's check of coverage is switched on by enabling its timer & by no setting, so it
+  cannot be listed there. It is a row in HRProtect's own section of the report, which says what
+  enables it.
+
+It makes one change to config.php a second.
+  From HRProtect v0.0.8. applyConfigChanges() takes a backup before it writes, named with the time
+  to the second, & backupConfigFile() writes over nothing. So a second change in the same second
+  finds that name taken, logs error 32002, says a backup could not be taken, writes nothing &
+  leaves with status 1. A script that makes two changes one after the other meets it. A probe of
+  HRProtect's tests did, by repairing twice in a row. Nothing was changed, because nothing is
+  lost by it & the command says so. A name that held more than the second would let the next
+  change through.
+
+It says where a timer stands, & not how its last run went.
+  From HRProtect v0.0.8. applicationTimerState() answers whether a timer is installed, enabled &
+  running, & when it runs next. It does not say when the timer last fired, or how the service it
+  starts last ended. So an application cannot tell a timer that runs its command from one that
+  starts a unit which fails before the command is reached, as a confined unit does where it
+  cannot see the installation. HRProtect's rows say what the command itself last wrote down, &
+  the row of the check says that nothing was where nothing was. Nothing was changed. Two more
+  answers from systemctl show would let an application say that its schedule is failing.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

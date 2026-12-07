@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.1.0.
+ * v1.1.1.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -301,6 +301,9 @@ h2 { font-size: 1.2rem; }
 .hrc3-rule-form .hrc3-button { align-self: flex-start; margin-block-start: 1.75rem; }
 .hrc3-switch-row { margin-block-start: 0.5rem; }
 .hrc3-switch-row .hrc3-note { margin: 0.25rem 0 0 0; }
+/* From v1.1.1 a library's switch for compressing what a user adds sits beside its choice of level, with room between them. */
+.hrc3-form + .hrc3-compress-row, .hrc3-compress-row + .hrc3-form, .hrc3-compress-row + .hrc3-compress-row { margin-block-start: 1.25rem; }
+.hrc3-compress-row .hrc3-status { margin-block-start: 0.5rem; }
 .hrc3-switch { display: inline-flex; align-items: center; gap: 0.65rem; font-weight: 600; cursor: pointer; }
 .hrc3-switch input[type='checkbox'] { appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto; width: 2.75rem; height: 1.55rem; margin: 0; border-radius: 999px; border: 1px solid var(--hrc3-field-line); background: var(--hrc3-card-raised); cursor: pointer; }
 .hrc3-switch input[type='checkbox']::before { content: ''; position: absolute; inset-block-start: 0.15rem; inset-inline-start: 0.15rem; width: 1.15rem; height: 1.15rem; border-radius: 999px; background: var(--hrc3-field-line); }

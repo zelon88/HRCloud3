@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.0.
+v1.1.1.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.0.1 as canon distributes it, with the changes HRCloud3 v1.0.2, v1.0.3, v1.0.4, v1.0.5 & v1.1.0 make, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.1 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -40,26 +40,30 @@ application, asks nothing of one that the contract does not already ask, & leave
 reference application behaving as it did.
 
 A versioned Engine file this application changes is stamped with the version it was taken at &
-ur, for un-reconciled, as v5.0.0ur. A file it carries unchanged keeps canon's stamp. The
+ur, for un-reconciled, as v5.1.0ur. A file it carries unchanged keeps canon's stamp. The
 HRProprietary conversation merges every application's copy into canon, & only canon is stamped
 plainly.
 
-The baseline is canon v5.0.1, which is the HRProprietary repository at 1f5e243 with drop-in 35
-applied as its status says. Its kernel is v5.0.1, its Engine v5.0.0, with the Setup, Dependency,
-Pipeline, Authentication, Email, Page & Storage Cores at v5.0.0, the Workflow & Event Cores at
-v4.3.1 & the Environment Core at v4.3.3. Until v1.0.1 the baseline was 2c576bb, the v4.3.4 starter
-kit, & every change HRCloud3 made to it is canon's from v5.0.0.
+The baseline is canon v5.1.0, the HRProprietary repository's main as Justin handed it over on
+12/05/2026, which is 1e453ba with drop-in 40 applied. Its kernel, its Engine & its Setup, Dependency,
+Pipeline, Gate, Authentication, Storage & Encryption Cores are v5.1.0, the Email & Page Cores v5.0.0,
+the Workflow & Event Cores v4.3.1 & the Environment Core v4.3.3. Until v1.1.1 the baseline was canon
+v5.0.1, & every change HRCloud3 made to it, from v1.0.2 through v1.1.0, is canon's from v5.1.0. Until
+v1.0.1 it was 2c576bb, the v4.3.4 starter kit, & every change HRCloud3 made to it is canon's from v5.0.0.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What This Application Took From The Kit--
 
-HRCloud3 v1.0.1 took canon v5.0.1, unchanged:
+HRCloud3 v1.1.1 took canon v5.1.0, unchanged, as v1.0.1 took canon v5.0.1:
   Resources/Kernel/                 The kernel.
   Resources/Engine/                 engine.php, engineConfig.php, config-template.php, depends.php, every Core,
                                     every Manager, Sandbox/ & UI/.
-  Documentation/                    Every document, the checkers & the tests, but Logos/, which an application
-                                    does not copy.
+  Documentation/                    Every document, the checkers & the tests, but the other applications' logos.
+                                    From v1.1.1 the Gate Core, ABOUT_THE_GATE.txt, test_gate-cli.php &
+                                    test_approvals-cli.php come with them. HRCloud3 accepts no pipeline, so it
+                                    pins no Gate Core, & the Engine never loads it.
+  Not taken                         Example/, README.txt & .github/, which are canon's own repository's.
   LICENSE                           The GNU GPLv3.
 
   Resources/Pipelines/              Every pipeline canon carries, & its shared modules, with ScanCore v2.0.0 in
@@ -84,7 +88,7 @@ To these documents HRCloud3 added CHANGELOG.txt, this file, test_hrcloud3-cli.ph
 its own, WARNINGS ABOUT HRCLOUD3. The seven entries for the kernel's errors 3 to 9 name cloudCore.php
 beside convertCore.php & app.php, because the kernel raises each from whichever entry point boots it.
 Build/Tests/README.txt gains a section naming test_hrcloud3-cli.php. Nothing of the Engine's was removed
-from any document. v1.0.1 puts these lines into canon's copies of both documents.
+from any document. v1.0.1 & v1.1.1 put these lines into canon's copies of both documents.
 
 HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are its own.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,13 +96,77 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.1.0 changes the Engine to seal every name a library above none keeps, to search a space & organize files by a user's rules,
+v1.1.1 changes the Engine to compress what a library keeps encrypted, where an administrator turns it on or offers it to each
+user, as entered first below. Every other file of the Engine's is canon v5.1.0's byte for byte, but for HRCloud3's own lines in
+the two documents above.
+
+RECONCILED IN CANON v5.1.0. Every change entered after COMPRESSION, from v1.0.2 through v1.1.0, is canon's from v5.1.0,
+which carries every line of each, but its release numbers, which name v5.1.0, the two agreement warnings, which name each
+document in plain words, & the IV file, which is named by the application's slug, as " .hrcloud3-iv" is for HRCloud3.
+v1.1.1 compared canon's copy of each changed file with HRCloud3's, line by line, & found nothing else missing. Each entry is
+kept as it was written, as the record of why each change was made.
+v1.1.0 changed the Engine to seal every name a library above none keeps, to search a space & organize files by a user's rules,
 & to offer an administrator's terms of service & privacy policy & ask users to agree to them, as entered first below.
-v1.0.5 changes it so a listing finds a plain file put in a space recorded as converted, entered after. v1.0.4 changes it to let each user raise their own space, to add an administrator's choice of recovery keys, & to make
--fp's exit status say what it left unsettled, & fixes the keys a sign in keeps, entered after. v1.0.3 changes it to add
-encryption at rest at the user level, with recovery, entered after that, & v1.0.2 to add encryption at rest at the
-install level, entered last. v1.0.1 changed nothing.
-Every other file of the Engine's is canon v5.0.1's byte for byte, but for HRCloud3's own lines in the two documents above.
+v1.0.5 changed it so a listing finds a plain file put in a space recorded as converted, entered after. v1.0.4 changed it to let
+each user raise their own space, to add an administrator's choice of recovery keys, & to make -fp's exit status say what it left
+unsettled, & fixed the keys a sign in keeps, entered after. v1.0.3 changed it to add encryption at rest at the user level, with
+recovery, entered after that, & v1.0.2 to add encryption at rest at the install level, entered last. v1.0.1 changed nothing.
+
+COMPRESSION. NEW IN v1.1.1. Resources/Engine/Cores/encryptionCore.php & Resources/Engine/Cores/storageCore.php, v5.1.0ur,
+Resources/Engine/depends.php, the Engine's half, v5.1.0ur, & Resources/Engine/engine.php, v5.1.0ur.
+  What. The Encryption Core writes a file as the format's second version where asked, as ABOUT_ENCRYPTION.txt's --The File
+  Format-- & --Compression-- describe: the header names version 2, method 1, raw deflate, & dictionary 0, all bound to the
+  file's sealed key; each chunk sealed as at version 1 holds a mark, 0 kept or 1 deflated at level 6, & what it keeps; after
+  the last chunk an index of 8 bytes a chunk says where each ends, & a footer, HRPINDEX & the count, ends the file. New
+  compressionIsAvailable(), compressedFileBytesAtMost(), makeEncryptionHeaderAt(), readCompressedIndex(),
+  compressedChunkPlace(), openChunkBody(), readEncryptedChunk(), writeEncryptedStream(), compressFileStream() &
+  recompressFileStream(). encryptFileStream() & reencryptFileStream() hand their work to writeEncryptedStream() & still
+  write version 1, & reencryptFileStream() reads a file at either version. decryptFileRange() & encryptedChunkOpens() read
+  each chunk with readEncryptedChunk(), so every reader reads either version. readEncryptionHeader() takes a file of version 2
+  for whole where its index is, & describeEncryptionHeader() names the Version, & Table & Stored where there is an index.
+  encryptionFormat() names the second version's values. makeEncryptionHeader() hands its work to makeEncryptionHeaderAt().
+  The Storage Core reads a library's Compression, off, on or offered, with readLibraryCompression(), into its record &
+  CompressionProblem, & a space says Compresses, as storageSpaceCompresses() says, from its level, its library's setting &,
+  where offered, its user's choice, Compression in the space's own folder, read by storageCompressionIsChosen(). A write
+  gathers Compresses with storageWriteEncryption(), where storageCompressionIsLoaded() says zlib is here, & an upload, a copy
+  that is encrypted or encrypted again, the walk that converts a space & --storage --encrypt each compress, but a file whose
+  name storageCompressionSkips() skips, which the walk reads with storedItemShownName(). A compressed file this PHP cannot read
+  is error 53008, from storedFileNeedsCompression(), & unavailable, not damaged. A write that may be compressed is measured
+  with compressedFileBytesAtMost(), & storageCopyBytes() hands its work to storageCopyBytesAt(). New compress action &
+  StorageCompress field, with chooseStorageCompression(), & the libraries action says Compression, Compresses &
+  CompressChosen. -v says how each library compresses, & fails one that does where zlib is not loaded. The Engine's half of
+  the manifest names PHP Zlib, in the Encryption subsystem, & getAcceptedEngineManifest() pins it at v5.1.0ur. No function's
+  arguments changed, & each that hands back more hands it back after what it handed back before.
+  Why. Justin asked for compression shaped like encryption, with config.php's & each user's toggles, on 11/26/2026, & on
+  12/05/2026 chose compression inside the encrypted format alone, what is written from then on alone, & no dictionaries.
+  Per-user dictionaries were planned, & are left out: at the user level a dictionary built from a user's files lets root put
+  a file of its choosing in their space, which their page seals, & read from the room it takes whether what it guessed is in
+  their files; a file deleted for good lives on in one; & every one must be kept as long as anything needs it. They saved 2.6
+  points of a text's size where HRCloud3 measured. A library at none is left as given, & the disk's own compression does it
+  better.
+  The reference application. HRConvert2 offers no libraries, & nothing it does changes. Every file the Engine wrote before is
+  read as it was, & a file is written at version 2 only where a library compresses.
+  How to take it. Copy the Encryption Core's & the Storage Core's changes whole, & the Engine's half of the manifest with
+  PHP Zlib. The Example's half names PHP Zlib for ScanCore, & a name is in one half only, so the Example's entry goes once the
+  Engine's half names it, & ScanCore's use of it rests on the Engine's. Its approval record is NOT YET AUDITED, as PHP Sodium's
+  was. Raise getAcceptedEngineManifest()'s pin with the manifest. Take test_encryption-cli.php's Part 14 & test_storage-cli.php's
+  Part 18 with them, & the three fields each library's entry in test_storage-cli.php's libraries check now carries.
+
+Seen working, in v1.1.1.
+  test_encryption-cli.php, 115 checks, opens every file the core writes compressed with sodium & zlib alone, as
+  ABOUT_ENCRYPTION.txt describes the second version, damages each part of the index & the footer, & hands the core chunks it
+  never writes, one that would inflate to 16 MiB among them. test_storage-cli.php, 255 checks, compresses uploads, copies, the
+  walk & --storage --encrypt where a library says so, skips each name that says it is compressed already, & reads with no zlib.
+  test_hrcloud3-cli.php, 243 checks, does each through php-cgi, & every other suite passed, 2,055 checks with the first three &
+  test_userkeys-cli.php's. Of 48 faults planted in what the two cores do from v1.1.1, 44 failed the suites' first drafts & 3 more
+  have checks of their own now. One kept a chunk marked 2, which the reader's second guard throws away, so nothing it holds is
+  ever handed on. A browser drives Drive at none, install, user, a choice & a library that offers compression, & with every
+  component marked, 176, 182, 210, 225, 194 & 176 checks of as many, & each of the 290 pages it saved validates. Of 6 faults
+  planted in the compression switch's script, each failed it. A v1.1.0 installation upgraded as README.md says keeps every
+  value its config.php set, gains --Require Current Dependency Approvals--, reads every file as it was, & compresses only what is
+  added once its libraries do, 10 of 10. Writing the suites found one fault of the Encryption Core's, fixed before release:
+  writeEncryptedStream() reads an encrypted file by where each chunk is, & so no longer refused one longer than its header says,
+  as reencryptFileStream() had. It reads on from where the file ends, & a compressed one's footer must still end it.
 
 SEALED NAMES. NEW IN v1.1.0. Resources/Engine/Cores/encryptionCore.php & Resources/Engine/Cores/storageCore.php, v5.0.0ur.
   What. The Encryption Core seals one name under a folder's IV with nameFormat(), encodeNameText(), decodeNameText(),
@@ -716,9 +784,15 @@ DOCUMENTS & TESTS.
   DEPENDENCY_APPROVALS.txt, v4.3.4ur, gains PHP Sodium. test_storage-cli.php & test_hrcloud3-cli.php cover encrypted
   libraries, & Build/Tests/README.txt names test_encryption-cli.php & what test_storage-cli.php covers from v1.0.2.
 
+  In v1.1.1, ABOUT_ENCRYPTION.txt, v5.1.0ur, describes the compressed format under --The File Format--, & compression under
+  --Compression--. ABOUT_STORAGE.txt, v5.1.0ur, describes a library's Compression, the compress action & StorageCompress.
+  ERROR_DESCRIPTIONS.txt, v3.9.7ur, gains 53008 & four warnings about compressing, & DEPENDENCY_APPROVALS.txt, v5.1.0ur,
+  gains PHP Zlib, NOT YET AUDITED. test_encryption-cli.php's Part 14 & test_storage-cli.php's Part 18 cover the compressed format & compressing
+  libraries, & Build/Tests/README.txt says what each covers.
+
 STILL TO PROPOSE. Each is entered here in the build that makes it.
-  Encryption at the user level, with a key each user holds, & a way back to it. The header's domain is kept for it.
-  A file shared by a link, or with one other user.
+  A file shared by a link, or with one other user. The header's domain is kept for it.
+  Compressing what a space already holds, where nothing else writes it again.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -815,6 +889,8 @@ an application ships, & reports CANNOT BUILD where there is none, which fails th
 says. HRCloud3 ships none, as the kit's Starter ships none, so --build --pins exits 1 for both with every other pin
 matching. HRCloud3's pins for v1.0.1 were moved until it reported nothing else. Left to the HRProprietary
 conversation: a pin whose file the application does not ship could be reported apart, & leave the check passing.
+Where it stands at v1.1.1. Canon reports a bootstrap script an application does not ship as NOT SHIPPED from v5.1.0,
+& the check passes.
 
 THE APPROVALS TOOL EMPTIES A PIPELINE'S RECORD WHERE THE APPLICATION'S MANIFEST DOES NOT NAME ITS TOOLS. Met in v1.0.2.
 hrconvert2-approvals.py --refresh rewrites every pipeline's DEPENDENCY_APPROVALS.txt from the manifest, keeping only the
@@ -824,6 +900,8 @@ every tool it holds, FFMPEG's ADOPTED approval among them. HRCloud3 put every on
 Documentation's record alone with the tool's own functions. Nothing was lost. Proposed: a refresh leaves a record alone,
 & says so, where the manifest gives its pipeline no dependency the record names, or refreshes only the record it is
 pointed at. Left plain, because it is canon's.
+Where it stands at v1.1.1. Canon's --refresh & --readme leave such a record alone, & say so, from v5.1.0. HRCloud3 runs
+only --check, & its records are canon's.
 
 A RELEASE THAT RETIRES CODE IS REFUSED WHERE IT IS UNPACKED OVER THE HOSTED LOCATION. Met in v1.0.1.
 codeMissingFromTree() holds every PHP file an installation keeps in Resources & UI against the tree -fp would
@@ -838,4 +916,5 @@ takes Resources/ScanCore away. Seen from a v1.0.0 installation, & README.md says
 codeMissingFromTree() leaves out every path at or beneath one the running tree's contract retires, since those
 are the code a release drops on purpose & says so. Left plain, because the route that keeps an administrator's
 configuration works.
+Where it stands at v1.1.1. codeMissingFromTree() leaves out every path at or beneath a retired one from canon v5.1.0.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

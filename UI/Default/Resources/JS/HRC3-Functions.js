@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.1.
 // / The Default interface's script library. footer.php starts it on every page, with the values the page supplies.
 // / A button naming a page in data-hrc3-go posts to it, carrying the session, the interface, the language & the color in use, so a
 // / user's choices follow them from page to page. Where accounts are on, HRC3-SignIn.js adds the key to every post.
@@ -23,6 +23,9 @@
 // / a page with a fragment after #, which the Files page reads as the library & the folder to open. Where the settings page drew a card
 // / for organizing files, the account's rules are asked for once the page has begun, & drawn, each with a button that removes it, with a
 // / form that adds one & a switch that organizes what the user uploads.
+// / From v1.1.1 the card for how each library keeps a user's files draws a switch for each library that offers to compress what they add,
+// / which sends the Storage Core's compress action, & says what it answered. A choice that was not saved goes back to what it was. What
+// / choosing a level does is said only where a library offers one.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
 // /
 // / <3 Open-Source
@@ -192,23 +195,83 @@ var HRC3 = {
     });
   },
 
-  // / Draw a choice for each library that offers its user more than one level, in the card the settings page drew. The card is shown
-  // / only where there is one, so a server that offers none shows nothing.
+  // / Draw a choice for each library that offers its user more than one level, & from v1.1.1 a switch for each that offers to compress
+  // / what they add, in the card the settings page drew. The card is shown only where there is one, so a server that offers none shows
+  // / nothing, & what choosing a level does is said only where a level is offered.
   drawLevels: function () {
     var self = this;
     var card = document.getElementById('hrc3LevelsCard');
     var holder = document.getElementById('hrc3Levels');
+    var more = document.getElementById('hrc3LevelsMore');
     if (!card || !holder || this.levelsAsked) return;
     this.levelsAsked = true;
     this.libraries(function (reply) {
       var offered = 0;
+      var levelsOffered = 0;
       if (!reply || reply.Outcome !== 'libraries' || !Array.isArray(reply.Libraries)) return;
       reply.Libraries.forEach(function (library, number) {
-        if (!library || !Array.isArray(library.Levels) || library.Levels.length < 2) return;
-        holder.appendChild(self.drawLevel(card, library, number));
-        offered++;
+        if (!library) return;
+        if (Array.isArray(library.Levels) && library.Levels.length >= 2) {
+          holder.appendChild(self.drawLevel(card, library, number));
+          levelsOffered++;
+        }
+        if (String(library.Compression || '') === 'offered') {
+          holder.appendChild(self.drawCompression(card, library, number));
+          offered++;
+        }
       });
-      card.hidden = (offered === 0);
+      if (more) more.hidden = (levelsOffered === 0);
+      card.hidden = (offered + levelsOffered === 0);
+    });
+  },
+
+  // / Draw one library's switch for compressing what its user adds, from v1.1.1, with the note that says what it does & a status that
+  // / says what choosing answered. It is on where the user chose it.
+  drawCompression: function (card, library, number) {
+    var self = this;
+    var row = document.createElement('div');
+    var label = document.createElement('label');
+    var input = document.createElement('input');
+    var words = document.createElement('span');
+    var note = document.createElement('p');
+    var status = document.createElement('p');
+    row.className = 'hrc3-switch-row hrc3-compress-row';
+    label.className = 'hrc3-switch';
+    input.type = 'checkbox';
+    input.id = 'hrc3Compress' + number;
+    input.checked = (library.CompressChosen === true);
+    input.setAttribute('aria-describedby', 'hrc3CompressNote' + number);
+    input.addEventListener('change', function () { self.chooseCompression(row, input, String(library.Name || '')); });
+    words.textContent = this.fill(card.getAttribute('data-hrc3-compress') || '', { library: String(library.Name || '') });
+    label.appendChild(input);
+    label.appendChild(words);
+    note.className = 'hrc3-note';
+    note.id = 'hrc3CompressNote' + number;
+    note.textContent = card.getAttribute('data-hrc3-compress-note') || '';
+    status.className = 'hrc3-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('data-hrc3-status', '');
+    status.hidden = true;
+    row.appendChild(label);
+    row.appendChild(note);
+    row.appendChild(status);
+    return row;
+  },
+
+  // / Send whether to compress what the user adds to a library, from v1.1.1, & say what was answered. A choice that was not saved goes
+  // / back to what it was.
+  chooseCompression: function (row, input, library) {
+    var self = this;
+    var wanted = input.checked;
+    input.disabled = true;
+    this.say(row, '');
+    this.storage([['StorageAction', 'compress'], ['StorageLibrary', library], ['StorageCompress', wanted ? 'on' : 'off']], function (reply) {
+      var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
+      input.disabled = false;
+      input.checked = (outcome === 'compression-set') ? (String(reply.Chosen || '') === 'on') : !wanted;
+      if (outcome === 'signed-out' && typeof HRC3SignIn !== 'undefined') { HRC3SignIn.end('signed-out'); return; }
+      self.say(row, outcome);
     });
   },
 

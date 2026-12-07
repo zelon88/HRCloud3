@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.1.
 // / The settings page: the signed in user's account, & the interface, language & color they see.
 // / The Engine's file lifetime is not offered, because HRCloud3 keeps a user's files until the user deletes them.
 // / Each account form names the Engine's action in data-hrc3-action, & HRC3-Functions.js sends it with the page's key & says what the
@@ -29,6 +29,8 @@
 // / From v1.1.0, where this server keeps libraries, a card of its own lists the user's rules for organizing files, with a form that adds
 // / one & a switch that has each upload put away as it arrives. HRC3-Functions.js asks the Storage Core for the rules & the libraries,
 // / & draws each rule in the words this page hands it. Its form is never sent, & names about:blank as where it would go.
+// / From v1.1.1 the card that lets the user choose how each library keeps their files draws a switch, too, for each library that offers
+// / to compress what they add, in the words this page hands it, & says what choosing a level does only where a library offers one.
 // / It reads $PageData, $PageChoices, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -113,9 +115,10 @@ $settingsOrganizeText = array('kinds' => $TextRuleKinds, 'extensionsWhat' => $Te
         <p class='hrc3-note'><?php echo htmlspecialchars($TextNoEmail, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php } ?>
       </section>
-      <section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='<?php echo ($settingsPolicy === 'required' && !$settingsRecovery) ? '1' : '0'; ?>'<?php foreach ((array)$TextLevelNames as $settingsLevel => $settingsName) { ?> data-hrc3-level-<?php echo htmlspecialchars((string)$settingsLevel, ENT_QUOTES, 'UTF-8'); ?>='<?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?>'<?php } ?> hidden>
+      <section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='<?php echo ($settingsPolicy === 'required' && !$settingsRecovery) ? '1' : '0'; ?>'<?php foreach ((array)$TextLevelNames as $settingsLevel => $settingsName) { ?> data-hrc3-level-<?php echo htmlspecialchars((string)$settingsLevel, ENT_QUOTES, 'UTF-8'); ?>='<?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?>'<?php } ?> data-hrc3-compress='<?php echo htmlspecialchars($TextCompress, ENT_QUOTES, 'UTF-8'); ?>' data-hrc3-compress-note='<?php echo htmlspecialchars($TextCompressNote, ENT_QUOTES, 'UTF-8'); ?>' hidden>
         <h2 id='hrc3LevelsHeading'><?php echo htmlspecialchars($TextLevelsHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
         <p class='hrc3-note'><?php echo htmlspecialchars($TextLevelsNote, ENT_QUOTES, 'UTF-8'); ?></p>
+        <p class='hrc3-note' id='hrc3LevelsMore' hidden><?php echo htmlspecialchars($TextLevelsMore, ENT_QUOTES, 'UTF-8'); ?></p>
         <div id='hrc3Levels'></div>
       </section>
       <?php if ($settingsOrganize) { ?>

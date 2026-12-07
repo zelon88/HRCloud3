@@ -60,6 +60,28 @@ of a summary line. The word & the opening may not.
 LOG ENTRIES ARE NOT COMMAND LINE OUTPUT.
 Root repeats its warnings & errors on a terminal, so they appear among the output. Their text
 is the log's & did not change in v4.0.6.
+
+THE -v COUNT IS THE NUMBER OF LINES THAT SAY FAILED. v5.1.0.
+It counted lines that said NOT READY, NOT INSTALLED, MISPLACED & more, so an operator counting
+FAILED found one or two fewer than the summary named. A subsystem's NOT READY repeats a dependency
+line above it that says FAILED, so it no longer counts, & every other line the count includes says
+FAILED first. A failed row an application's provider gives without the word is given it.
+
+A TOOL THAT FAILS SAYS HOW. v5.1.0.
+Every failed dependency line said requires 9.13 or later, whether the tool was missing or too old,
+so where HRConvert2 requires Calibre 9.13, an operator whose package manager had installed Calibre
+7.6 read that Calibre had not been found. The line says not installed, the version found, or that the version cannot be read.
+
+A PACKAGE MANAGER A HOST DOES NOT USE IS NOT NEEDED. v5.1.0.
+--check-depends called DNF, YUM, APK & Pacman absent, each with a line beneath it saying it was part
+of the operating system, on every host using APT. Each is one line now, not needed, naming the
+package manager the host uses, & --install-depends says the same.
+
+AN OPTION TYPED ON ITS OWN NAMES THE COMMAND THAT CHECKS EVERYTHING. v5.1.0.
+--check-depends belongs to --setup & to --pipeline, & engineSubOptionOwners() named it under both.
+An array keeps the last of two equal keys, so --check-depends typed alone was said to be
+--pipeline's, where --setup --check-depends is the one that checks every dependency. It is named
+once, as --setup's.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -385,9 +407,28 @@ is inside it or holds it is not used, because emptying it would empty the instal
 A LISTENER RUNNING DURING AN INSTALLATION KEEPS RUNNING THE RELEASE IT STARTED WITH.
 It is reported, & the administrator restarts it.
 
+A COMMAND THAT MOVES THE INSTALLATION WORKS FROM /. v5.1.0.
+A shell inside Application that ran -fp from another tree was left in the installation that run
+moved to the backup, while its prompt still named Application. The next -fp removed the backup it
+stood in, & the installed copy's -fp, which inherited the folder, printed sh: 0: getcwd() failed
+for every command it ran, 27 times here. -fp, -u & --setup --install-complete now start their work
+from the filesystem root, which nothing moves, & none of them reads a path an operator names, so
+nothing is lost. The kernel keeps the folder the shell was in, with its device & inode, & where
+what that path holds is no longer the folder the shell holds, the command ends by saying so, with
+the cd that leads back to the installation.
+
 A DROP-IN HOLDS ONLY THE FILES THAT CHANGED.
 Unpacked beside the loader, it finds no Engine, because the Engine lives in the installation.
 The remedy is to unpack it into the installation & run -fp there.
+
+A RELEASE THAT RETIRES CODE INSTALLS OVER THE ONE THAT HELD IT. v5.1.0.
+-fp refuses a tree that lacks code the installation holds, because a drop-in unpacked where older
+releases went would otherwise be installed in place of the whole application. A release that drops
+code on purpose names it in $EngineRetiredPaths, & -fp takes those paths away itself, but the check
+looked for them all the same, so a release that retired code, as the Example's v5.0.0 retired
+Resources/ScanCore, was refused over an installation that held it until that was moved aside by hand.
+Nothing at or beneath a path the contract being installed retires is looked for now. Code dropped
+without being named is refused as before.
 
 A MISMATCHED ENGINE CAN ONLY BE REPLACED BY HAND.
 Every repair path reaches into the Engine. --config --repair, --setup --install-complete & -u
@@ -425,6 +466,12 @@ when there is something to keep in it.
 THE INSTALL SECRET LIVES IN SECRETS, & ONLY THE WEB SERVER ACCOUNT'S GROUP MAY READ IT.
 An older layout kept it at the top of the data location. -fp copies it into Secrets with its
 existing key, so no session ends because of the move.
+
+-fp FAILS WHERE IT LEAVES THE SECRET OR A DATA KEY UNSETTLED. v5.1.0.
+-fp printed & logged an install secret it could not settle, & exited 0, so a script that ran it was
+told it had succeeded. HRCloud3 made it exit 1 where the secret is not a file in Secrets, or a data
+key a library needs is not settled, & asked canon to weigh that for every application. Canon takes it
+for every one, because a repair that leaves the secret unsettled has not finished.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -508,6 +555,14 @@ server for one program. Resvg 0.50.0 was not pinned, because its binary needs gl
 supported distribution carries, & 0.49.0 needs 2.35, which all of them but Debian 11 do. Dasel, Resvg
 & Pandoc publish no checksum, so the pin is the checksum this release took, & the manifest says so.
 
+A RELEASE THAT RUNS ONLY FROM ITS OWN FOLDER IS INSTALLED WHOLE. v5.1.0.
+Calibre's release is a tree: each program is started by a launcher beside bin/, which points the
+library path at the folder the launcher is in. hrconvert2-release-fetch.sh installs such a release
+whole, beneath tree/ in the prefix, with bin/<program> a script that starts it wherever the prefix is
+renamed to, & it unpacks a tar.xz as well as a tar.gz. Every link in the tree is replaced by a copy
+of what it names, because Dependency Core runs an own copy only where it holds no link. A member
+that climbs out, a link that leads out, a device, a pipe & a socket each refuse the install.
+
 THE DATA SUBSYSTEM IS NAMED STRUCTURED DATA. v4.2.5.
 --subsystem matches any subsystem whose name holds what was typed, so --subsystem=Data would have
 installed, & removed, Metadata's MAT2 as well.
@@ -536,6 +591,87 @@ which nothing declared. It is GXPS Utils, manual until it is approved, as Xvfb i
 either is a decision the approval makes. The report under -v & --check-depends
 counts a problem with the same function the verdict does, because the two had drifted & a required
 program with an unreadable version was called missing beneath a verdict calling the host ready.
+
+A PACKAGE MANAGER WITH NOTHING NEW ENOUGH IS NOT ASKED. v5.1.0.
+--install-depends ran apt-get install for an entry the host's APT can only offer too old. APT said
+it had succeeded, the entry stayed outside its window, & the next run did the same, which is how
+Calibre looked to HRConvert2 on a host whose APT offers 8.5 or older, against its floor of 9.13. APT is asked first,
+with apt-cache policy, which changes nothing, & a candidate below the minimum is not installed. An
+entry with an own copy is installed as before, because the own copy is what follows. Only APT is
+asked, because its candidate is a version the manifest's numbers can be compared with once its epoch
+& everything after the numbers are taken away, & any other manager installs as it always did.
+apt-cache is declared in the Engine's half, among APT's programs, because the Dependency Core runs it
+by name. The Engine's test_depends found it undeclared on its first run with the change.
+
+AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES. v5.1.0.
+--install-depends --subsystem=Ebooks installed only what Ebooks declares, & a requirement another
+subsystem declares was left for that subsystem's install, so HRConvert2's Calibre waited on the
+libOpenGL its 3D Models declares, on a host that never installed 3D Models. The Dependency Core's new subsystemInstallNames() follows each
+entry's Requires, & theirs, wherever each is filed. The install covers those too, says so in one
+line before the list, & refreshes the copy of bubblewrap where it covers bubblewrap.
+--uninstall-depends removes only what a subsystem declares, so removing Ebooks never takes libOpenGL
+from 3D Models.
+
+THE ENGINE READS THE APPROVAL RECORDS. v5.1.0.
+Until v5.1.0 only the approvals tool read a record, & nothing an installation ran read one, so an
+approval that lapsed changed nothing anybody saw outside --check. The Dependency Core reads them now,
+for -v, for --setup --check-depends & for each pipeline it loads, &
+--Require Current Dependency Approvals-- can refuse a pipeline its record does not approve. The
+setting is FALSE by default, because every approval written so far lapses on 2 January 2027, & a
+default that stopped every pipeline that morning would be a fault nobody chose.
+
+TWO READERS OF ONE FORMAT, HELD TO EACH OTHER. v5.1.0.
+The tool is Python, which builds & checks, & what runs on a server is PHP, so a record has two
+readers. The Dependency Core reads one line by line exactly as the tool's read_existing_answers()
+does, with every label the tool writes, because a note whose second line begins Expires on is the
+note's, & read alone it would be an expiry nobody wrote. Its approvalState() judges an approval as
+the tool's approval_state() does, & --check reports from approval_state(). test_approvals-cli.php
+runs the tool's --states & compares the two on every record in the tree & on records written to be
+hard to read, & holds the Engine's labels & its reading of a date to the tool's.
+
+AN APPROVAL HOLDS THROUGH THE DAY IT EXPIRES ON. v5.1.0.
+--check reports an expiry only once it is before today, & the Engine reads it the same, so an
+approval that expires on 1 January 2027 is current that day & lapsed the next. Two readers that
+disagreed by a day would report one approval two ways.
+
+A STATUS APPROVES ONLY WHERE IT IS ADOPTED OR OWNED. v5.1.0.
+--check judged any status a person wrote as an approval, so REJECTED beside a good date passed, &
+exempted NOT APPLICABLE from the calendar whatever the status. ABOUT_DEPENDENCIES.txt names two
+statuses & gives NOT APPLICABLE to an owned dependency alone, so both readers now hold a record to
+that. No record wrote either.
+
+ONLY A LAPSED APPROVAL WARNS AS A PIPELINE RUNS. v5.1.0.
+Most sections have never been audited, & a warning for each on every conversion would bury the log
+& everything else in it. A lapsed approval was given & has run out, which is new & is something to
+act on, so it warns, once a request for each pipeline. -v & --check-depends name the rest.
+
+A PIPELINE'S DEPENDENCIES ARE THE SECTIONS OF ITS RECORD. v5.1.0.
+The tool works out what a pipeline runs from its code, its declarations & its subsystem. Doing that
+again in PHP would be a third reader, so the Engine takes the record's sections, which the tool wrote
+from the same work. A record not refreshed since its pipeline began running something new misses it,
+& --check reports that as not yet audited.
+
+A REFUSED PIPELINE IS REFUSED WHERE IT LOADS AS WELL AS WHERE IT IS OFFERED. v5.1.0.
+A page offers what pipelineMayBeOffered() allows, & a request can name a pipeline no page offered,
+so loadPipelineCore() asks as well, & every conversion, operation & scan loads its pipeline there.
+A fault in finding out which tools are installed never hides a pipeline, but an administrator who
+sets --Require Current Dependency Approvals-- TRUE has asked that nothing unapproved run, so a record
+nobody can read approves nothing. runConversion() takes a candidate that would not load as a reason given, so a conversion
+ends with the refusal rather than with 34003, which says a pipeline failed & said nothing.
+
+A REFRESH LEAVES ALONE A RECORD THE TREE'S MANIFEST CANNOT WRITE. v5.1.0.
+--refresh wrote each record again from the tree's manifest, so a section naming a dependency that
+manifest does not hold was dropped, & the approval in it. A tree that carries pipelines it does not
+accept holds such records, as the kit's Starter does, & HRCloud3 lost 27 records' sections that way.
+Such a record is left as it is now, & so is a README that declares such a name, & --refresh &
+--readme each say which & why. A record is refreshed where the manifest declares everything it names.
+
+THE ENGINE NEEDS PHP 8.1. v5.1.0.
+PHP has fsync() from 8.1, & the Encryption, Storage & Authentication Cores hand a key, a record & what
+encrypting a file sets aside to the disk with it before anything depends on them. HRCloud3 raised its
+floor for that. Canon takes the floor for every application rather than only where a library
+encrypts, because one entry carries one minimum, & 8.0 has no security support left. A host on 8.0
+is told PHP is too old by -v & --check-depends.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -544,6 +680,38 @@ program with an unreadable version was called missing beneath a verdict calling 
 A PIPELINE'S ERROR NUMBERS DID NOT CHANGE WHEN ITS CODE LEFT convertCore.php.
 Operators had already read them. A number a block no longer raises is retired, not reused, as
 13001 through 13005 are.
+
+THE GATE IS THE ENGINE'S, & WHAT IT RUNS IS THE APPLICATION'S. v5.1.0.
+HRConvert2's Model pipeline read a glTF, an OBJ & an OFF itself before its converters opened
+one, & each new check would have been another function in one pipeline, which no other pipeline or
+application could use. The Gate Core is the fabric. It loads a gate program at the version the
+contract pins, hands it blocks that read a file safely, & acts on its verdict. A program knows one
+format & nothing else, & lives in Resources/Pipelines/Gates, so a format is judged by writing a
+program & naming it, & the Engine never changes for one. A pipeline names the program for each of
+its inputs in $PipelineGates, & the Pipeline Core asks the gate at dispatch, just before that
+pipeline opens the file, because a pipeline a fallback reaches must be judged by its own declaration
+as the first was. The gate fails closed. A pipeline that names a program for an input is never
+handed that input unjudged, whether the Gate Core, the program or what the program reads with is
+missing. A refusal is a warning & ends the conversion, because the file is what was wrong & every
+other pipeline would be handed the same file. A file the gate could not judge costs that pipeline
+the conversion, as a missing tool does, & the next is tried. The sandbox is still the boundary, &
+the gate is the convenience in front of it, as the SCAD sanitizer is.
+
+A GATE PROGRAM SPENDS TIME & MEMORY IN PROPORTION TO THE FILE. v5.1.0.
+A gate program runs inside the request, outside the sandbox, & the kernel lifts PHP's time limit, so
+nothing stops a program that takes too long, & PHP ends a request that runs out of memory with
+nothing to say. So a program does work in proportion to the file it reads, & holds no more than
+gateReadBudget() allows, a quarter of the memory the request has left. A file it has no room to
+judge is refused, & the reason says so. libxml holds a document's tree outside PHP's memory limit,
+so gateReadXml() weighs the tree before libxml builds it, & gateReadJson() weighs a decoded value
+before PHP decodes it. No program walks a structure by recursion. Before PHP 8.3 a
+getElementsByTagName list is walked from its start for every item a loop takes from it, so the DAE
+program walks its document once, from each element to its first child, its next sibling or back up.
+With --Enhanced Logging Verbosity-- on, purgeSensitiveMemory() writes a line for every object it
+lets go, so a program keeps numbers & text, never a document's own objects, & gateCountJsonKeys()
+visits each object of a JSON value once, from a list, where the count it replaced recursed &
+shredded a copy of everything below each object. Testing found each of these with files made to make
+a program do as much work as it can, & a program is tested with them before it ships.
 
 AN APPLICATION THAT ACCEPTS NO PIPELINE CONVERTS NOTHING. v4.3.2.
 Until v4.3.2 an empty $EngineAcceptedPipelines was a warning, error 34001 & a Pipeline Core stood
@@ -1273,6 +1441,13 @@ forget every path. lstat(), stat(), scandir(), unlink() & rename() go where the 
 The comment says so now. What it concluded is unchanged. A caller compares the open handle with
 what lstat showed it, & creates no file by name in a folder held only by entering it.
 No line of code changed.
+
+A COMMAND LINE STARTED IN A FOLDER THAT IS GONE WORKS FROM /. v5.1.0.
+A command line keeps the folder it was started in, because an operator names files from it. One that
+no longer exists names nothing, & dash says getcwd() failed for every program a command starts from
+it, 48 times for -v. The kernel enters the filesystem root before anything is started, & keeps the
+folder it was started in, with its device & inode, in $OperatorFolder & $OperatorFolderStatus, which
+a command that moves the installation reads to say where it left the shell.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1551,6 +1726,18 @@ here is a warning, & so is a unit that could not be written, which deserves a nu
 WHAT IS NOT KNOWN. No unit this writes has been started by systemd in a test. The tests hold the
 text to the letter & have systemd-analyze read it. Whether a reload alone moves a running timer to
 a new calendar is not known either, so -fp prints the restart that is sure to.
+
+A TIMER'S STATE SAYS WHEN IT LAST RAN & HOW ITS SERVICE LAST ENDED. v5.1.0.
+applicationTimerState() said whether a timer was installed, enabled & running, & when it would run
+next, so an application could not tell a timer that runs its command from one whose service fails
+before the command is reached, as a confined unit does where it cannot see the installation.
+HRProtect asked for two more answers from systemctl show. Last is when the timer last fired, read
+as Next is. Result is how its service last ended, in systemd's word, & Status is the number its
+command exited with, & each is held to its own characters, because a page shows it. HRProtect also
+recorded that a calendar systemd cannot read falls back to daily for every timer, that no timer can
+be run after another, & that -v lists only what a setting switches off. None was built. Daily is
+still a schedule & its warning names the timer, HRProtect's check takes no lock, so nothing needs an
+order yet, & HRProtect's own report says what enables its check.
 
 --setup --install-service DOES NOT FAIL AN APPLICATION FOR HAVING NO LISTENER. v4.3.1.
 The command exited 1 wherever the listener was skipped. An application that switches resource
@@ -1885,6 +2072,38 @@ handed it. Only KILL & TERM, 137 & 143, are asked again, which a memory ceiling,
 supervisor send, & after which an attempt may finish. An address space limit makes a tool fail
 rather than be killed, so the attempt that reaches one is not made again either, & the next would
 reach it too.
+
+THE CONFIGURATION UTILITY WRITES AN EXPRESSION AS IT IS. v5.1.0.
+A setting of type expression was formatted as a quoted value, so a reset wrote the text of the
+expression as the setting. Resetting Directory Information made $LogDir the text $ConvertLoc.'/Logs',
+& with it $HomeLoc & $BackupLoc, & a reset of $SpinnerColor made the colour the text $ButtonStyle.
+An expression is written as it is typed now, where it is a quoted value, or a setting alone or joined
+to quoted values with a dot, which are the forms the templates use, & anything else is refused.
+
+SOME SETTINGS ARE CHANGED ONLY IN config.php. v5.1.0.
+Automatic updates & their source, & the Environment Manager's leave to repair & to rewrite the
+configuration, each let the application change itself or the host without a person. The model marks
+them ByHand, & the configuration utility shows them as BY HAND & never sets or resets them. A repair
+still adds one that is missing, at its default, as it adds a setting to a section the utility only
+displays, because a file missing one cannot start. Turning one on is an edit made in the file,
+deliberately, as Justin asked. The three sandbox switches were BY HAND in a draft of HRConvert2's,
+& the reconciliation that took the change into canon marked one of them. --Allow Unprivileged
+Namespaces-- lets -fp switch a restriction of the host's kernel off, which is the application
+changing the host, so it is BY HAND. --Require Sandbox-- & --Require Sandbox On Docker-- change
+nothing on the host & only decide whether a conversion may run without a sandbox, & a reset puts
+each back to TRUE, which is the safe default. A BY HAND setting is left alone by a reset, so a
+requirement switched off in the file would outlive a reset made to put things right.
+
+TWO CHANGES IN ONE SECOND EACH KEEP A BACKUP. v5.1.0.
+The backup taken before every write is named for the second it is taken in, & a backup never
+overwrites, so a second write in the same second was refused with 32002 & nothing was written. A
+script resetting two settings in a row lost the second. The next name is taken now, -2 & on to -99.
+
+THE GATE & ENCRYPTION CORES ARE THE ENGINE'S, & NO EXAMPLE PINS EITHER. v5.1.0.
+Each was written by the one application that needs it, & neither example has anything to judge or
+to encrypt, so pinning one would add a core nothing runs. The Encryption Core is new cryptography,
+tested by HRCloud3's suites, which canon runs, & reviewed by nobody outside that work. Canon takes it
+as tested, & a review by someone who did not write it is due before a second application pins it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2211,6 +2430,13 @@ setting says, because a released application ships it FALSE & a value left out i
 A value left out stops the Engine starting rather than ending the command, so -v & -h still answer &
 say where to look. ERROR 31027 names every value at once, because a developer told one at a time
 starts the application six times.
+
+A BOOTSTRAP SCRIPT AN APPLICATION DOES NOT SHIP IS NOT A FAILED PIN. v5.1.0.
+The Starter pins $RequiredConfigScript, because the Engine judges an installed script by it, & ships
+no script, so --build --pins found nothing declaring SCRIPT_VERSION & refused the pin, & the command
+failed whatever else held. An application need not ship a script, & one that is not there is never
+run, so the pin says NOT SHIPPED & is no failure. A script that is there & declares no version, or
+two, is refused as before. Every other pin names a component the application runs.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2930,7 +3156,17 @@ application's config.php holds. The reference application's settings are example
 what a setting does, which is why they pass by a list. These are the settings the cores themselves
 read, & each is read by a shared name $EngineSettingNames maps to whatever an application calls it, so
 the documents name the shared name, as ABOUT_ENGINE_CONTRACT.txt already did. A message the Storage
-Core writes names its setting in plain words, because the Engine cannot know the label.
+Core writes names its setting in plain words, because the Engine cannot know the label. From v5.1.0
+the terms of service & the privacy policy are read the same way, by TermsOfServiceFile,
+PrivacyPolicyFile, RequireAgreement & RequireAgreementAgain, & the Authentication Core's messages
+name each document in plain words.
+
+CANON NAMES ITS OWN RELEASES, & AN APPLICATION'S BY WHAT THEY WROTE. v5.1.0.
+Every release number HRConvert2 & HRCloud3 wrote into the Engine's code & documents is canon's, as at
+v5.0.0, because canon never had the releases between. A sentence that compared two of those releases
+says what changed instead, & a record or a copy an application's earlier release wrote is named by
+what it holds, as a record that names no level, because canon wrote none of them & the application's
+installations hold them. The reconciliation files & the changelogs keep the applications' numbers.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.0.0ur';
+$EngineVersion = 'v5.1.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -118,11 +118,35 @@ function applicationTimerNameIsValid($timerKey) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to read one property from what systemctl show printed, from v5.1.0.
+// / Accepts the lines it printed, its exit status & the property's name, in that order.
+// / Returns the property's value, trimmed, or an empty string where it left with a status other than 0 or never named it.
+// / systemctl prints a property once, as Name=value, so the first line that names it is the one read.
+function systemctlProperty($showOutput, $showExitCode, $propertyName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $PropertyValue = '';
+  $showLine = '';
+  if ($showExitCode === 0 && is_array($showOutput)) foreach ($showOutput as $showLine) {
+    if (strpos((string)$showLine, (string)$propertyName.'=') !== 0) continue;
+    $PropertyValue = trim(substr((string)$showLine, strlen((string)$propertyName) + 1));
+    break; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $showLine, $showOutput, $showExitCode, $propertyName);
+  return $PropertyValue; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to say where one timer of an application's own stands with systemd, from v4.3.1.
 // / Accepts the name of the timer, as the function --Engine Timer Provider-- names keys it.
 // / Returns whether systemd could be asked & what is known, in that order.
 // / What is known is a list keyed by name. Installed, Enabled & Active are each TRUE or FALSE,
 // / & Next is when systemd says the timer runs next, as systemd writes a time.
+// / Last is when systemd says the timer last ran, Result how the service it starts last ended, in systemd's word, such
+// / as success or exit-code, & Status the exit status that service's command last left with, each from v5.1.0.
+// / Result & Status are what systemd keeps of a service, so they say success & 0 of one that never ran, & mean something
+// / beside a Last that is not empty. HRProtect asked for them, so a row can tell a timer that runs its command from one that
+// / starts a unit which fails before the command is reached.
 // /
 // / An application asks this to say whether a command it put on a schedule is really on one.
 // / The Setup Core writes the units, & this only reads. It lives here, so it answers where the Setup Core is not loaded.
@@ -136,33 +160,44 @@ function applicationTimerState($timerKey) {
   // / Set variables.
   global $DirSep, $EnableMemoryProtection;
   $StateWasAsked = $systemdIsReady = FALSE;
-  $TimerState = array('Installed' => FALSE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '');
-  $systemdReason = $timerUnit = $systemctlBinary = $nextLine = $nextText = '';
-  $enabledOutput = $activeOutput = $nextOutput = array();
-  $enabledExitCode = $activeExitCode = $nextExitCode = 1;
+  $TimerState = array('Installed' => FALSE, 'Enabled' => FALSE, 'Active' => FALSE, 'Next' => '', 'Last' => '', 'Result' => '', 'Status' => '');
+  $systemdReason = $timerUnit = $serviceUnit = $systemctlBinary = $nextText = $lastText = $resultText = $statusText = '';
+  $enabledOutput = $activeOutput = $nextOutput = $lastOutput = $serviceOutput = array();
+  $enabledExitCode = $activeExitCode = $nextExitCode = $lastExitCode = $serviceExitCode = 1;
   if (applicationTimerNameIsValid($timerKey)) {
     $timerUnit = engineApplicationSlug().'-'.$timerKey.'.timer';
+    $serviceUnit = engineApplicationSlug().'-'.$timerKey.'.service';
     clearstatcache(TRUE);
     $TimerState['Installed'] = is_file(systemdUnitFolder().$DirSep.$timerUnit);
     list ($systemdIsReady, $systemdReason) = systemdIsUsable();
     $systemctlBinary = $systemdIsReady ? locateDependency('systemctl') : '';
     if ($systemctlBinary !== '') {
       $StateWasAsked = TRUE;
-      // / Each of these three runs unsandboxed & convention 22 requires that to be said.
+      // / Each of these five runs unsandboxed & convention 22 requires that to be said.
       // / Each asks the host's own service manager about one unit, which nothing inside a namespace could answer.
       // / None changes anything. The one value each is handed is made of a name that was just held to what a name may be, & is escaped.
       exec(escapeshellarg($systemctlBinary).' is-enabled '.escapeshellarg($timerUnit).' 2>/dev/null', $enabledOutput, $enabledExitCode);
       exec(escapeshellarg($systemctlBinary).' is-active '.escapeshellarg($timerUnit).' 2>/dev/null', $activeOutput, $activeExitCode);
       exec(escapeshellarg($systemctlBinary).' show --property=NextElapseUSecRealtime '.escapeshellarg($timerUnit).' 2>/dev/null', $nextOutput, $nextExitCode);
+      exec(escapeshellarg($systemctlBinary).' show --property=LastTriggerUSec '.escapeshellarg($timerUnit).' 2>/dev/null', $lastOutput, $lastExitCode);
+      exec(escapeshellarg($systemctlBinary).' show --property=Result --property=ExecMainStatus '.escapeshellarg($serviceUnit).' 2>/dev/null', $serviceOutput, $serviceExitCode);
       $TimerState['Enabled'] = ($enabledExitCode === 0 && isset($enabledOutput[0]) && in_array(trim((string)$enabledOutput[0]), array('enabled', 'enabled-runtime'), TRUE));
       $TimerState['Active'] = ($activeExitCode === 0 && isset($activeOutput[0]) && trim((string)$activeOutput[0]) === 'active');
-      foreach ($nextOutput as $nextLine) if ($nextExitCode === 0 && $nextText === '' && strpos((string)$nextLine, 'NextElapseUSecRealtime=') === 0) $nextText = trim(substr((string)$nextLine, 23));
-      // / systemd writes n/a, infinity or nothing at all where a timer has no next run, & none of those is a time.
+      $nextText = systemctlProperty($nextOutput, $nextExitCode, 'NextElapseUSecRealtime');
+      $lastText = systemctlProperty($lastOutput, $lastExitCode, 'LastTriggerUSec');
+      $resultText = systemctlProperty($serviceOutput, $serviceExitCode, 'Result');
+      $statusText = systemctlProperty($serviceOutput, $serviceExitCode, 'ExecMainStatus');
+      // / systemd writes n/a, infinity or nothing at all where a timer has no next run, or has never run, & none of those is a time.
       if (in_array($nextText, array('n/a', 'infinity', '0'), TRUE) or strlen($nextText) > 64) $nextText = '';
-      $TimerState['Next'] = printableText($nextText, TRUE); } }
+      if (in_array($lastText, array('n/a', 'infinity', '0'), TRUE) or strlen($lastText) > 64) $lastText = '';
+      $TimerState['Next'] = printableText($nextText, TRUE);
+      $TimerState['Last'] = printableText($lastText, TRUE);
+      // / A result is one of systemd's words, & a status a number of three digits at most. Anything else is not kept.
+      $TimerState['Result'] = (preg_match('/^[a-z][a-z-]{0,31}$/', $resultText) === 1) ? $resultText : '';
+      $TimerState['Status'] = (preg_match('/^[0-9]{1,3}$/', $statusText) === 1) ? $statusText : ''; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $TimerState is not purged, because it is a return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $systemdIsReady, $systemdReason, $timerUnit, $systemctlBinary, $nextLine, $nextText, $enabledOutput, $activeOutput, $nextOutput, $enabledExitCode, $activeExitCode, $nextExitCode, $timerKey);
+  purgeSensitiveMemory($EnableMemoryProtection, $systemdIsReady, $systemdReason, $timerUnit, $serviceUnit, $systemctlBinary, $nextText, $lastText, $resultText, $statusText, $enabledOutput, $activeOutput, $nextOutput, $lastOutput, $serviceOutput, $enabledExitCode, $activeExitCode, $nextExitCode, $lastExitCode, $serviceExitCode, $timerKey);
   return array($StateWasAsked, $TimerState); }
 // / -----------------------------------------------------------------------------------
 
@@ -451,6 +486,34 @@ function toolRequirement($manifestName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say how a tool toolPath() refused falls short, for the line -v prints beside it, from v5.1.0.
+// / Accepts the manifest name. Returns text such as not installed, or 7.6 found, requires 9.13 or later.
+// / It reads the verdict verifiedToolPath() kept, so a tool asked about says what was found, & one never asked says what is required,
+// / as every line did until then. A tool that was missing & one that was too old read alike that way, & an operator told only that
+// / 9.13 is required could not tell that the 7.6 a package manager installed had been found at all.
+function toolShortfall($manifestName) {
+  // / Set variables.
+  global $ToolVerdicts, $HostArchitecture, $EnableMemoryProtection;
+  $ShortfallText = '';
+  $verdictStatus = $foundVersion = $toolMinimum = $requirementText = '';
+  $toolMinimum = trim((string)toolRequirement($manifestName));
+  $requirementText = (($toolMinimum === '' or $toolMinimum === 'unknown') ? '' : 'requires '.$toolMinimum.' or later');
+  if (isset($ToolVerdicts) && is_array($ToolVerdicts) && isset($ToolVerdicts[(string)$manifestName]) && is_array($ToolVerdicts[(string)$manifestName])) {
+    $verdictStatus = (string)($ToolVerdicts[(string)$manifestName][0] ?? '');
+    $foundVersion = (string)($ToolVerdicts[(string)$manifestName][2] ?? ''); }
+  if ($verdictStatus === 'absent') $ShortfallText = 'not installed';
+  else if ($verdictStatus === 'outdated') $ShortfallText = ($foundVersion === '' ? 'too old' : $foundVersion.' found').($requirementText === '' ? '' : ', '.$requirementText);
+  else if ($verdictStatus === 'too-new') $ShortfallText = ($foundVersion === '' ? 'too new' : $foundVersion.' found').', newer than this release supports';
+  else if ($verdictStatus === 'unknown-version') $ShortfallText = 'its version cannot be read'.($requirementText === '' ? '' : ', '.$requirementText);
+  else if ($verdictStatus === 'unsupported') $ShortfallText = 'not supported on '.(string)$HostArchitecture;
+  else if ($verdictStatus === 'misconfigured' or $verdictStatus === 'refused') $ShortfallText = $verdictStatus.', --setup --check-depends says why';
+  else $ShortfallText = ($requirementText === '' ? 'not usable' : $requirementText);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $verdictStatus, $foundVersion, $toolMinimum, $requirementText, $manifestName);
+  return $ShortfallText; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to print the rows an application's report provider gives for one place in the report.
 // / Accepts the rows. Returns how many of them failed, which the report counts with its own.
 // / A row is a Label, a Text & whether it Failed. A row with no Label is a line of text on its own.
@@ -461,13 +524,18 @@ function printReportRows($reportRows) {
   $RowsFailed = 0;
   $reportRow = array();
   $rowLabel = '';
+  $rowText = '';
   foreach ((array)$reportRows as $reportRow) {
     if (!is_array($reportRow)) continue;
     $rowLabel = isset($reportRow['Label']) ? (string)$reportRow['Label'] : '';
-    print('  '.($rowLabel === '' ? '' : str_pad($rowLabel, 28)).(isset($reportRow['Text']) ? (string)$reportRow['Text'] : '').$Lol);
+    $rowText = isset($reportRow['Text']) ? (string)$reportRow['Text'] : '';
+    // / Every line the closing count includes says FAILED, from v5.1.0, so the count is the number of such lines. A failed row
+    // / that does not begin with the word is given it, because the provider is the application's & the count is the report's.
+    if (!empty($reportRow['Failed']) && strpos($rowText, 'FAILED') !== 0) $rowText = 'FAILED, '.$rowText;
+    print('  '.($rowLabel === '' ? '' : str_pad($rowLabel, 28)).$rowText.$Lol);
     if (!empty($reportRow['Failed'])) $RowsFailed++; }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $reportRow, $rowLabel, $reportRows);
+  purgeSensitiveMemory($EnableMemoryProtection, $reportRow, $rowLabel, $rowText, $reportRows);
   return $RowsFailed; }
 // / -----------------------------------------------------------------------------------
 
@@ -489,6 +557,64 @@ function printReportSections($reportSections) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to name every dependency approval record the application uses, from v5.1.0.
+// / Accepts nothing. Returns each record's path keyed by what it covers. The application's own record comes first, named as the
+// / application is, & then the record of each pipeline the Pipeline Core verified, named as the pipeline shows itself, in its order.
+// / A pipeline that was not verified is offered nowhere & runs nowhere, so its record decides nothing & is not named.
+function approvalRecordsInUse() {
+  // / Set variables.
+  global $Pipelines, $EnableMemoryProtection;
+  $RecordsInUse = array();
+  $pipelineName = $recordLabel = '';
+  $pipelineRecord = array();
+  if (function_exists('applicationApprovalRecordPath')) $RecordsInUse[engineApplicationName()] = applicationApprovalRecordPath();
+  if (is_array($Pipelines) && function_exists('pipelineApprovalRecordPath')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
+    $recordLabel = (is_array($pipelineRecord) && isset($pipelineRecord['DisplayName'])) ? (string)$pipelineRecord['DisplayName'] : (string)$pipelineName;
+    // / Two pipelines may show one name, & where they do the second is named by its folder as well.
+    if (isset($RecordsInUse[$recordLabel])) $recordLabel = $recordLabel.' ('.(string)$pipelineName.')';
+    $RecordsInUse[$recordLabel] = pipelineApprovalRecordPath($pipelineName); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $pipelineName, $recordLabel, $pipelineRecord);
+  return $RecordsInUse; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to print the section of -v that says where the dependency approvals stand, from v5.1.0.
+// / Accepts nothing. Returns TRUE where it was printed, which is wherever the Dependency Core can read the records.
+// / One line counts what is current, & each record that holds an approval that is not names those approvals in a line of its own, by
+// / state. Every line is a fact & none is a failure, because an approval that is not current is work to do, as the approvals tool's
+// / --check says. What one costs where --Require Current Dependency Approvals-- is TRUE is said under Installed pipelines.
+function printApprovalSection() {
+  // / Set variables.
+  global $Lol, $EnableMemoryProtection;
+  $SectionWasPrinted = FALSE;
+  $approvalRecords = $approvalFindings = $approvalFinding = $recordStates = $recordState = $stateLabels = $stateTexts = array();
+  $recordLabel = $stateName = $stateLabel = '';
+  $approvalCount = $currentCount = 0;
+  if (function_exists('checkApprovals') && function_exists('namesInSentence')) {
+    $SectionWasPrinted = TRUE;
+    $approvalRecords = approvalRecordsInUse();
+    $approvalFindings = checkApprovals($approvalRecords, '');
+    $stateLabels = array('unread' => 'NO RECORD', 'lapsed' => 'LAPSED', 'invalid' => 'INVALID', 'unaudited' => 'NOT YET AUDITED');
+    foreach ($approvalFindings as $approvalFinding) {
+      if ((string)$approvalFinding['State'] !== 'unread') $approvalCount++;
+      if ((string)$approvalFinding['State'] === 'current') $currentCount++;
+      else if (isset($stateLabels[(string)$approvalFinding['State']])) $recordStates[(string)$approvalFinding['Record']][(string)$approvalFinding['State']][] = (string)$approvalFinding['Name']; }
+    print($Lol.'Dependency approvals'.$Lol);
+    print('  '.str_pad('Approvals', 28).$currentCount.' of '.$approvalCount.' current, in '.count($approvalRecords).' record'.(count($approvalRecords) === 1 ? '' : 's').$Lol);
+    foreach ($recordStates as $recordLabel => $recordState) {
+      redeclare($stateTexts, array());
+      foreach ($stateLabels as $stateName => $stateLabel) {
+        if (!isset($recordState[$stateName])) continue;
+        $stateTexts[] = $stateLabel.', '.($stateName === 'unread' ? 'its DEPENDENCY_APPROVALS.txt cannot be read' : namesInSentence($recordState[$stateName])); }
+      // / A name as long as the column is still followed by a space, as Optical Character Recognition is.
+      print('  '.str_pad((string)$recordLabel, 27).' '.implode('. ', $stateTexts).$Lol); } }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $approvalRecords, $approvalFindings, $approvalFinding, $recordStates, $recordState, $stateLabels, $stateTexts, $recordLabel, $stateName, $stateLabel, $approvalCount, $currentCount);
+  return $SectionWasPrinted; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to display version information about this installation, which is what -v prints.
 // / Accepts nothing. Returns TRUE once the report has been printed.
 // / Reports the version of every component that carries one, & the state of every
@@ -507,14 +633,14 @@ function printReportSections($reportSections) {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
   $VersionInfoDisplayed = FALSE;
   $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
   $reportSections = array();
-  $pipelineIsOffered = FALSE;
+  $pipelineIsOffered = $approvalRecordWasRead = FALSE;
   $pipelineName = '';
-  $unmetRequirements = array();
+  $unmetRequirements = $lackingApprovals = $offerReasons = array();
   $listenerIsRunning = $bwrapBinary = $listenerIsAsked = $launcherMakesUserNamespace = $identityIsOwn = FALSE;
   $sandboxLauncher = $identityFlags = $identityReason = '';
   $listenerStatus = array();
@@ -535,7 +661,7 @@ function showVersionReport() {
   $acceptedEngineManifest = array();
   $secretRows = $secretRow = array();
   $secretGroupWasFound = FALSE;
-  $pipelineKindCounts = $pipelineKindLabels = $pipelineRecord = $disabledFeatures = $disabledFeature = $manifestEntry = $serviceEntry = array();
+  $pipelineKindCounts = $pipelineKindLabels = $pipelineRecord = $disabledFeatures = $disabledFeature = $manifestEntry = $serviceEntry = $gateReports = $gateReport = array();
   $servicePath = $choiceVersion = $choiceStatus = $choiceOutput = $choicePath = $choiceOrigin = '';
   $choiceIsPresent = FALSE;
   $pipelineKindCount = 0;
@@ -579,7 +705,8 @@ function showVersionReport() {
   $environmentPinned = isset($acceptedEnvironmentCore['environmentCore.php']) ? ltrim((string)$acceptedEnvironmentCore['environmentCore.php'], 'vV') : '';
   $environmentFound = ltrim((string)readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'environmentCore.php', 'EnvironmentCoreVersion'), 'vV');
   if ($environmentFound !== $environmentPinned) $failureCount++;
-  print('             & its Environment Core '.$environmentFound.', requires '.$environmentPinned.$Lol);
+  // / A line the closing count includes says FAILED, from v5.1.0, so the count is the number of such lines.
+  print('             & its Environment Core '.($environmentFound === $environmentPinned ? '' : 'FAILED, reports ').$environmentFound.', requires '.$environmentPinned.$Lol);
   print('  Config     '.$ConfigVersion.', requires '.$RequiredConfigVersion.' or later'.$Lol);
   // / The machine, because a dependency that is unsupported here is unsupported because
   // / of this line & an operator reading a report needs to see it before the reasons.
@@ -598,7 +725,9 @@ function showVersionReport() {
   if ($pageCoreIsPinned) $componentChecks['Page Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'pageCore.php', 'PageCoreVersion'), $RequiredPageCoreVersion);
   // / The Storage Core is reported only where the application offers libraries, from v5.0.0.
   if ($storageIsOffered) $componentChecks['Storage Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'storageCore.php', 'StorageCoreVersion'), $RequiredStorageCoreVersion);
-  // / The Encryption Core is reported only where the application pins it as well, from HRCloud3 v1.0.2.
+  // / The Gate Core is reported only where the application pins it, from v5.1.0, as the Page Core is.
+  if (isset($RequiredGateCoreVersion) && is_string($RequiredGateCoreVersion) && trim($RequiredGateCoreVersion) !== '') $componentChecks['Gate Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'gateCore.php', 'GateCoreVersion'), $RequiredGateCoreVersion);
+  // / The Encryption Core is reported only where the application pins it as well, from v5.1.0.
   if (encryptionIsOffered()) $componentChecks['Encryption Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'encryptionCore.php', 'EncryptionCoreVersion'), $RequiredEncryptionCoreVersion);
   foreach ($componentChecks as $componentName => $componentPair) {
     if (ltrim((string)$componentPair[0], 'vV') === ltrim((string)$componentPair[1], 'vV')) print('  '.str_pad($componentName, 28).'OK, '.ltrim((string)$componentPair[0], 'vV').$Lol);
@@ -613,17 +742,17 @@ function showVersionReport() {
   else if ($eventCoreState === 'off') print('  '.str_pad('Event Core', 28).'SWITCHED OFF, so nothing is recorded'.$Lol);
   else {
     $failureCount++;
-    print('  '.str_pad('Event Core', 28).($eventCoreState === 'detached' ? 'NOT INSTALLED' : 'REFUSED').', so nothing is recorded. '.$eventCoreNotice.$Lol); }
+    print('  '.str_pad('Event Core', 28).'FAILED, '.($eventCoreState === 'detached' ? 'not installed' : 'refused').', so nothing is recorded. '.$eventCoreNotice.$Lol); }
   // / The bootstrap script is a component too, pinned exactly, though it is bash & the Engine judges it rather than reading it like a core.
   // / A script that needs attention is a failure, & one disabled because it does not match is the safe state & is not.
   if (!function_exists('findingIsBenign')) {
     $failureCount++;
-    print('  '.str_pad('Bootstrap script', 28).'UNKNOWN, the Engine environment is missing'.$Lol); }
+    print('  '.str_pad('Bootstrap script', 28).'FAILED, unknown, the Engine environment is missing'.$Lol); }
   else {
     list ($scriptIsValid, $scriptStatus) = verifyBootstrapScript();
     list ($scriptDisplayStatus, $scriptDetail) = describeBootstrapStatus($scriptStatus);
     if (!findingIsBenign($scriptDisplayStatus)) $failureCount++;
-    print('  '.str_pad('Bootstrap script', 28).strtoupper($scriptDisplayStatus).', '.$scriptDetail.$Lol); }
+    print('  '.str_pad('Bootstrap script', 28).(findingIsBenign($scriptDisplayStatus) ? strtoupper($scriptDisplayStatus) : 'FAILED, '.strtolower($scriptDisplayStatus)).', '.$scriptDetail.$Lol); }
   // / Pipelines are listed as a SECTION with a line per kind, the same shape the language
   // / packs use. One line saying thirteen verified hid that two of them scan rather than
   // / convert, & a scanner missing is a different problem from a converter missing.
@@ -647,9 +776,25 @@ function showVersionReport() {
     if (array_sum($pipelineKindCounts) === 0) print('  '.str_pad('Pipelines', 28).'NONE, this application accepts none'.$Lol);
     // / A pipeline whose tools are not installed is verified & still not offered, from v4.2.1, so it is named with the tool to install.
     // / It is not a failure, because an optional tool that is missing costs a feature rather than the application.
-    if (is_array($Pipelines) && function_exists('pipelineToolsAreInstalled')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
-      list ($pipelineIsOffered, $unmetRequirements) = pipelineToolsAreInstalled($pipelineName);
-      if (!$pipelineIsOffered) print('  '.str_pad((string)$pipelineRecord['DisplayName'], 28).'NOT OFFERED, '.implode(' & ', $unmetRequirements).' '.(count($unmetRequirements) === 1 ? 'is' : 'are').' not installed'.$Lol); } }
+    // / One whose record does not approve what it runs is not offered where --Require Current Dependency Approvals-- is TRUE, from
+    // / v5.1.0, & is named with what its record does not approve, as pipelineMayBeOffered() decides.
+    if (is_array($Pipelines) && function_exists('pipelineMayBeOffered')) foreach ($Pipelines as $pipelineName => $pipelineRecord) {
+      list ($pipelineIsOffered, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead) = pipelineMayBeOffered($pipelineName);
+      if ($pipelineIsOffered) continue;
+      redeclare($offerReasons, array());
+      if (count($unmetRequirements) > 0) $offerReasons[] = implode(' & ', $unmetRequirements).' '.(count($unmetRequirements) === 1 ? 'is' : 'are').' not installed';
+      if (!$approvalRecordWasRead) $offerReasons[] = 'its DEPENDENCY_APPROVALS.txt cannot be read';
+      else if (count($lackingApprovals) > 0 && function_exists('namesInSentence')) $offerReasons[] = namesInSentence(array_keys($lackingApprovals)).' '.(count($lackingApprovals) === 1 ? 'holds' : 'hold').' no current approval';
+      print('  '.str_pad((string)$pipelineRecord['DisplayName'], 27).' NOT OFFERED, '.implode(', & ', $offerReasons).$Lol); } }
+  // / Each gate program the application accepts is listed where the Gate Core is loaded, from v5.1.0, & one that would not
+  // / load is a failure, because no file it judges is converted until it is repaired.
+  if ($GateCoreActive && function_exists('reportGatePrograms')) {
+    print($Lol.'Gate programs'.$Lol);
+    $gateReports = reportGatePrograms();
+    if ($gateReports === array()) print('  '.str_pad('Gate programs', 28).'NONE accepted'.$Lol);
+    foreach ($gateReports as $gateReport) {
+      if (!$gateReport[1]) $failureCount++;
+      print('  '.str_pad($gateReport[0], 28).$gateReport[2].$Lol); } }
 
   // / Dependencies. An optional one says so, because losing it costs a feature rather than
   // / a subsystem.
@@ -685,6 +830,8 @@ function showVersionReport() {
     list ($identityIsOwn, $identityFlags, $identityReason) = sandboxIdentityFlags($launcherMakesUserNamespace);
     print('  '.str_pad('Sandbox identity', 28).($identityIsOwn ? 'OWN, '.$identityReason : 'HOST, '.$identityReason).$Lol); }
   $failureCount = $failureCount + printReportRows($reportSections['DependencyNotes']);
+  // / Where the dependency approvals stand follows the dependencies, from v5.1.0. No line of it is a failure.
+  printApprovalSection();
 
   // / The application's own sections, its subsystems among them, follow its dependencies.
   $failureCount = $failureCount + printReportSections($reportSections['SectionsAfterDependencies']);
@@ -707,6 +854,8 @@ function showVersionReport() {
   if ($storageIsOffered && !authenticationIsOn()) $disabledFeatures[] = array('Libraries', 'Enable Authentication');
   if (!$EnvironmentManagerMayRepair) $disabledFeatures[] = array('Environment repair', 'Environment Manager May Repair');
   if (!$EnablePerConversionLimits) $disabledFeatures[] = array('Per conversion limits', 'Enable Per Conversion Limits');
+  // / Refusing a pipeline whose record does not approve what it runs is the Engine's, from v5.1.0.
+  if (!isset($RequireCurrentDependencyApprovals) or $RequireCurrentDependencyApprovals !== TRUE) $disabledFeatures[] = array('Approval enforcement', 'Require Current Dependency Approvals');
   if (!$EnableAutoUpdates) $disabledFeatures[] = array('Automatic updates', 'Enable Automatic Updates');
   // / The event record is the Engine's from v4.3.1, & is named wherever --Record Events-- is FALSE.
   if ($eventCoreState === 'off') $disabledFeatures[] = array('Event record', 'Record Events');
@@ -743,8 +892,8 @@ function showVersionReport() {
   else {
     $failureCount++;
     $treeIsServed = (function_exists('pathHoldsPath') ? (pathHoldsPath($HostedLoc, $InstLoc) or (trim((string)$ServerRootDir) !== '' && pathHoldsPath($ServerRootDir, $InstLoc))) : ((string)@realpath($InstLoc) === (string)@realpath($HostedLoc)));
-    if ($treeIsServed) print('  '.str_pad('Installation', 28).'NOT MOVED, runs from '.$InstLoc.', which the web server serves. Run -fp as root'.$Lol);
-    else print('  '.str_pad('Installation', 28).'NOT INSTALLED, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol); }
+    if ($treeIsServed) print('  '.str_pad('Installation', 28).'FAILED, not moved, runs from '.$InstLoc.', which the web server serves. Run -fp as root'.$Lol);
+    else print('  '.str_pad('Installation', 28).'FAILED, not installed, runs from '.$InstLoc.', which is not the installed copy. Run -fp as root'.$Lol); }
   // / Setup Core is an Engine core & calls the Engine's own functions, so without an Engine it is not loaded at all.
   if ((string)@realpath($InstLoc) === (string)@realpath($ApplicationLoc)) {
     if (isset($EngineActive) && $EngineActive) list ($setupIsAvailable, $setupVersion) = verifyCoreComponent('Setup Core', 'Engine'.$DirSep.'Cores'.$DirSep.'setupCore.php', 'SetupCoreVersion', $RequiredSetupCoreVersion);
@@ -754,7 +903,7 @@ function showVersionReport() {
       $hostedDetail = ((isset($EngineActive) && $EngineActive) ? 'The Setup Core is unavailable' : 'The Engine is unavailable').'.'; }
     // / A location in step that names what a release left beside it is kept, which is not a failure.
     if ($hostedStatus !== 'ok' && $hostedStatus !== 'kept') $failureCount++;
-    print('  '.str_pad('Hosted location', 28).strtoupper($hostedStatus).', '.$HostedLoc.'. '.$hostedDetail.$Lol); }
+    print('  '.str_pad('Hosted location', 28).(($hostedStatus === 'ok' or $hostedStatus === 'kept') ? strtoupper($hostedStatus) : 'FAILED, '.strtolower($hostedStatus)).', '.$HostedLoc.'. '.$hostedDetail.$Lol); }
   print('  '.str_pad('Current user', 28).$CurrentUser.($RunningAsRoot ? ', running as root' : '').$Lol);
   print('  '.str_pad('Container detected', 28).($RunningInContainer ? 'YES' : 'NO').$Lol);
   // / The Engine's rule is the one sandboxCommand() follows, so the line says what a conversion meets.
@@ -782,7 +931,7 @@ function showVersionReport() {
   if (function_exists('misplacedDataRoots')) {
     $misplacedRoots = misplacedDataRoots();
     if (count($misplacedRoots) > 0) $failureCount++;
-    print('  '.str_pad('Data location', 28).(count($misplacedRoots) === 0 ? 'OK, outside the document root' : 'MISPLACED, '.implode(' & ', $misplacedRoots).' inside '.$ServerRootDir.'. Move '.(count($misplacedRoots) === 1 ? 'it' : 'them').' outside the document root').$Lol); }
+    print('  '.str_pad('Data location', 28).(count($misplacedRoots) === 0 ? 'OK, outside the document root' : 'FAILED, misplaced, '.implode(' & ', $misplacedRoots).' inside '.$ServerRootDir.'. Move '.(count($misplacedRoots) === 1 ? 'it' : 'them').' outside the document root').$Lol); }
   else print('  '.str_pad('Data location', 28).'UNKNOWN, the Engine is unavailable'.$Lol);
   print('  '.str_pad('Maintain .htaccess', 28).($maintainHtaccess ? 'YES' : 'NO, disabled in config.php').$Lol);
   print('  '.str_pad('Apache configuration', 28).($apacheConfigIsInstalled ? 'INSTALLED' : 'NOT INSTALLED, run -fp as root').$Lol);
@@ -824,7 +973,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -1125,7 +1274,7 @@ function getAcceptedManagers() {
     'resourceManager.php' => 'v5.0.0',
     'workerManager.php' => 'v4.0.8',
     'requestManager.php' => 'v4.1.3',
-    'authenticationManager.php' => 'v5.0.0ur');
+    'authenticationManager.php' => 'v5.1.0');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManagers is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -1143,7 +1292,7 @@ function getAcceptedEngineManifest() {
   global $EnableMemoryProtection;
   $AcceptedManifest = array();
   $AcceptedManifest = array(
-    'depends.php' => 'v5.0.0ur');
+    'depends.php' => 'v5.1.0ur');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManifest is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -2339,7 +2488,7 @@ function loadStorageCore($loadWhenOff) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether this application can keep what its libraries hold encrypted, from HRCloud3 v1.0.2.
+// / A function to say whether this application can keep what its libraries hold encrypted, from v5.1.0.
 // / Accepts nothing. Returns TRUE where it offers libraries & pins an Encryption Core.
 // / An application that pins none offers no encryption, & a library its administrator puts at the install level is never written.
 function encryptionIsOffered() {
@@ -2351,7 +2500,7 @@ function encryptionIsOffered() {
 
 // / -----------------------------------------------------------------------------------
 // / A function to say whether a library an administrator listed keeps its files encrypted, or may once its users choose, from
-// / HRCloud3 v1.0.4. Accepts nothing. Returns TRUE where the Storage Core says one is at, or lets its users raise it to, the install or
+// / v5.1.0. Accepts nothing. Returns TRUE where the Storage Core says one is at, or lets its users raise it to, the install or
 // / the user level, as storageLibraryEncrypts() says. Only the settings are read, so root may ask, & nothing is made or logged.
 function libraryNeedsDataKey() {
   // / Set variables.
@@ -2369,7 +2518,7 @@ function libraryNeedsDataKey() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to load the Encryption Core, which encrypts what a library at the install level keeps, from HRCloud3 v1.0.2.
+// / A function to load the Encryption Core, which encrypts what a library at the install level keeps, from v5.1.0.
 // / Accepts nothing. Returns whether it is loaded. It is loaded once, at the version the application pins, as every Engine core is,
 // / & verifyCoreComponent() names what was refused & why. The Storage Core asks for it where a library needs it, & -fp & -v ask for it.
 // / It is tried once in a process, because the Storage Core asks for it for every file it lists or sends, & a core that was refused
@@ -2921,7 +3070,7 @@ function startEngine() {
 // /   The Pipeline Core & what each pipeline declares, & the Workflow Core where workflows are enabled or are being checked.
 function startEngineSteps() {
   // / Set variables.
-  global $HostArchitecture, $HostMachineString, $EngineSandboxProfiles, $EngineSandboxProvider, $EnableResourceAwareness, $ResourceAwarenessActive, $EngineConfigVersion, $EngineManagedLocations, $EngineReportsItsOwnLoad, $EngineVersion, $EngineApplicationName, $ApplicationName, $WorkflowSessionAdopted, $EngineAnswer, $EnginePageState, $CapabilityCacheWasRead, $CapabilityRecords, $PipelineCoreActive, $PipelineCoreVersion, $PipelinesAreEnumerated, $Pipelines, $PipelineCount, $RequiredPipelineCoreVersion, $WorkflowCoreActive, $WorkflowCoreVersion, $RequiredWorkflowCoreVersion, $EnableWorkflows, $RunningFromCLI, $Verbose, $EnableMemoryProtection;
+  global $HostArchitecture, $HostMachineString, $EngineSandboxProfiles, $EngineSandboxProvider, $EnableResourceAwareness, $ResourceAwarenessActive, $EngineConfigVersion, $EngineManagedLocations, $EngineReportsItsOwnLoad, $EngineVersion, $EngineApplicationName, $ApplicationName, $WorkflowSessionAdopted, $EngineAnswer, $EnginePageState, $CapabilityCacheWasRead, $CapabilityRecords, $PipelineCoreActive, $PipelineCoreVersion, $PipelinesAreEnumerated, $Pipelines, $PipelineCount, $RequiredPipelineCoreVersion, $WorkflowCoreActive, $WorkflowCoreVersion, $RequiredWorkflowCoreVersion, $EnableWorkflows, $RunningFromCLI, $Verbose, $EnableMemoryProtection, $GateCoreActive, $GateCoreVersion, $RequiredGateCoreVersion;
   $EngineIsStarted = $sandboxPolicyIsValid = $resourceAwarenessIsSettled = $sessionIsEstablished = $storageLocationIsNamed = FALSE;
   $sandboxPolicyStatus = $sandboxProvider = '';
   // / The capability cache is read once per request & carried, so a conversion of ten files does not read the same file ten times.
@@ -2979,6 +3128,16 @@ function startEngineSteps() {
     if (!$PipelinesAreEnumerated) $PipelineCoreActive = FALSE; }
   if (!$PipelineCoreActive) warningEntry('The Pipeline Core is unavailable. No conversion can run until it is repaired.');
   else if ($Verbose) logEntry('Verified the Pipeline Core. '.$PipelineCount.' conversion pipeline(s) are available.');
+  // / The Gate Core judges what a file holds before the pipeline that will read it opens it, from v5.1.0. It is loaded where
+  // / the application pins it & the Pipeline Core is loaded, because it runs the programs the pipelines name, with the Pipeline Core's
+  // / allowlist filter. A missing or mismatched Gate Core is a warning, & a conversion whose pipeline names a gate program for its input
+  // / is refused until it is repaired, because such a pipeline is never handed that input unjudged.
+  $GateCoreActive = FALSE;
+  $GateCoreVersion = '';
+  if ($PipelineCoreActive && isset($RequiredGateCoreVersion) && is_string($RequiredGateCoreVersion) && trim($RequiredGateCoreVersion) !== '') {
+    list ($GateCoreActive, $GateCoreVersion) = verifyCoreComponent('Gate Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'gateCore.php', 'GateCoreVersion', $RequiredGateCoreVersion);
+    if (!$GateCoreActive) warningEntry('The Gate Core is unavailable. A conversion whose pipeline names a gate program for its input is refused until it is repaired.');
+    else if ($Verbose) logEntry('Verified the Gate Core.'); }
   // / The Workflow Core reads, checks & runs workflows. It is loaded where workflows are enabled, & for --workflow, so an administrator can
   // / check a workflow before enabling them. A missing or mismatched Workflow Core costs workflows & nothing else, so it is a warning.
   $WorkflowCoreActive = FALSE;
@@ -5605,7 +5764,7 @@ function promptOperator($operatorQuestion) {
 // / A function to repair the installation as root, which is what -fp runs.
 // / Accepts no arguments & must be run as root.
 // / Returns a success boolean & the number of paths corrected, in that order.
-// / Success means root may run the tree & the application's repair finished, &, from HRCloud3 v1.0.4, that the install secret & a
+// / Success means root may run the tree & the application's repair finished, &, from v5.1.0, that the install secret & a
 // / data key the installation needs are settled, so -fp exits 1 where either is not.
 // / -fp, --setup & an Environment Manager pass whose repair is permitted & due all run this, so there is one definition of a repair.
 // / Everything here is the Engine's: the managed locations, the install secret, root's trust in the tree, the build environment,
@@ -5678,16 +5837,16 @@ function repairInstallation() {
     if ($setupIsAvailable) {
       list ($secretIsReady, $placedSecretKey) = settleInstallSecretAsRoot(FALSE);
       if ($secretIsReady) $SecretKey = $placedSecretKey;
-      // / The secret is settled once it is a file in Secrets, from HRCloud3 v1.0.4. One read only from where an older release kept it,
+      // / The secret is settled once it is a file in Secrets, from v5.1.0. One read only from where an older release kept it,
       // / because something else holds its name in Secrets, leaves the repair unfinished.
       $secretIsPlaced = ($secretIsReady && is_file($SecretFile));
       if ($secretIsPlaced) print('  Install secret in '.$SecretLoc.'. Group '.$ApacheUser.' may read it.'.$Lol);
       else print('  Install secret NOT in '.$SecretLoc.' yet. See the lines above & root\'s log.'.$Lol); }
-    // / The data key the Encryption Core encrypts with is settled beside it, from HRCloud3 v1.0.2, once Secrets has its role.
+    // / The data key the Encryption Core encrypts with is settled beside it, from v5.1.0, once Secrets has its role.
     // / It is never the install secret, so a rotation or a replaced secret leaves every encrypted file readable.
     if ($setupIsAvailable && encryptionIsOffered()) list ($dataKeyIsReady, $dataKeyIsJudged) = settleDataKeyForRepair();
     if (!$dataKeyIsJudged) $dataKeyIsReady = FALSE;
-    // / The data key is needed wherever it could be used, from HRCloud3 v1.0.4, which is wherever sodium is here or a library encrypts.
+    // / The data key is needed wherever it could be used, from v5.1.0, which is wherever sodium is here or a library encrypts.
     $dataKeyIsNeeded = ($setupIsAvailable && encryptionIsOffered() && ((function_exists('encryptionIsAvailable') && encryptionIsAvailable()) or libraryNeedsDataKey()));
     // / Whether root may run the installation now, read exactly as every command run as root reads it before anything is loaded.
     // / A tree that still fails is named here, once.
@@ -5845,7 +6004,7 @@ function repairInstallation() {
       print('  It must download, not render.'.$Lol); }
     // / A repair that leaves an installation root may not run has not finished its job, so it
     // / does not report success. Everything else above it still ran. Nor has one whose application repair failed.
-    // / Nor, from HRCloud3 v1.0.4, has one that left the install secret, or a data key the installation needs, unsettled, because
+    // / Nor, from v5.1.0, has one that left the install secret, or a data key the installation needs, unsettled, because
     // / each is printed & logged above, & an exit status of 0 told a script that called -fp otherwise.
     $PermissionsWereFixed = ($codeIsTrustedNow && $applicationRepaired && $secretIsPlaced && ($dataKeyIsReady or !$dataKeyIsNeeded));
     logEntry('Permissions were corrected on '.$PathsCorrected.' managed path(s).'); }
@@ -5872,6 +6031,9 @@ function repairInstallation() {
 // /   Depends           Another variable this one is meaningless without. Empty when free standing.
 // /   Conflict          Optional. What follows when this is on & the variable it depends on is off, for a variable that is not ignored then.
 // /   NamedWhenChanged  Optional. Named as having no effect only once it differs from its default.
+// /   ByHand            Optional. Changed only by editing config.php, from v5.1.0. The configuration utility shows it &
+// /                     never sets or resets it, & a repair still adds it where it is missing. Each lets the application change
+// /                     itself or the host without a person, so turning one on is a decision made in the file, deliberately.
 // /   Description       The label config.php gives it. The comment block is shown alongside.
 function engineConfigModel() {
   // / Set variables.
@@ -5882,11 +6044,11 @@ function engineConfigModel() {
       'ApplicationName' => array('Type' => 'string', 'Depends' => '', 'Description' => 'Application Name String'),
       'ApplicationTitle' => array('Type' => 'string', 'Depends' => '', 'Description' => 'Application Title String'),
       // / Automatic updates are off by default from v4.2.3, so each setting that needs them is named as having no effect only once it differs from its default.
-      'EnableAutoUpdates' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Automatic Updates'),
-      'AutoUpdateTargetVersion' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Automatic Update Target Version'),
-      'UpdateSourceRepository' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Update Source Repository'),
-      'MaxUpdatePackageSize' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Maximum Update Package Size'),
-      'UpdateConnectionTimeout' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'Description' => 'Update Connection Timeout'),
+      'EnableAutoUpdates' => array('Type' => 'bool', 'Depends' => '', 'ByHand' => TRUE, 'Description' => 'Enable Automatic Updates'),
+      'AutoUpdateTargetVersion' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Automatic Update Target Version'),
+      'UpdateSourceRepository' => array('Type' => 'string', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Update Source Repository'),
+      'MaxUpdatePackageSize' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Maximum Update Package Size'),
+      'UpdateConnectionTimeout' => array('Type' => 'int', 'Depends' => 'EnableAutoUpdates', 'NamedWhenChanged' => TRUE, 'ByHand' => TRUE, 'Description' => 'Update Connection Timeout'),
       'EnableWorkflows' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Workflows'),
       'EnableWorkflowBuilder' => array('Type' => 'bool', 'Depends' => 'EnableWorkflows', 'Description' => 'Enable Workflow Builder'),
       'EnableWorkflowImportExport' => array('Type' => 'bool', 'Depends' => 'EnableWorkflows', 'Description' => 'Enable Workflow Import & Export'),
@@ -5914,12 +6076,16 @@ function engineConfigModel() {
       'EnableMemoryProtection' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Memory Protection'),
       'DeleteBuildEnvironment' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Delete Build Environment'),
       'DeleteDevelopmentDocumentation' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Delete Development Documentation'),
-      'AllowUnprivilegedNamespaces' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Allow Unprivileged Namespaces'),
+      // / Allowing unprivileged namespaces lets -fp switch a restriction of the host's kernel off, so it is changed only by editing config.php.
+      // / The two sandbox requirements change nothing on the host, & a reset puts each back to its default, which is the safe one.
+      'AllowUnprivilegedNamespaces' => array('Type' => 'bool', 'Depends' => '', 'ByHand' => TRUE, 'Description' => 'Allow Unprivileged Namespaces'),
       'RequireSandbox' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Sandbox'),
       'RequireSandboxOnDocker' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Sandbox On Docker'),
+      // / Whether a pipeline is offered only while its record approves what it runs, from v5.1.0.
+      'RequireCurrentDependencyApprovals' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Require Current Dependency Approvals'),
       // / The Environment Manager settings belong to the model as well as to config.php, because a repair can only add a setting this utility knows about.
-      'EnvironmentManagerMayRepair' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Environment Manager May Repair'),
-      'EnvironmentManagerMayRewriteConfigs' => array('Type' => 'bool', 'Depends' => 'EnvironmentManagerMayRepair', 'Description' => 'Environment Manager May Rewrite Configs'),
+      'EnvironmentManagerMayRepair' => array('Type' => 'bool', 'Depends' => '', 'ByHand' => TRUE, 'Description' => 'Environment Manager May Repair'),
+      'EnvironmentManagerMayRewriteConfigs' => array('Type' => 'bool', 'Depends' => 'EnvironmentManagerMayRepair', 'ByHand' => TRUE, 'Description' => 'Environment Manager May Rewrite Configs'),
       // / Accounts are the Engine's. These are what the Authentication Core & the Email Core read, through the names an application's contract maps.
       // / Each that needs accounts is named as having no effect only once it differs from its default, because most installations leave accounts off.
       'EnableAuthentication' => array('Type' => 'bool', 'Depends' => '', 'Description' => 'Enable Authentication'),
@@ -6622,7 +6788,7 @@ function sandboxCommand($command, $inputPath, $outputPath, $allowNetwork, $sandb
       .' --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache'
       .' --ro-bind-try /etc/ssl/certs /etc/ssl/certs'
       // / /opt is not shown, from v4.3.0. Nothing every dependency needs is installed beneath it, & a profile names the folder of one
-      // / that is, as the calibre profile names /opt/calibre, where Calibre's own installer puts it.
+      // / that is.
       .' --proc /proc'
       .' --dev /dev'
       .' --tmpfs /tmp'
@@ -6747,7 +6913,7 @@ function showHelpInfo() {
   print('  --workflow --discard-staged=ID'.$Lol);
   print('                              Discard a staged workflow. Root hands it to the web server account.'.$Lol);
   print('  --workflow --remove=ID      Remove an installed workflow. Root only.'.$Lol);
-  // / The storage commands are listed only where the application keeps its libraries encrypted, from HRCloud3 v1.0.2.
+  // / The storage commands are listed only where the application keeps its libraries encrypted, from v5.1.0.
   if (encryptionIsOffered()) {
     print('  --storage --encrypt         Encrypt what the libraries at the install or the user level hold.'.$Lol);
     print('                              Asks first. -y answers in advance. Root hands it to the web server account.'.$Lol);
@@ -6874,11 +7040,12 @@ function engineSubOptionOwners() {
     '--view' => '--config',
     // / --pipeline reaches into the components themselves, the way --setup reaches into
     // / dependencies & --config reaches into settings. Same shape, same place.
+    // / --check-depends is --pipeline's too, & is named once, as --setup's, from v5.1.0. A key named twice keeps the second, so until
+    // / then --check-depends typed on its own was said to be --pipeline's, where --setup --check-depends is the one that checks everything.
     '--list' => '--pipeline', '--describe' => '--pipeline', '--verify' => '--pipeline',
-    '--check-depends' => '--pipeline',
     // / --workflow reads, checks, exports & installs workflows, the way --pipeline reads pipelines.
     '--check' => '--workflow', '--export' => '--workflow', '--install' => '--workflow', '--install-staged' => '--workflow', '--discard-staged' => '--workflow', '--remove' => '--workflow',
-    // / --storage encrypts what the libraries hold, & tells -fp which data keys they need, from HRCloud3 v1.0.2.
+    // / --storage encrypts what the libraries hold, & tells -fp which data keys they need, from v5.1.0.
     '--encrypt' => '--storage', '--keys' => '--storage');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -6943,7 +7110,7 @@ function runEngineAccountCommand($cliArguments, $cliTarget, $cliConfirmed) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to ask the web server account which data keys the libraries record their files need, for -fp, from HRCloud3 v1.0.2.
+// / A function to ask the web server account which data keys the libraries record their files need, for -fp, from v5.1.0.
 // / Accepts nothing. Returns whether every record was read & the identifiers, each with the libraries that record it, in that order.
 // / Root never reads inside a library, because each is the web server account's, so it hands --storage --keys to that account, as it
 // / hands --account over, & reads what it prints. A command that does not end by saying every record was read counts as one that
@@ -6969,14 +7136,14 @@ function recordedStorageKeyIds() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to settle the data key the Encryption Core encrypts with, for -fp, & say what it did, from HRCloud3 v1.0.2.
+// / A function to settle the data key the Encryption Core encrypts with, for -fp, & say what it did, from v5.1.0.
 // / Accepts nothing. Returns whether a key is there that the web server account reads & a sanity check, in that order.
 // / The key is made beside the install secret in Secrets, by settleDataKeyAsRoot(), & is never the install secret. One a library
 // / records & that is not here is error 53002, & no key is made, because a new key could never stand in for it. One that is there &
 // / cannot be used is error 53003, & is never replaced, because it may be the only copy. One that cannot be written is error 53004.
 // / A library that records a key that is not the one here is a warning, because the files that key encrypted cannot be read.
 // / An Encryption Core or a sodium extension that is unavailable is error 53000 where a library is at, or lets its users raise it to, the
-// / install or the user level, as libraryNeedsDataKey() says, from HRCloud3 v1.0.4, & is said & nothing else where none is, because no
+// / install or the user level, as libraryNeedsDataKey() says, from v5.1.0, & is said & nothing else where none is, because no
 // / key is needed then & none could be used.
 // / Returns a sanity check, because it is longer than 35 lines. What happened is one of the outcomes settleDataKeyAsRoot() names.
 function settleDataKeyForRepair() {
@@ -7020,10 +7187,10 @@ function settleDataKeyForRepair() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to run --storage, the administrator's command for what the libraries hold, from HRCloud3 v1.0.2.
+// / A function to run --storage, the administrator's command for what the libraries hold, from v5.1.0.
 // / Accepts the argument list, the option & whether the operator confirmed in advance, in that order. Returns the exit status.
 // / --encrypt encrypts what every library at the install or the user level holds, or what the one named holds, with the data key, &
-// / keeps every file a user's own key sealed as it is, from HRCloud3 v1.0.3, & --keys prints which data keys
+// / keeps every file a user's own key sealed as it is, from v5.1.0, & --keys prints which data keys
 // / the libraries record their files need, which -fp reads. Every library is the web server account's, & root never works inside a
 // / folder that account can change, so root asks before --encrypt, because an administrator is at the terminal, & hands either to that
 // / account with the answer given, as it hands --account over. The library is read as it was typed, because parseArgumentVector
@@ -7381,6 +7548,8 @@ function runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed) {
     if (!$cliDependenciesReady) $CommandStatus = 1;
     showDependencyFindings($cliDependencyFindings);
     // / The verdict is printed by showDependencyFindings(), because the component that owns the table owns its summary.
+    // / The approvals the records hold follow, from v5.1.0, & none changes the exit status, because none is a fault.
+    if (function_exists('checkApprovals') && function_exists('showApprovalFindings')) showApprovalFindings(checkApprovals(approvalRecordsInUse(), $cliSubsystem));
     print($Lol); }
   else if (in_array('--output-supply-chain', $cliArguments, TRUE) or extractCliOption($cliArguments, '--output-supply-chain') !== '') {
     logEntry('Command line invocation. Writing a supply chain report.');
@@ -7469,7 +7638,7 @@ function runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed) {
   // / --setup with no option is a request to see what --setup can do.
   else {
     print($Lol.'Setup options'.$Lol);
-    print('  --check-depends              Report the state of every dependency.'.$Lol);
+    print('  --check-depends              Report the state of every dependency & approval.'.$Lol);
     print('  --install-depends            Install everything absent or too old.'.$Lol);
     print('  --update-depends             Upgrade everything already installed.'.$Lol);
     print('  --uninstall-depends          Remove a subsystem. Requires --subsystem.'.$Lol);
@@ -7778,17 +7947,23 @@ function readDeclaredVersions($sourcePattern, $versionName) {
 // / A function to decide what one pin should say.
 // / Accepts the pin's current version, & the pattern & name its version is declared under.
 // / Returns the status, the version that ships & a detail, in that order.
-// / The status is 'ok', 'differs', 'hand' or 'refused'. A pin nothing declares is set by
+// / The status is 'ok', 'differs', 'hand', 'refused' or 'absent'. A pin nothing declares is set by
 // / hand. A pin whose components disagree, or where one of them declares nothing, cannot be
 // / built, because writing either version would hide the disagreement rather than settle it.
+// / A bootstrap script the application does not ship is absent, from v5.1.0, & is no failure, because an application need not
+// / ship one, as the kit's Starter ships none, & a script that is not there is never run. Every other pin names what ships.
 function resolvePinVersion($pinnedVersion, $sourcePattern, $versionName) {
   // / Set variables.
-  global $EnableMemoryProtection;
+  global $InstLoc, $EnableMemoryProtection;
   $PinStatus = 'hand';
   $ShippedVersion = $PinDetail = '';
   $declaredVersions = $distinctVersions = array();
   $everyFileDeclares = FALSE;
   if ($sourcePattern === '') $PinDetail = 'no shipped file declares it';
+  else if ($versionName === 'SCRIPT_VERSION' && strpos((string)$sourcePattern, '..') === FALSE
+    && empty(glob(rtrim((string)$InstLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.ltrim((string)$sourcePattern, DIRECTORY_SEPARATOR)))) {
+    $PinStatus = 'absent';
+    $PinDetail = 'the application ships no bootstrap script'; }
   else {
     list ($declaredVersions, $everyFileDeclares) = readDeclaredVersions($sourcePattern, $versionName);
     $distinctVersions = array_values(array_unique($declaredVersions));
@@ -7838,13 +8013,13 @@ function pinLinePattern($pinStyle, $pinKey) {
 // / application's, & an entry there can never redirect a pin the Engine owns.
 function listEnginePins() {
   // / Set variables.
-  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EnableMemoryProtection;
+  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EngineAcceptedGates, $EnableMemoryProtection;
   $EnginePins = array();
   $EntryPinsReadable = FALSE;
   $engineSources = $pinSources = $pinMatches = $pinMatch = array();
   $entryPath = $entryContents = $enginePath = $contractFile = $pinKey = $pinVersion = '';
   $engineSources = array('KernelVersion' => 'Resources/Kernel/kernel.php', 'EngineVersion' => 'Resources/Engine/engine.php', 'SetupCoreVersion' => 'Resources/Engine/Cores/setupCore.php',
-    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCoreVersion' => 'Resources/Engine/Cores/encryptionCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
+    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCoreVersion' => 'Resources/Engine/Cores/encryptionCore.php', 'GateCoreVersion' => 'Resources/Engine/Cores/gateCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
   $pinSources = array_merge((isset($EnginePinSources) && is_array($EnginePinSources)) ? $EnginePinSources : array(), $engineSources);
   $entryPath = $InstLoc.$DirSep.engineApplicationEntryPoint();
   $enginePath = $InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'engine.php';
@@ -7866,6 +8041,9 @@ function listEnginePins() {
     'Label' => 'Pipeline '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/'.basename($pinKey).'/pipelineConfig.php', 'Name' => 'PipelineVersion');
   if (isset($EngineAcceptedSharedModules) && is_array($EngineAcceptedSharedModules)) foreach ($EngineAcceptedSharedModules as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
     'Label' => 'Shared '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/Shared/'.basename($pinKey), 'Name' => 'SharedModuleVersion');
+  // / Each gate program the application accepts is pinned in its contract, as a shared module is, from v5.1.0.
+  if (isset($EngineAcceptedGates) && is_array($EngineAcceptedGates)) foreach ($EngineAcceptedGates as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
+    'Label' => 'Gate '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/Gates/'.basename($pinKey), 'Name' => 'GateProgramVersion');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $engineSources, $pinSources, $pinMatches, $pinMatch, $entryPath, $entryContents, $enginePath, $contractFile, $pinKey, $pinVersion);
   return array($EnginePins, $EntryPinsReadable); }
@@ -7920,7 +8098,7 @@ function runEngineBuildCommand($cliTarget, $cliSecondTarget) {
   $enginePins = $enginePin = $pendingWrites = $pinRows = $pinRow = $pinnedManagers = $newVersions = $managerPaths = array();
   $managerPin = '';
   $entryPinsReadable = $writePins = $fileWritten = FALSE;
-  $pinsChecked = $pinsMatching = $pinsChanged = $pinsRefused = $pinsByHand = $pinsDiffering = 0;
+  $pinsChecked = $pinsMatching = $pinsChanged = $pinsRefused = $pinsByHand = $pinsDiffering = $pinsAbsent = 0;
   $buildAction = ($cliTarget === '') ? '--pins' : $cliTarget;
   $writePins = ($cliSecondTarget === '--write');
   if ($buildAction !== '--pins' or ($cliSecondTarget !== '' && !$writePins)) {
@@ -7947,9 +8125,11 @@ function runEngineBuildCommand($cliTarget, $cliSecondTarget) {
       if ($pinRow[3] === 'refused') $pinsRefused++;
       if ($pinRow[3] === 'hand') $pinsByHand++;
       if ($pinRow[3] === 'differs') $pinsDiffering++;
+      if ($pinRow[3] === 'absent') $pinsAbsent++;
       if ($pinRow[3] === 'ok') $statusText = 'OK';
       else if ($pinRow[3] === 'hand') $statusText = 'SET BY HAND, '.$pinRow[4];
       else if ($pinRow[3] === 'refused') $statusText = 'CANNOT BUILD, '.$pinRow[4];
+      else if ($pinRow[3] === 'absent') $statusText = 'NOT SHIPPED, '.$pinRow[4];
       else $statusText = $writePins ? 'CHANGED' : 'WOULD CHANGE';
       printf('  %-36s %-9s %-9s %s'.$Lol, $pinRow[0], $pinRow[1], ($pinRow[2] === '' ? '-' : $pinRow[2]), $statusText); }
     // / A manager nothing pins is reported, because nothing refuses it when it is wrong.
@@ -7958,12 +8138,12 @@ function runEngineBuildCommand($cliTarget, $cliSecondTarget) {
     $managerPaths = glob($InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'Managers'.$DirSep.'*.php');
     if (!is_array($managerPaths)) $managerPaths = array();
     foreach ($managerPaths as $managerPath) if (!in_array(basename($managerPath), $pinnedManagers, TRUE)) printf('  %-36s %-9s %-9s %s'.$Lol, 'Manager '.basename($managerPath), '-', readComponentVersion('Engine'.$DirSep.'Managers'.$DirSep.basename($managerPath), 'ManagerVersion'), 'NOT PINNED, nothing refuses it when it is wrong');
-    $PinsMatch = ($entryPinsReadable && $pinsRefused === 0 && ($pinsMatching + $pinsByHand + ($writePins ? $pinsChanged : 0)) === $pinsChecked);
+    $PinsMatch = ($entryPinsReadable && $pinsRefused === 0 && ($pinsMatching + $pinsByHand + $pinsAbsent + ($writePins ? $pinsChanged : 0)) === $pinsChecked);
     if (!$PinsMatch) $CommandStatus = 1;
-    print($Lol.'  '.$pinsChecked.' pin(s). '.$pinsMatching.' match, '.($writePins ? $pinsChanged.' changed' : $pinsDiffering.' would change').', '.$pinsRefused.' cannot be built & '.$pinsByHand.' are set by hand.'.$Lol.$Lol);
+    print($Lol.'  '.$pinsChecked.' pin(s). '.$pinsMatching.' match, '.($writePins ? $pinsChanged.' changed' : $pinsDiffering.' would change').', '.$pinsRefused.' cannot be built'.($pinsAbsent > 0 ? ', '.$pinsAbsent.' not shipped' : '').' & '.$pinsByHand.' are set by hand.'.$Lol.$Lol);
     logEntry('The build checked '.$pinsChecked.' pin(s)'.($writePins ? ' & changed '.$pinsChanged : '').'. '.$pinsRefused.' could not be built.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $buildAction, $pinStatus, $shippedVersion, $pinDetail, $statusText, $managerPath, $managerName, $pinFile, $enginePins, $enginePin, $pendingWrites, $pinRows, $pinRow, $pinnedManagers, $newVersions, $managerPaths, $managerPin, $entryPinsReadable, $writePins, $fileWritten, $pinsChecked, $pinsMatching, $pinsChanged, $pinsRefused, $pinsByHand, $pinsDiffering, $cliTarget, $cliSecondTarget);
+  purgeSensitiveMemory($EnableMemoryProtection, $buildAction, $pinStatus, $shippedVersion, $pinDetail, $statusText, $managerPath, $managerName, $pinFile, $enginePins, $enginePin, $pendingWrites, $pinRows, $pinRow, $pinnedManagers, $newVersions, $managerPaths, $managerPin, $entryPinsReadable, $writePins, $fileWritten, $pinsChecked, $pinsMatching, $pinsChanged, $pinsRefused, $pinsByHand, $pinsDiffering, $pinsAbsent, $cliTarget, $cliSecondTarget);
   return array($CommandStatus, $PinsMatch); }
 // / -----------------------------------------------------------------------------------
 
@@ -8040,6 +8220,22 @@ function rotateInstallSecret($rotationConfirmed) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to move this process out of the folder the operator started it in, for a command that moves the installation.
+// / Accepts nothing. Returns whether the process now works from the filesystem root.
+// / -fp, -u & --setup --install-complete move the installation aside, & each run removes what the last one moved aside, so a
+// / shell that was inside the installation is left in the installation it replaced, & after another run in no folder at all.
+// / A process working in a folder that is gone hands it to every program it starts, & dash says getcwd() failed for each.
+// / The filesystem root is never moved, so each of these works from there, from v5.1.0. None of them takes a path an
+// / operator names, so nothing is read from the folder that is left. The kernel keeps that folder in $OperatorFolder.
+function leaveOperatorFolder() {
+  // / Set variables.
+  $RootWasEntered = FALSE;
+  $RootWasEntered = @chdir(DIRECTORY_SEPARATOR);
+  if (!$RootWasEntered) warningEntry('The filesystem root could not be entered, so this command works in the folder it was started in.');
+  return $RootWasEntered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to run one of the Engine's commands, or say that the command is not one.
 // / Accepts the argument list, the command, its target, a second target & whether the
 // / operator confirmed in advance, in that order.
@@ -8052,7 +8248,7 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   global $RunningAsRoot, $CurrentUser, $ApacheUser, $EnableMemoryProtection;
   $CommandWasHandled = TRUE;
   $CommandStatus = 0;
-  $cliListenerAuthorized = $cliPinsMatch = FALSE;
+  $cliListenerAuthorized = $cliPinsMatch = $rootWasEntered = FALSE;
   $cliWhoami = $typedTarget = '';
   // / Every command the listener owns. Recognized for all users & refused for the wrong one.
   $listenerCommands = array('-l', '--listen', '-k', '--kill', '--kill-all-workers', '--kill-every-worker');
@@ -8093,20 +8289,27 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   else if (in_array($cliCommand, $setupCommands, TRUE) && $cliCommand !== '--pipeline' && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A setup command was refused for an unauthorized user.');
   else if ($cliCommand === '--pipeline') $CommandStatus = runEnginePipelineCommand($cliTarget, $cliSecondTarget);
   else if ($cliCommand === '--config') $CommandStatus = runEngineConfigCommand($cliArguments, $cliConfirmed);
-  else if ($cliCommand === '--setup') $CommandStatus = runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed);
+  // / --install-complete installs the tree that runs, as -fp does, so it works from the filesystem root too, from v5.1.0.
+  else if ($cliCommand === '--setup') {
+    if (in_array('--install-complete', $cliArguments, TRUE)) $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineSetupCommand($cliArguments, $cliTarget, $cliConfirmed); }
   else if (in_array($cliCommand, $listenerCommands, TRUE)) $CommandStatus = runEngineListenerCommand($cliCommand, $cliTarget, $cliConfirmed, $cliWhoami, $cliListenerAuthorized);
   // / A root only command issued by a standard user is named rather than dismissed, & told
   // / it needs root rather than being allowed to run & quietly achieve nothing.
   else if (in_array($cliCommand, $cleanCommands, TRUE) && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A clean was refused for an unauthorized user.');
   else if (in_array($cliCommand, $cleanCommands, TRUE)) $CommandStatus = runEngineCleanCommand($cliTarget);
   else if (in_array($cliCommand, $rootCommands, TRUE) && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
-  else if (in_array($cliCommand, $rootCommands, TRUE)) $CommandStatus = runEngineRootCommand($cliCommand, $cliTarget);
+  // / -fp installs the tree that runs where it is not the installation, & removes what an earlier run moved aside, so it works from the
+  // / filesystem root, from v5.1.0. The Environment Manager's pass moves nothing.
+  else if (in_array($cliCommand, $rootCommands, TRUE)) {
+    if ($cliCommand !== '--run-environment-manager') $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineRootCommand($cliCommand, $cliTarget); }
   // / Rotating the install secret stops & starts the listener, so it is the Engine's command, & root's alone.
   // / The kernel rewrites the secret itself.
   // / Accounts are the web server account's, so --account is that account's & root's, & root hands it to that account.
   else if ($cliCommand === '--account' && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'An account command was refused for an unauthorized user.');
   else if ($cliCommand === '--account') $CommandStatus = runEngineAccountCommand($cliArguments, $cliTarget, $cliConfirmed);
-  // / What the libraries hold is the web server account's, so --storage is that account's & root's, & root hands it to that account, from HRCloud3 v1.0.2.
+  // / What the libraries hold is the web server account's, so --storage is that account's & root's, & root hands it to that account, from v5.1.0.
   else if ($cliCommand === '--storage' && !$cliListenerAuthorized) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A storage command was refused for an unauthorized user.');
   else if ($cliCommand === '--storage') $CommandStatus = runEngineStorageCommand($cliArguments, $cliTarget, $cliConfirmed);
   else if ($cliCommand === '--rotate-secret' && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
@@ -8123,10 +8326,13 @@ function dispatchEngineCommand($cliArguments, $cliCommand, $cliTarget, $cliSecon
   else if (in_array($cliCommand, $workflowCommands, TRUE)) $CommandStatus = runEngineWorkflowCommand($cliArguments, $cliCommand, $cliTarget, $cliConfirmed);
   // / -u installs a release of the application from where its updates come from, & it is root's alone.
   else if (in_array($cliCommand, $updateCommands, TRUE) && !$RunningAsRoot) $CommandStatus = refuseCommandForUser($cliCommand, $cliWhoami, 'A root only command was refused for an unauthorized user.');
-  else if (in_array($cliCommand, $updateCommands, TRUE)) $CommandStatus = runEngineUpdateCommand($cliTarget);
+  // / An update moves the installation it replaces aside, so it works from the filesystem root, from v5.1.0.
+  else if (in_array($cliCommand, $updateCommands, TRUE)) {
+    $rootWasEntered = leaveOperatorFolder();
+    $CommandStatus = runEngineUpdateCommand($cliTarget); }
   else $CommandWasHandled = FALSE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $cliListenerAuthorized, $cliPinsMatch, $cliWhoami, $typedTarget, $listenerCommands, $setupCommands, $rootCommands, $cleanCommands, $buildCommands, $managerCommands, $workflowCommands, $updateCommands, $cliArguments, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed);
+  purgeSensitiveMemory($EnableMemoryProtection, $rootWasEntered, $cliListenerAuthorized, $cliPinsMatch, $cliWhoami, $typedTarget, $listenerCommands, $setupCommands, $rootCommands, $cleanCommands, $buildCommands, $managerCommands, $workflowCommands, $updateCommands, $cliArguments, $cliCommand, $cliTarget, $cliSecondTarget, $cliConfirmed);
   return array($CommandWasHandled, $CommandStatus); }
 // / -----------------------------------------------------------------------------------
 

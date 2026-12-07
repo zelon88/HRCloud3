@@ -25,6 +25,9 @@
 // again, & it sets --Recovery Keys-- to required, forbidden & a value that is none of the three, as a user & -v see each, & -fp's exit status.
 // From v1.0.5 it puts a plain file in bob's space as another program would, for a listing to find, & reads the name each settings form
 // that asks for a password carries.
+// From v1.1.1 it keeps a library that compresses what it keeps encrypted & one that lets each user choose, uploads to each, downloads & copies
+// what was written compressed whole & by range, damages its index, has root compress what --storage --encrypt encrypts, & repairs a
+// config.php from v1.1.0, which names no --Require Current Dependency Approvals--.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -536,7 +539,7 @@ check('bob is offered Drive, his own to write & to empty, & Shared, which he onl
   && (int)field($reply, 'UploadLimit') > 0 && field($reply, 'TrashDays') === 30, $page);
 check('asking for the libraries makes nothing', namesIn($librariesFolder) === array('swept'), implode(' ', namesIn($librariesFolder)));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('alice', array('StorageAction' => 'libraries'));
-check('alice, an administrator, may write Shared & empty its trash', strpos($page, '{"Name":"Shared","Kind":"shared","Writable":true,"Purgeable":true,"Level":"none","Levels":[]}') !== FALSE, $page);
+check('alice, an administrator, may write Shared & empty its trash', strpos($page, '{"Name":"Shared","Kind":"shared","Writable":true,"Purgeable":true,"Level":"none","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false}') !== FALSE, $page);
 
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Drive', 'StorageFolder' => ''));
 $bobSpaces = namesIn($librariesFolder.'/Drive');
@@ -995,8 +998,8 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
 check('a sign in made before Mine was at the user level keeps no key, so a write to Mine is answered sign-in-again, & nothing is kept', field($reply, 'Outcome') === 'sign-in-again'
   && !file_exists($bobMine.'/Files/early.txt') && namesIn($keysFolder) === array(), $page);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
-check('the libraries say each one\'s level', strpos($page, '{"Name":"Mine","Kind":"personal","Writable":true,"Purgeable":true,"Level":"user","Levels":[]}') !== FALSE
-  && strpos($page, '{"Name":"Vault","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[]}') !== FALSE, $page);
+check('the libraries say each one\'s level', strpos($page, '{"Name":"Mine","Kind":"personal","Writable":true,"Purgeable":true,"Level":"user","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false}') !== FALSE
+  && strpos($page, '{"Name":"Vault","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false}') !== FALSE, $page);
 
 signInFor('bob', $bobPassword);
 $keyNames = namesIn($keysFolder);
@@ -1212,11 +1215,11 @@ check('-v says Drive\'s users may raise it to the user level, on the disk the da
   && strpos($said, '  '.str_pad('Recovery keys', 28).'Offered'."\n") !== FALSE && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
 check('the libraries tell bob the level his space in Drive is at, & the levels he may choose', strpos($page,
-  '{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":["none","install","user"]}') !== FALSE, $page);
+  '{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":["none","install","user"],"Compression":"off","Compresses":false,"CompressChosen":false}') !== FALSE, $page);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
 check('settings draws the card a choice of level is drawn in, hidden until its script finds one, with each level\'s words, & says nothing of a recovery key being required or forbidden',
-  strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' hidden>") !== FALSE
-  && strpos($page, "<div id='hrc3Levels'></div>") !== FALSE && strpos($page, 'hrc3RecoveryRequired') === FALSE && strpos($page, 'hrc3RecoveryForbidden') === FALSE
+  strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' data-hrc3-compress='Compress what I add to {library}' data-hrc3-compress-note='Your files take less room, and less of your storage, while the library keeps them encrypted. What you add is compressed from then on, and what is there already stays as it is. The server can tell how far each part of a file shrank, though never what it holds.' hidden>") !== FALSE
+  && strpos($page, "<div id='hrc3Levels'></div>") !== FALSE && strpos($page, "<p class='hrc3-note' id='hrc3LevelsMore' hidden>Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.</p>") !== FALSE && strpos($page, 'hrc3RecoveryRequired') === FALSE && strpos($page, 'hrc3RecoveryForbidden') === FALSE
   && strpos($page, "data-hrc3-action='recovery-make'") !== FALSE && $complaint === '' && !phpComplained($page), $page);
 // From v1.0.5 each form that asks for a password names the account first, in a field drawn hidden that has no name, so nothing sends it.
 preg_match_all('/<form [^>]*>.*?<\/form>/s', $page, $settingsForms);
@@ -1557,8 +1560,8 @@ chmod($termsPath, 0644);
 check('terms the web server account cannot read are not offered, which -v fails & a page warns of', strpos($said, '  '.str_pad('Documents', 28)
   .'FAILED, the terms of service cannot be read, privacy policy offered, & a user must agree again once either changes'."\n") !== FALSE && $failedIn($said) === $failedBefore + 1
   && strpos($page, 'hrc3DocumentTerms') === FALSE && strpos($page, 'hrc3DocumentPrivacy') !== FALSE
-  && webLogSays(array('The terms of service --Terms Of Service File-- names, at '.$termsPath.', is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read')),
-  $said.webLogLinesWith('--Terms Of Service File--'));
+  && webLogSays(array('The terms of service, at '.$termsPath.', is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read')),
+  $said.webLogLinesWith('The terms of service, at '));
 rewriteInstalled($configPath, $mineConfig);
 signInFor('bob', $bobPasswordNow);
 // A config.php from v1.0.5 names no document, which --config --repair adds, each at its default, & raises its version.
@@ -1579,7 +1582,112 @@ check('a config.php from v1.0.5 is refused for want of the documents, & --config
 check('no request made PHP complain while HRAI answered, files were organized & documents were agreed to', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 14. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
+// Part 14. Compression, from v1.1.1. Packed compresses what it keeps encrypted, & Choice lets each user choose, as config.php says in the copy
+// in memory, beside Vault & Mine, where they stay until the accounts are removed. What bob uploads to each is written compressed where it
+// should be, & is read back & copied whole & by range, & --storage --encrypt compresses what it encrypts in Packed.
+$packedFolder = $librariesFolder.'/Packed';
+$choiceFolder = $librariesFolder.'/Choice';
+$bobPacked = $packedFolder.'/'.$bobFolder;
+$bobChoice = $choiceFolder.'/'.$bobFolder;
+$mineLine = "  'Mine' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user'),\n";
+$packedConfig = str_replace($mineLine, $mineLine."  'Packed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'on'),\n"
+  ."  'Choice' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'offered'),\n", $mineConfig);
+if (substr_count($mineConfig, $mineLine) !== 1 or $packedConfig === $mineConfig) testStop('The config.php Part 11 wrote does not list Mine as it wrote it.');
+rewriteInstalled($configPath, $packedConfig);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v says Packed compresses its files as they are written, & each user of Choice may have theirs compressed, & fails nothing more',
+  strpos($said, '  '.str_pad('Packed', 28).'OK, personal, encrypted, its names sealed, its files compressed as they are written, made on first use at /DATA/HRCloud3/Libraries/Packed, on the disk its data key is on'."\n") !== FALSE
+  && strpos($said, '  '.str_pad('Choice', 28).'OK, personal, encrypted, its names sealed, each user may have their files compressed as they are written, made on first use at /DATA/HRCloud3/Libraries/Choice, on the disk its data key is on'."\n") !== FALSE
+  && $failedIn($said) === $failedBefore && !phpComplained($said), $said);
+$ledgerText = str_repeat("A report line that says the same thing again, as reports do.\n", 4000);
+$ledgerChunks = intdiv(strlen($ledgerText) + 65535, 65536);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Packed', 'StorageWhenTaken' => 'keep'),
+  array(array('ledger.txt', $ledgerText), array('photo.jpg', $ledgerText), array('note.txt', 'short')));
+$storedLedger = (string)@file_get_contents(onDisk($bobPacked.'/Files/ledger.txt'));
+$storedPhoto = (string)@file_get_contents(onDisk($bobPacked.'/Files/photo.jpg'));
+$storedNote = (string)@file_get_contents(onDisk($bobPacked.'/Files/note.txt'));
+check('what bob uploads to Packed is written compressed, at the second version of the format, but a photo, which is never tried, & a file too short to shrink',
+  field($reply, 'Outcome') === 'uploaded' && substr($storedLedger, 0, 12) === "HRPCRYPT\x02\x01\x01\x00" && substr($storedLedger, -16) === 'HRPINDEX'.pack('P', $ledgerChunks)
+  && strlen($storedLedger) < 20000 && strpos($storedLedger, 'report line') === FALSE && substr($storedPhoto, 0, 12) === "HRPCRYPT\x01\x01\x00\x00"
+  && strlen($storedPhoto) === 128 + strlen($ledgerText) + 16 * $ledgerChunks && substr($storedNote, 0, 9) === "HRPCRYPT\x01" && strlen($storedNote) === 128 + 5 + 16
+  && webOwns(onDisk($bobPacked.'/Files/ledger.txt'), 0600) && namesIn($bobPacked.'/Incoming') === array() && count(preg_grep('/ledger|photo|note/', namesBeneath($bobPacked))) === 0,
+  $page.implode(' ', namesBeneath($bobPacked)));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Packed'));
+$packedSizes = array();
+foreach ((array)field($reply, 'Entries') as $packedEntry) $packedSizes[(string)field($packedEntry, 'Name')] = field($packedEntry, 'Size');
+check('a listing gives each the size that was uploaded, compressed or not', $packedSizes === array('ledger.txt' => strlen($ledgerText), 'note.txt' => 5, 'photo.jpg' => strlen($ledgerText)), $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Packed', 'StorageName' => 'ledger.txt'));
+check('a file written compressed is downloaded whole, as it was uploaded, with its length', $status === 200 && $page === $ledgerText
+  && strpos($headers, 'Content-Length: '.strlen($ledgerText)) !== FALSE && $complaint === '', $headers);
+$packedRanges = array();
+foreach (array(array('bytes=65530-65545', 65530, 16), array('bytes=0-0', 0, 1), array('bytes=-7', strlen($ledgerText) - 7, 7), array('bytes=131070-196610', 131070, 65541)) as $rangeCase) {
+  list ($status, $headers, $page) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Packed', 'StorageName' => 'ledger.txt'), array(), array('HTTP_RANGE='.$rangeCase[0]));
+  if ($status !== 206 or $page !== substr($ledgerText, $rangeCase[1], $rangeCase[2]) or strpos($headers, 'Content-Length: '.$rangeCase[2]) === FALSE) $packedRanges[] = $rangeCase[0].' '.$status.' '.strlen($page); }
+check('& by range, within a chunk, across the end of one & of the last, which its index finds', $packedRanges === array(), implode(', ', $packedRanges));
+$storedLedgerPath = mustBeInstallFolder(onDisk($bobPacked.'/Files/ledger.txt'));
+rewriteInstalled($storedLedgerPath, substr_replace($storedLedger, chr(ord($storedLedger[strlen($storedLedger) - 17]) ^ 1), strlen($storedLedger) - 17, 1));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Packed', 'StorageName' => 'ledger.txt'));
+check('one whose index was changed sends nothing, & the log says it is damaged', field($reply, 'Outcome') === 'unavailable' && strpos($page, 'report line') === FALSE
+  && webLogSays(array('/Files/'.basename($storedLedgerPath).' is damaged, so it could not be read.')), $page);
+rewriteInstalled($storedLedgerPath, $storedLedger);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Packed', 'StorageName' => 'ledger.txt', 'StorageDestinationLibrary' => 'Drive',
+  'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
+list ($backStatus, $backHeaders, $backPage, $backComplaint, $backReply) = storageAsk('bob', array('StorageAction' => 'copy', 'StorageLibrary' => 'Drive', 'StorageName' => 'ledger.txt',
+  'StorageDestinationLibrary' => 'Packed', 'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
+check('copied out into Drive it is decrypted whole on the way, & copied back in it is compressed again as it is encrypted', field($reply, 'Outcome') === 'copied'
+  && (string)@file_get_contents($bobSpace.'/Files/ledger.txt') === $ledgerText && field($backReply, 'Outcome') === 'copied' && field($backReply, 'Name') === 'ledger (2).txt'
+  && substr((string)@file_get_contents(onDisk($bobPacked.'/Files/ledger (2).txt')), 0, 9) === "HRPCRYPT\x02", $page.$backPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'libraries'));
+check('the libraries tell bob that what he writes to Packed is compressed, & that Choice offers it & he has not chosen it', strpos($page,
+  '{"Name":"Packed","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[],"Compression":"on","Compresses":true,"CompressChosen":false}') !== FALSE && strpos($page,
+  '{"Name":"Choice","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[],"Compression":"offered","Compresses":false,"CompressChosen":false}') !== FALSE, $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Choice', 'StorageWhenTaken' => 'keep'), array(array('before.txt', $ledgerText)));
+$beforeChoice = (string)@file_get_contents(onDisk($bobChoice.'/Files/before.txt'));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'compress', 'StorageLibrary' => 'Choice', 'StorageCompress' => 'on'));
+check('until he chooses it, what he uploads to Choice is not compressed, & what he chooses is kept in his space\'s own folder, beside its level', substr($beforeChoice, 0, 9) === "HRPCRYPT\x01"
+  && field($reply, 'Outcome') === 'compression-set' && field($reply, 'Chosen') === 'on' && field($reply, 'Compresses') === TRUE && (string)@file_get_contents($bobChoice.'/Compression') === "on\n"
+  && webOwns($bobChoice.'/Compression', 0600), $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Choice', 'StorageWhenTaken' => 'keep'), array(array('after.txt', $ledgerText)));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Choice', 'StorageName' => 'after.txt'));
+list ($listStatus, $listHeaders, $listPage) = storageAsk('bob', array('StorageAction' => 'libraries'));
+check('& what he uploads after is compressed, what was there already is left as it was, & the libraries say he chose it',
+  substr((string)@file_get_contents(onDisk($bobChoice.'/Files/after.txt')), 0, 9) === "HRPCRYPT\x02" && (string)@file_get_contents(onDisk($bobChoice.'/Files/before.txt')) === $beforeChoice
+  && $getPage === $ledgerText && strpos($listPage, '"Name":"Choice","Kind":"personal","Writable":true,"Purgeable":true,"Level":"install","Levels":[],"Compression":"offered","Compresses":true,"CompressChosen":true}') !== FALSE,
+  $page.$getPage.$listPage);
+list ($status, $headers, $page, $complaint, $offReply) = storageAsk('bob', array('StorageAction' => 'compress', 'StorageLibrary' => 'Choice', 'StorageCompress' => 'off'));
+list ($status, $headers, $page, $complaint, $packedReply) = storageAsk('bob', array('StorageAction' => 'compress', 'StorageLibrary' => 'Packed', 'StorageCompress' => 'off'));
+list ($status, $headers, $page, $complaint, $wrongReply) = storageAsk('bob', array('StorageAction' => 'compress', 'StorageLibrary' => 'Choice', 'StorageCompress' => 'yes'));
+check('he turns it off again, & a library that does not offer it, or a choice that is neither on nor off, is refused & changes nothing', field($offReply, 'Outcome') === 'compression-set'
+  && field($offReply, 'Compresses') === FALSE && field($packedReply, 'Outcome') === 'compression-refused' && field($wrongReply, 'Outcome') === 'compression-refused'
+  && (string)@file_get_contents($bobChoice.'/Compression') === "off\n", json_encode(array($offReply, $packedReply, $wrongReply)));
+$plainPacked = mustBeInstallFolder($bobPacked.'/Files/plain-log.txt');
+rewriteInstalled($plainPacked, $ledgerText);
+chown($plainPacked, 'www-data');
+chmod($plainPacked, 0600);
+list ($status, $said) = hrcloud3($installed, array('--storage', '--encrypt', 'Packed', '-y'));
+list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Packed', 'StorageName' => 'plain-log.txt'));
+check('--storage --encrypt compresses what it encrypts in Packed, which is sent as it was', $status === 0
+  && preg_match('/^  Packed {22}1 file\(s\) encrypted, 4 already were, 1 name\(s\) sealed, 0 failed$/m', $said) === 1 && !file_exists($plainPacked)
+  && substr((string)@file_get_contents(onDisk($plainPacked)), 0, 9) === "HRPCRYPT\x02" && $getPage === $ledgerText && !phpComplained($said), $said.$getPage);
+// A config.php from v1.1.0 names no --Require Current Dependency Approvals--, which --config --repair adds, at its default, & raises its version.
+$approvalsStart = strpos($shippedConfig, "// /  --Require Current Dependency Approvals--\n");
+$approvalsEnd = strpos($shippedConfig, "\$RequireCurrentDependencyApprovals = FALSE;\n");
+if ($approvalsStart === FALSE or $approvalsEnd === FALSE or $approvalsEnd < $approvalsStart) testStop('The installed config.php does not set --Require Current Dependency Approvals-- as HRCloud3 ships it.');
+$olderApprovalsConfig = str_replace("\$ConfigVersion = 'v".$configVersion."';", "\$ConfigVersion = 'v1.1.0';",
+  substr($shippedConfig, 0, $approvalsStart).substr($shippedConfig, $approvalsEnd + strlen("\$RequireCurrentDependencyApprovals = FALSE;\n")));
+rewriteInstalled($configPath, $olderApprovalsConfig);
+list ($olderStatus, $olderSaid) = hrcloud3($installed, array('-v'));
+list ($repairStatus, $repairSaid) = hrcloud3($installed, array('--config', '--repair', '-y'));
+$repairedConfig = (string)file_get_contents($configPath);
+rewriteInstalled($configPath, $packedConfig);
+check('a config.php from v1.1.0 is refused for want of --Require Current Dependency Approvals--, & --config --repair adds it, at FALSE, & raises its version', $olderStatus !== 0
+  && strpos($olderSaid, 'Missing Variables: ') !== FALSE && strpos($olderSaid, 'RequireCurrentDependencyApprovals') !== FALSE && $repairStatus === 0
+  && substr_count($repairedConfig, "\n\$RequireCurrentDependencyApprovals = FALSE;\n") === 1 && strpos($repairedConfig, "\$ConfigVersion = 'v".$configVersion."';") !== FALSE
+  && !phpComplained($olderSaid.$repairSaid), $olderSaid.$repairSaid);
+check('no request made PHP complain while files were compressed', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 15. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
 // among them, & the record of each one's keys.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
@@ -1587,6 +1695,9 @@ check('--account --remove takes bob\'s space in Drive with his account, without 
   && !phpComplained($said), $said);
 check('& his space in Vault, & leaves the record of the keys Vault needs, which is the library\'s', !file_exists($bobVault) && namesIn($vaultFolder) === array('.hrcloud3')
   && (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n", implode(' ', namesIn($vaultFolder)));
+check('& his spaces in Packed & Choice, with what he chose for Choice, & leaves each one\'s own record of the data key', !file_exists($bobPacked) && !file_exists($bobChoice)
+  && namesIn($packedFolder) === array('.hrcloud3') && namesIn($choiceFolder) === array('.hrcloud3') && (string)@file_get_contents($packedFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n",
+  implode(' ', namesIn($packedFolder)).' '.implode(' ', namesIn($choiceFolder)));
 check('& his space in Mine, & the record of his keys, & leaves Mine\'s own record of the data key, & alice\'s keys', !file_exists($bobMine) && namesIn($mineFolder) === array('.hrcloud3')
   && !file_exists($bobKeysPath) && namesIn($keysFolder) === array(basename($aliceKeysPath)) && (string)@file_get_contents($mineFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n",
   implode(' ', namesIn($mineFolder)).' '.implode(' ', namesIn($keysFolder)));
@@ -1599,7 +1710,7 @@ check('--account --remove -y removes alice, & Users & Drive are left empty but f
 rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 15. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 16. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);

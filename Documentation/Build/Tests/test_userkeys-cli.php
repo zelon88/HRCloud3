@@ -1,7 +1,7 @@
 <?php
-// HRProprietary Engine v5.0.0ur. The unit suite of the encryption keys the Authentication Core keeps for each user, from HRCloud3 v1.0.3, held
-// to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From HRCloud3 v1.0.4 it holds the core to what --Recovery Keys--
-// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From HRCloud3 v1.1.0 it holds
+// HRProprietary Engine v5.1.0. The unit suite of the encryption keys the Authentication Core keeps for each user, from v5.1.0, held
+// to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From v5.1.0 it holds the core to what --Recovery Keys--
+// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From v5.1.0 it holds
 // the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
 // TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
 //
@@ -27,7 +27,7 @@ $tree = testTree(isset($argv[1]) ? $argv[1] : (string)getcwd());
 requireContainment();
 $authenticationCoreFile = $tree.'/Resources/Engine/Cores/authenticationCore.php';
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
-if (!is_file($authenticationCoreFile) or !is_file($encryptionCoreFile)) testStop($tree.' has no Authentication Core or no Encryption Core. This suite tests the keys they keep, from HRCloud3 v1.0.3.');
+if (!is_file($authenticationCoreFile) or !is_file($encryptionCoreFile)) testStop($tree.' has no Authentication Core or no Encryption Core. This suite tests the keys they keep, from v5.1.0.');
 if (!extension_loaded('sodium')) testStop('PHP\'s sodium extension is not loaded here, & a user\'s key is made of it.');
 
 // What the kernel, the Engine & the application would have set before the Authentication Core was loaded.
@@ -379,7 +379,7 @@ check('a key the record would no longer wrap is never handed back, so nothing is
   && $unwrappedKeys === array() && $unwrappedId === '' && $unwrappedChanged === FALSE && $unwrappedRecord === $cutRecord);
 
 
-// Part 8. What an administrator allows of recovery keys, from HRCloud3 v1.0.4. A value that is none of the three is offered, with one warning
+// Part 8. What an administrator allows of recovery keys, from v5.1.0. A value that is none of the three is offered, with one warning
 // in a process. Where they are forbidden, none is made or used, & one made before is let go, with every seal made for it, as its user signs in.
 $readSettings = array();
 foreach (array('offered', 'required', 'forbidden', 'sometimes', TRUE, NULL) as $testedValue) {
@@ -534,7 +534,7 @@ check('where a recovery key is required, a key made for an account is sealed for
   && openSealedUserKey($fullRequired['Keys'][0]['Seal'], $recoverySecret, $recoveryPublic, $fullRequiredId) === array(TRUE, $fullRequiredKeys[$fullRequiredId]));
 $TestRecoveryKeys = 'offered';
 
-// Part 9. An identifier PHP keeps as an integer, from HRCloud3 v1.0.4. PHP turns an array key that is a whole number written in decimal
+// Part 9. An identifier PHP keeps as an integer, from v5.1.0. PHP turns an array key that is a whole number written in decimal
 // digits into an integer, & about one identifier in 2,000 is one. A key such as that was never wrapped for a sign in before, so its user
 // could never keep it. frank's record holds one, wrapped under his password, as a sign in would have made it.
 $TestUserLevel = TRUE;
@@ -556,7 +556,7 @@ check('a key whose identifier is a whole number in decimal digits is kept by a s
   preg_match('/^[1-9][0-9]{15}$/D', $digitId) === 1 && $frankWrapMade && $frankWritten === TRUE && $frankOutcome === 'signed-in' && keysFor($frankSignIn)[1] === array($digitId => $digitKey)
   && $frankExchange === 'exchanged' && keysFor($frankExchanged)[1] === array($digitId => $digitKey) && count(preg_grep('/^(WARNING|ERROR)!!! /', $frankLog)) === 0,
   $digitId.' '.implode("\n", $frankLog));
-// Part 10. Agreeing to this server's terms of service & privacy policy, from HRCloud3 v1.1.0. A document is offered only where it can be
+// Part 10. Agreeing to this server's terms of service & privacy policy, from v5.1.0. A document is offered only where it can be
 // read, a user agrees by sending the hash of what their page showed, & an account keeps the hash of each document & when, & never the text.
 // An account that never agreed, & one whose documents changed where agreeing again is required, agrees before it is signed in, & only a
 // correct password learns that it must.
@@ -658,7 +658,7 @@ $TestPrivacyFile = $documentsFolder.'/missing.txt';
 $TestLog = array();
 list ($partDocuments, $partHash, $partWhole) = agreementDocuments();
 list ($partAgain) = agreementDocuments();
-$partWarnings = count(preg_grep('/^WARNING!!! The privacy policy --Privacy Policy File-- names/', $TestLog));
+$partWarnings = count(preg_grep('/^WARNING!!! The privacy policy, at /', $TestLog));
 list ($missingRow, $missingFailed) = describeAgreement();
 $_POST = array('SignInAgreement' => $partHash);
 $jessRegistered = registerAccount('jess', 'jess@example.com', 'jess password');

@@ -34,7 +34,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / File Information ...
-// / v1.1.0.
+// / v1.1.1.
 // / This file contains the configuration information for HRCloud3.
 // / Fill out this file completely & accurately before running the application.
 // / Serious filesystem damage could occur from incorrect directory settings.
@@ -64,7 +64,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 // /   The version of HRCloud3 in which this config file last gained or lost a setting.
 // /   The core refuses to run against a config file that is missing settings it requires.
 // /   Do not change this value by hand. An update & --config --repair keep it current.
-$ConfigVersion = 'v1.1.0';
+$ConfigVersion = 'v1.1.1';
 // / ------------------------------
 
 // / ------------------------------
@@ -164,6 +164,16 @@ $MarkPageComponents = FALSE;
 // /   Each user's page encrypts what their space already holds once they raise it, & a file is never
 // /   kept less encrypted than it was, so a level lowered later changes only what is added after.
 // /   Default is the library's Encryption, which lets its users choose nothing.
+// /   From v1.1.1 Compression is off, on, or offered, for a personal library alone. on compresses each
+// /   file written to the library as it is encrypted, so it does something only at install or user, or
+// /   where users may raise their space to either. offered lets each user turn it on for their own
+// /   space in Settings. What a library holds already is kept as it is, & a file whose name says it is
+// /   compressed already, as a photo, a film, a song or an archive, is never tried. Compressing costs
+// /   time as each file is written, a great deal on a small computer, & reading a file back costs
+// /   little. The disk shows how far each part of a file shrank, though never what it holds, so a user
+// /   who would rather it did not can leave offered off. A library at none is best compressed by its
+// /   disk, as btrfs & ZFS can, which HRCloud3 never sees.
+// /   Default is off.
 // /   A library that cannot be used is left out & the log says why. Where none can be, a personal
 // /   library named Drive is used.
 // /   Run  php cloudCore.php -v  to see each library & whether it can be used.

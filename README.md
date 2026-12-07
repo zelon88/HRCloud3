@@ -26,7 +26,11 @@ HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pa
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.0 is HRCloud3 on the HRProprietary Engine v5.0.1, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.1 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.1 added:
+- The HRProprietary Engine v5.1.0, which carries every change HRCloud3 made to the Engine through v1.1.0.
+- Compression, for a library that keeps its files encrypted. Set its `Compression` to `on`, or to `offered` to let each user turn it on for their own space in Settings. What is added from then on is compressed as it is encrypted, a 64 KiB part at a time, so downloading part of a file still reads only that part. Photos, films, songs & archives are never tried, because they are compressed already, & what a library already holds is kept as it is.
 
 What v1.1.0 added:
 - Sealed names. A library at `install` or `user` seals the name of every file & folder it keeps, as it encrypts each file, so its disk shows no name a user gave. Pages show each name as it was given, & every action is still one rename. A name may be at most 127 bytes there.
@@ -84,7 +88,7 @@ The prototype that held this repository until v0.9.7 is retired. Its notes are k
 ## 🗺️ What Is Planned
 
 Roughly in this order:
-- Compression with a dictionary of each user's own.
+- Compressing what a library already holds.
 - The rest of the web interface: administration.
 - Apps for the App Launcher, sandboxed & first party, such as Notes.
 - A Home of your own, with shortcuts & workflows pinned to it, & an HRAI that does more.
@@ -132,6 +136,16 @@ To let each user choose, give a personal library an `EncryptionUpTo` above its `
 
 An encrypted library seals every name too. Each folder keeps the IV its names are sealed under in a file named ` .hrcloud3-iv`, which begins with a space, so back up every file in a folder, & nothing its names need is left behind.
 
+### 🗜️ Compressing a Library
+
+A library that keeps its files encrypted can compress them as well, as each is encrypted. Give it a `Compression` of `on`, or `offered` for a personal library, which lets each user turn it on for their own space in Settings:
+
+```
+'Drive' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'offered'),
+```
+
+What is written from then on is compressed, & what the library holds already is kept as it is. Compressing costs time as each file is uploaded, a lot on a small computer like a Raspberry Pi, & reading a file back costs little. It uses PHP's own zlib, which every common PHP carries. Each 64 KiB part of a file is compressed on its own, with nothing of any other file, so the disk shows how far each part shrank, though never what it holds. A library that is not encrypted is best compressed by its disk, as btrfs & ZFS can. `Documentation/ABOUT_ENCRYPTION.txt` says more under --Compression--.
+
 ### 📄 Terms of Service & Privacy Policy
 
 Write each as a plain text file, & keep it beside `config.php` in the installation, `/DATA/HRCloud3/Application/Resources`, which nothing can fetch, so only HRCloud3 shows it. Then name both in that `config.php`:
@@ -153,7 +167,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php --config --repair
 sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 ```
 
-`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4 & the terms of service & privacy policy for v1.1.0, which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults, & is refused where it drops code, as v1.0.1 drops `Resources/ScanCore`. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, the terms of service & privacy policy for v1.1.0, & `--Require Current Dependency Approvals--` for v1.1.1, each of which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
 
 ## 📚 Documentation
 

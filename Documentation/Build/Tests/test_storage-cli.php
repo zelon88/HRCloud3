@@ -1,7 +1,7 @@
 <?php
-// HRProprietary Engine v5.0.0ur. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt says it has, & from HRCloud3 v1.0.2
-// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from HRCloud3 v1.0.3 at the user level. From HRCloud3 v1.0.4
-// it holds each user's choice of level, & from HRCloud3 v1.0.5 what a listing finds that the walk would encrypt.
+// HRProprietary Engine v5.0.0. The unit suite of the Storage Core, held to every rule ABOUT_STORAGE.txt says it has, & from v5.1.0
+// to every rule ABOUT_ENCRYPTION.txt says a library at the install level has, & from v5.1.0 at the user level. From v5.1.0
+// it holds each user's choice of level, & from v5.1.0 what a listing finds that the walk would encrypt.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_storage-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -13,10 +13,12 @@
 // It makes a data location, libraries, spaces, links that lead out of them & a trash, in the scratch folder, & asks the core of each.
 // An upload & a download need a web request, so an application's own suite asks those of its loader, as HRCloud3's does, & this suite asks
 // everything else.
-// From HRCloud3 v1.0.2 it lifts the Encryption Core too, & the kernel's functions that read a file without following anything, & makes a
+// From v5.1.0 it lifts the Encryption Core too, & the kernel's functions that read a file without following anything, & makes a
 // data key in a Secrets of its own. It keeps libraries at the install level, & has --storage --encrypt encrypt what they hold. It lifts
 // the functions that encrypt a file in place into namespaces, where a stand-in for one call makes a page change, take, swap or delete
 // what is being encrypted at exactly the moment that matters, & then lets the call go ahead.
+// From HRCloud3 v1.1.1 it keeps libraries that compress what they keep encrypted, & each user's choice of it, in Part 18, & reads what each
+// wrote with the Encryption Core's own readers, which test_encryption-cli.php holds to the format.
 // It removes nothing itself. What the Storage Core removes is what it made, beneath the scratch folder.
 
 if (PHP_SAPI !== 'cli') { if (!headers_sent()) http_response_code(404); die(); }
@@ -51,7 +53,7 @@ $SecretLoc = $DataRootLoc.'/Secrets';
 $EngineSettingNames = array('LibraryLocation' => 'LibraryLoc', 'UserLocation' => 'UserLoc', 'StorageLibraries' => 'TestLibraries', 'TrashLifetime' => 'TestTrashLifetime',
   'UserStorageQuota' => 'TestQuota', 'StorageReserveMegabytes' => 'TestReserve', 'DocumentRoot' => 'TestDocumentRoot');
 $TestDocumentRoot = $documentRoot;
-// What --Recovery Keys-- says, from HRCloud3 v1.0.4, as recoveryKeyPolicy() stands in for the Authentication Core's in Part 15.
+// What --Recovery Keys-- says, from v5.1.0, as recoveryKeyPolicy() stands in for the Authentication Core's in Part 15.
 $TestRecoveryPolicy = 'offered';
 
 liftFunctions($tree.'/Resources/Kernel/kernel.php', array('getChildFunction', 'purgeSensitiveMemory', 'printableText', 'applicationSetting', 'sanitizeString', 'sanitize', 'sanitizePath', 'redeclare',
@@ -76,18 +78,22 @@ liftFunctions($storageCoreFile, array('storageNameIsUsable', 'libraryNameIsUsabl
   'storageDiskName', 'storageNameKeyRank', 'newStorageDiskName', 'movedStorageDiskName', 'freeStorageDiskName', 'sealStorageFolderNames', 'storageRecordNames', 'openTrashRecordNames',
   'freeReturnedName', 'storageFilesAfterIn', 'sealTrashRecordNames', 'forgetConversionFor', 'forgetConversionForNames', 'storageDiskPath', 'shownStoragePath', 'storageRuleKinds',
   'storageRulesPath', 'storageRuleIsWhole', 'readStorageRules', 'writeStorageRules', 'storageRuleFor', 'shownStorageRules', 'answerStorageRules', 'organizeStorageItem',
-  'storeOrganizedUploads', 'storageNameHolds', 'searchStorageSpace', 'sealedStorageSpace', 'shredStorageEncryption'), array());
+  'storeOrganizedUploads', 'storageNameHolds', 'searchStorageSpace', 'sealedStorageSpace', 'shredStorageEncryption', 'readLibraryCompression', 'storageCompressionPath',
+  'storageCompressionIsChosen', 'storageSpaceCompresses', 'storageCompressionSkips', 'storageCompressionIsLoaded', 'storedFileNeedsCompression', 'storageCopyBytesAt', 'storedItemShownName',
+  'chooseStorageCompression'), array());
 liftFunctions($storageCoreFile, array('placeStorageItem', 'renameStorageItem', 'moveStorageItem', 'removeStorageTree', 'trashStorageItem', 'restoreStorageItem', 'purgeStorageTrash',
   'sweepStorageFolders', 'removeAccountStorage', 'answerStorageAction', 'storeUploadedFile', 'writeStorageAuthors', 'forgetStorageAuthors', 'recordStorageKeyId', 'encryptStorageUpload',
   'storeUploadedFileAt', 'returnStoredFile', 'placeEncryptedStoredFile', 'encryptStoredFile', 'recordEncryptingOrigin', 'recoverEncryptingFolder', 'writeStorageConversion', 'forgetStorageConversion',
   'writeStorageRecord', 'storageFolderIv', 'renameStorageDiskName'), array('unlink', 'rmdir', 'rename'));
-// The Encryption Core, from HRCloud3 v1.0.2, but for the three functions that make a data key as root, which test_encryption-cli.php tests.
+// The Encryption Core, from v5.1.0, but for the three functions that make a data key as root, which test_encryption-cli.php tests.
 $encryptionCoreFile = $tree.'/Resources/Engine/Cores/encryptionCore.php';
-if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core, which the Storage Core uses from HRCloud3 v1.0.2.');
+if (!is_file($encryptionCoreFile)) testStop($tree.' has no Encryption Core, which the Storage Core uses from v5.1.0.');
 liftFunctions($encryptionCoreFile, array('encryptionFormat', 'encryptionIsAvailable', 'encryptionLevelIsUsable', 'shredEncryptionBytes', 'encryptionCountBytes', 'encryptionBytesCount',
   'encryptedFileBytes', 'readEncryptionBytes', 'dataKeyId', 'describeEncryptionHeader', 'makeEncryptionHeader', 'readEncryptionHeader', 'classifyEncryptedFile', 'openFileKey', 'cryptEncryptionChunk',
   'encryptFileStream', 'decryptFileRange', 'encryptedChunkOpens', 'dataKeyPath', 'readDataKey', 'describeDataKey', 'userKeysAreAvailable', 'reencryptFileStream', 'makeUserKey',
-  'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName', 'makeNameIvText'), array());
+  'nameFormat', 'nameSealingIsAvailable', 'encodeNameText', 'decodeNameText', 'nameKeyTag', 'makeNameKey', 'sealName', 'sealedNameTag', 'openSealedName', 'makeNameIvText',
+  'compressionIsAvailable', 'compressedFileBytesAtMost', 'makeEncryptionHeaderAt', 'readCompressedIndex', 'compressedChunkPlace', 'openChunkBody', 'readEncryptedChunk', 'writeEncryptedStream',
+  'compressFileStream', 'recompressFileStream'), array());
 // The web server account's numbers are kept for the life of the process the first time they are asked for, so they are asked for once
 // here, as the web server account's, before Part 12 names root as that account for the folders this suite owns.
 if (webServerAccountNumbers()[1] < 0) testStop('This host has no www-data group, which a data key is given here as -fp gives it to the web server account.');
@@ -142,7 +148,7 @@ function namesOf($entries) {
   foreach ((array)$entries as $entry) $names[] = (string)field($entry, 'Name');
   return $names; }
 
-// Stands in for the Authentication Core's signedInUserKeys(), from HRCloud3 v1.0.3, which opens the keys a request's sign in keeps. It hands
+// Stands in for the Authentication Core's signedInUserKeys(), from v5.1.0, which opens the keys a request's sign in keeps. It hands
 // back the keys TestSessionKeys holds, for the account folder TestSessionFolder names, as a sign in that keeps them would, & none otherwise.
 $TestSessionKeys = array();
 $TestSessionFolder = '';
@@ -150,7 +156,7 @@ function signedInUserKeys() {
   $sessionKeys = (array)$GLOBALS['TestSessionKeys'];
   return array(count($sessionKeys) > 0, $sessionKeys, (string)$GLOBALS['TestSessionFolder'], (count($sessionKeys) > 0 ? '' : 'no-keys')); }
 
-// Makes a name key of every key this suite has made, from HRCloud3 v1.1.0, so a check can open a name a library sealed with any of them: each
+// Makes a name key of every key this suite has made, from v5.1.0, so a check can open a name a library sealed with any of them: each
 // key of 32 bytes the suite keeps in a variable whose name ends Key, as the data key, the other key & each user's do, each key a sign in
 // keeps & each in TestNameRawKeys.
 $TestNameRawKeys = array();
@@ -164,7 +170,7 @@ function testNameKeys() {
     if ($keyWasMade) $nameKeys[dataKeyId($rawKey)] = $nameKey; }
   return $nameKeys; }
 
-// Finds where a path a user would name is kept on the disk, from HRCloud3 v1.1.0, where a library seals the names in it. Each part that is not
+// Finds where a path a user would name is kept on the disk, from v5.1.0, where a library seals the names in it. Each part that is not
 // there as it is written is looked for among the sealed names of the folder above it, opened with every key testNameKeys() makes, under
 // that folder's IV, as sealedNameTag() & openSealedName() open one, so a check reads what the core sealed by the name its user gave it, &
 // never by a name the core looked up. A part found neither way is kept as it is written, so a check that nothing is there still holds.
@@ -184,7 +190,7 @@ function onDisk($plainPath) {
     $walkedPath .= '/'.($foundName !== '' ? $foundName : $pathPart); }
   return $walkedPath; }
 
-// Lists the names in a folder, in order, as its user sees them, from HRCloud3 v1.1.0: each sealed name opened as onDisk() opens one, & the
+// Lists the names in a folder, in order, as its user sees them, from v5.1.0: each sealed name opened as onDisk() opens one, & the
 // IV the folder keeps left out, as a listing leaves it out. A sealed name nothing opens is listed as it is on the disk.
 function shownNamesIn($folderPath) {
   $folderPath = onDisk($folderPath);
@@ -198,19 +204,19 @@ function shownNamesIn($folderPath) {
   sort($shownNames);
   return $shownNames; }
 
-// Finds where a file another program puts in a folder a user would name lands, from HRCloud3 v1.1.0: in the folder onDisk() finds, under the
+// Finds where a file another program puts in a folder a user would name lands, from v5.1.0: in the folder onDisk() finds, under the
 // name the program gives it, which no program seals.
 function onDiskParent($plainPath) {
   return onDisk(dirname((string)$plainPath)).'/'.basename((string)$plainPath); }
 
-// Opens the names a space keeps again, from HRCloud3 v1.1.0, as the next request would find its space, where a check changed which keys the
+// Opens the names a space keeps again, from v5.1.0, as the next request would find its space, where a check changed which keys the
 // sign in keeps or the space records since the space was found.
 function fresh($storageSpace) {
   list ($freshSpace) = openStorageNames($storageSpace, array());
   return $freshSpace; }
 
-// Seals the names in one folder of a space as its walk would, from HRCloud3 v1.1.0, for a check that puts something there by hand as
-// HRCloud3 would have kept it, & hands back how many were sealed.
+// Seals the names in one folder of a space as its walk would, from v5.1.0, for a check that puts something there by hand as
+// the Storage Core would have kept it, & hands back how many were sealed.
 function sealNamesIn($storageSpace, $plainFolder) {
   list ($nameMayGoAhead, $nameEncryption) = storageNameEncryption($storageSpace);
   list ($sealingSpace) = sealingStorageSpace($storageSpace, $nameEncryption);
@@ -636,8 +642,10 @@ foreach ($fieldCases as $fieldCase) {
 check('each action answers what its fields allow, & a name is used exactly as it was written', $wrongAnswers === array() && is_dir($LibraryLoc.'/Drive/aaaaaaaaaaaaaaaaaa/Files/Ok (2)'), implode("\n", $wrongAnswers));
 testRequest(array());
 list ($storageReply, $fileWasSent, $replyIsJudged) = answerStorageAction($storageSettings, 'libraries', $bob);
+// From HRCloud3 v1.1.1 each says its Compression, whether what the account writes to it is compressed, & whether they chose it.
 check('the libraries are listed with what each user may do, & how long the trash keeps what it holds', field($storageReply, 'Outcome') === 'libraries' && field($storageReply, 'TrashDays') === 30
-  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":[]},{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none","Levels":[]}]',
+  && json_encode(field($storageReply, 'Libraries')) === '[{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false},'
+  .'{"Name":"Shared","Kind":"shared","Writable":false,"Purgeable":false,"Level":"none","Levels":[],"Compression":"off","Compresses":false,"CompressChosen":false}]',
   json_encode($storageReply));
 testRequest(array('StorageAction' => 'list', 'StorageName' => "name\0", 'StorageTrashId' => '20261127061500-1a2b3c4d5e6f7a8b', 'StorageWhenTaken' => 'keep '));
 check('a field is read only where it is exactly what it must be', storageInput('StorageAction', 'action') === array('list', TRUE) && storageInput('StorageName', 'name') === array('', FALSE)
@@ -660,7 +668,7 @@ check('-v names a library in use, one made on first use, one of its own location
   && !file_exists($LibraryLoc.'/Fresh'), implode("\n", $reportRows));
 
 
-// Part 13. Libraries at the install level, from HRCloud3 v1.0.2. Each records which data keys its files need, what is written to one is
+// Part 13. Libraries at the install level, from v5.1.0. Each records which data keys its files need, what is written to one is
 // encrypted with the data key, what is read from one is decrypted, a copy encrypts or decrypts as it goes, & --storage --encrypt encrypts
 // what one already holds, without a lock, whatever a page does to a file while it is encrypted.
 
@@ -726,7 +734,7 @@ function sameFile($filePath) {
 // where it is recorded beside its copy, & renamed into that folder. Hands back the folder.
 function setAsideAsRunWould($storageSpace, $folderPath, $itemName, $heldFromTrash) {
   global $testDataKey;
-  // / From HRCloud3 v1.1.0 a run records the names on the disk, which onDisk() finds, as a run would have listed them.
+  // / From v5.1.0 a run records the names on the disk, which onDisk() finds, as a run would have listed them.
   $diskPath = onDisk($folderPath.'/'.$itemName);
   list ($folderPath, $itemName) = array(dirname($diskPath), basename($diskPath));
   $workFolder = makeFolder(incomingStoragePath($storageSpace['Incoming']).'.encrypting', 0700);
@@ -1394,7 +1402,7 @@ storageFile($vaultTree.'/Swept/swept.txt', 'the sweep puts this back');
 $sweptFolder = setAsideAsRunWould($bobVault, $vaultTree.'/Swept', 'swept.txt', FALSE);
 storageFile($LibraryLoc.'/Locked/notes.txt', 'the sweep puts this back too');
 $sharedFolder = setAsideAsRunWould($bobLocked, $LibraryLoc.'/Locked', 'notes.txt', FALSE);
-// From HRCloud3 v1.0.3 whatever encrypts what a space holds takes the space's own lock, so the sweep asks each space's lock, not the run's.
+// From v5.1.0 whatever encrypts what a space holds takes the space's own lock, so the sweep asks each space's lock, not the run's.
 $heldSpaceLock = fopen(dirname($bobVault['Incoming']).'/Encrypting.lock', 'c');
 $heldSharedLock = fopen(dirname($bobLocked['Incoming']).'/Encrypting.lock', 'c');
 flock($heldSpaceLock, LOCK_EX);
@@ -1470,7 +1478,7 @@ writeScratchFile($vaultRecord, $keptRecord, 0600);
 check('& where a record cannot be read, says so last & ends 1, so -fp makes no key, while the library still lists & sends nothing', $badKeysStatus === 1
   && $badKeysSaid === 'KeyId '.$testKeyId.' Locked'.PHP_EOL.'Records unreadable'.PHP_EOL && $badListed === TRUE && $badReadState === 'unavailable', $badKeysSaid);
 
-// Part 14. Libraries at the user level, from HRCloud3 v1.0.3. What is written to a personal space at the user level is sealed with its user's
+// Part 14. Libraries at the user level, from v5.1.0. What is written to a personal space at the user level is sealed with its user's
 // own key, which only their sign in keeps, & the space records which of their keys its files need. A file a key of theirs they cannot open
 // seals is locked, a page seals what the space held before a little at a time, & --storage --encrypt keeps every file a user's key sealed.
 // The Authentication Core is not lifted here. signedInUserKeys() stands in for it, & hands back the keys a check names, as a sign in would.
@@ -1782,12 +1790,12 @@ pcntl_waitpid($runChild, $runStatus);
 check('a run waits for a page that holds its space\'s lock, & encrypts what the space holds once the page lets go', sealedBy($aliceTree.'/alice-by-hand.txt') === $aliceUserId
   && $runEndedEarly === FALSE && $sealedWhileHeld === '' && sealedBy($aliceTree.'/waited.txt') === $testKeyId, json_encode($aliceAgain));
 $mineRow = describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Mine'], 0, $secretDevice, TRUE);
-check('-v says a library at the user level is encrypted with each user\'s key, & from HRCloud3 v1.1.0 that its names are sealed', $mineRow === 'OK, personal, encrypted with each user\'s key, its names sealed, '.$LibraryLoc.'/Mine', $mineRow);
+check('-v says a library at the user level is encrypted with each user\'s key, & from v5.1.0 that its names are sealed', $mineRow === 'OK, personal, encrypted with each user\'s key, its names sealed, '.$LibraryLoc.'/Mine', $mineRow);
 $TestSessionKeys = array();
 $TestSessionFolder = '';
 
 
-// Part 15. A level each user chooses, from HRCloud3 v1.0.4. A personal library's Encryption is the lowest level its users may choose, & its
+// Part 15. A level each user chooses, from v5.1.0. A personal library's Encryption is the lowest level its users may choose, & its
 // EncryptionUpTo the highest. Each space records the level its user chose in Level, which is held between the two, & what the space holds is
 // converted to it as its user's page asks. No file is ever kept less encrypted than it was, & a write at a level below the one its record of
 // conversion names lets that record go. Where a recovery key is required, nothing is sealed with a user's key until they hold one.
@@ -2038,7 +2046,7 @@ check('a write below the level a space\'s record of conversion names lets the re
   $belowWrite === TRUE && $userRecordLeft === NULL && $sameWrite === TRUE && $installRecordKept['Level'] === 'install' && $installRecordKept['Done'] === TRUE && $aboveWrite === TRUE
   && $installRecordAbove === $installRecordKept && $noneWrite === TRUE && $recordAfterNone === NULL && sealedBy($chooseTree.'/plain.txt') === $chooserId
   && sealedBy($chooseTree.'/mine.txt') === $chooserId, json_encode(array($userRecordLeft, $installRecordKept, $installRecordAbove, $recordAfterNone)));
-// A record written before HRCloud3 v1.0.4 names no level, & is read as one of the user level.
+// A record that names no level, as HRCloud3's did before it recorded one, is read as one of the user level.
 writeScratchFile(dirname($atUser['Incoming']).'/Conversion', '{"Done":true,"Place":"Files","Names":[],"Clean":true}', 0600);
 chooseStorageLevel($storageSettings, $bobChoose, 'user');
 $olderAtUser = readStorageConversion(storageSpace($storageSettings, 'Choose', $chooser)[1]);
@@ -2049,10 +2057,10 @@ $olderAtInstall = readStorageConversion(storageSpace($storageSettings, 'Choose',
 writeScratchFile(dirname($atUser['Incoming']).'/Conversion', '{"Level":"none","Done":true,"Place":"Files","Names":[],"Clean":true}', 0600);
 $noneRecordLevel = storageConversionLevel(storageSpace($storageSettings, 'Choose', $chooser)[1]);
 $noneRecordWritten = writeStorageConversion(array_merge($atUser, array('Level' => 'none')), TRUE, 'Files', array(), TRUE);
-check('a record written before HRCloud3 v1.0.4 is read as one of the user level, a record of any level but install or user is not whole, & none is written at none',
+check('a record that names no level is read as one of the user level, a record of any level but install or user is not whole, & none is written at none',
   $olderRecord[0] === TRUE && $olderRecord[1] === 'user' && $olderRecord[2] === TRUE && $olderLevel === 'user' && $olderAtInstall[0] === FALSE && $noneRecordLevel === '' && $noneRecordWritten === FALSE,
   json_encode(array($olderRecord, $olderAtUser, $olderAtInstall)));
-check('& from HRCloud3 v1.1.0 a record written before it is never taken for one of a space converted, because its walk sealed no name, & one written since says it did',
+check('& from v5.1.0 a record written before it is never taken for one of a space converted, because its walk sealed no name, & one written since says it did',
   $olderAtUser[0] === FALSE && $olderRecord[6] === FALSE, json_encode(array($olderRecord, $olderAtUser)));
 
 // --storage --encrypt walks each space of a library its users may raise at the level its user chose, & leaves one at none as it is.
@@ -2122,7 +2130,7 @@ $TestSessionKeys = array();
 $TestSessionFolder = '';
 
 
-// Part 16. A plain file a listing finds, from HRCloud3 v1.0.5. A listing of a folder of a personal space at the install or the user level says
+// Part 16. A plain file a listing finds, from v5.1.0. A listing of a folder of a personal space at the install or the user level says
 // whether it holds a plain file with one name that the walk would encrypt, & where the space is recorded as converted, the record is let go,
 // which is a warning, & the listing asks for the space to be converted again. A file the walk passes over for good, a folder on another disk,
 // a space whose writes are held & a space whose records of keys cannot be read let nothing go.
@@ -2139,7 +2147,7 @@ function foundWarnings() {
   return count(preg_grep('/^WARNING!!! A file that is not encrypted was found in a space of the library /', (array)$GLOBALS['TestLog'])); }
 
 // Counts the warnings the log holds that a listing gives where it finds a name that is not sealed in a space recorded as converted, from
-// HRCloud3 v1.1.0.
+// v5.1.0.
 function namesWarnings() {
   return count(preg_grep('/^WARNING!!! A name that is not sealed was found in a space of the library /', (array)$GLOBALS['TestLog'])); }
 
@@ -2192,7 +2200,7 @@ check('only the folder listed is looked in, & a plain file found in a space at t
   && field(conversionOnDisk($bobSealed), 'Done') === TRUE, json_encode(array($sealedReplies, $topList, $deepList, $deepReplies)).' '.implode("\n", $TestLog));
 
 // A file the walk passes over for good never lets the record go, so a space is never walked again & again for what the walk leaves as it is.
-// From HRCloud3 v1.1.0 the name each was given lets it go once, because the walk seals a name whatever it does with what it names.
+// From v5.1.0 the name each was given lets it go once, because the walk seals a name whatever it does with what it names.
 $TestLog = array();
 storageFile($foundTree.'/linked.txt', 'one file with two names');
 if (!link(onDisk($foundTree.'/linked.txt'), $base.'/linked elsewhere.txt')) testStop('A second name could not be given to a file in the space.');
@@ -2353,7 +2361,7 @@ $TestSessionKeys = array();
 $TestSessionFolder = '';
 
 
-// Part 17. Sealed names, from HRCloud3 v1.1.0. A space at the install or the user level keeps every name its user gives anything sealed,
+// Part 17. Sealed names, from v5.1.0. A space at the install or the user level keeps every name its user gives anything sealed,
 // each on its own, under the IV of the folder it is in, which that folder keeps in a file no user may name, so the same name in two folders
 // is sealed two ways & a name moved is sealed again. A listing, a search & the trash show each as its user gave it. A name a key that is
 // locked sealed is shown as it is on the disk & is never sealed again. The walk seals what another program, or a lower level, left plain,
@@ -2666,6 +2674,194 @@ setHooks(array());
 check('-v says the names of a library above none are kept as they are where sodium cannot seal them, & does not fail it',
   strpos($plainNamesRow, 'OK, personal, encrypted, its names kept as they are, because PHP\'s sodium extension cannot seal them, ') === 0, $plainNamesRow);
 testRequest(array());
+$TestSessionKeys = array();
+$TestSessionFolder = '';
+
+
+// Part 18. Compression, from HRCloud3 v1.1.1. A library whose Compression is on has each file written to a space of it above none compressed
+// as it is encrypted, & one whose Compression is offered lets each user choose for their own space. A file whose name says it is compressed
+// already is never tried, what a space holds already is kept as it is, & a compressed file this PHP cannot read is error 53008.
+
+// Says which version of the format a stored file is written at, 1 or 2, or 0 where it is in neither, as its header's ninth byte says.
+function versionOf($plainPath) {
+  clearstatcache();
+  $diskPath = onDisk($plainPath);
+  $headerBytes = (is_file($diskPath) && !is_link($diskPath)) ? (string)file_get_contents($diskPath, FALSE, NULL, 0, 9) : '';
+  return (strlen($headerBytes) === 9 && substr($headerBytes, 0, 8) === 'HRPCRYPT') ? ord($headerBytes[8]) : 0; }
+
+// Text that compresses, of the length given.
+function squeezable($byteCount) {
+  return substr(str_repeat('A line that says the same thing again, as a log does. ', intdiv($byteCount, 50) + 1), 0, $byteCount); }
+
+$zipLibraries = array('Squeezed' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'on'),
+  'Choosy' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'user', 'Compression' => 'offered'), 'Loose' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install'),
+  'Bare' => array('Kind' => 'personal', 'Location' => ''), 'Team' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'everyone', 'Encryption' => 'install', 'Compression' => 'on'),
+  'Raisable' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install', 'Compression' => 'offered'),
+  'RaisableOn' => array('Kind' => 'personal', 'Location' => '', 'EncryptionUpTo' => 'install', 'Compression' => 'on'),
+  'WrongWord' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'yes'),
+  'SharedOffer' => array('Kind' => 'shared', 'Location' => '', 'Writers' => 'admins', 'Encryption' => 'install', 'Compression' => 'offered'),
+  'PlainOn' => array('Kind' => 'personal', 'Location' => '', 'Compression' => 'on'), 'Unset' => array('Kind' => 'personal', 'Location' => '', 'Encryption' => 'install', 'Compression' => 'off'));
+$storageSettings = testSettings(array('TestLibraries' => $zipLibraries));
+$zipCompression = array();
+foreach ($storageSettings['Libraries'] as $zipName => $zipRecord) $zipCompression[$zipName] = (string)field($zipRecord, 'Compression');
+check('a library\'s Compression is off, on or offered, offered by a personal library alone, & only where its files are encrypted, & one that cannot be used compresses nothing & is a warning',
+  $zipCompression === array('Squeezed' => 'on', 'Choosy' => 'offered', 'Loose' => 'off', 'Bare' => 'off', 'Team' => 'on', 'Raisable' => 'offered', 'RaisableOn' => 'on', 'WrongWord' => 'off', 'SharedOffer' => 'off',
+  'PlainOn' => 'off', 'Unset' => 'off') && count($storageSettings['Refused']) === 0
+  && logHolds('WARNING!!! Nothing written to the library WrongWord is compressed, because its Compression is not off, on or offered.')
+  && logHolds('WARNING!!! Nothing written to the library SharedOffer is compressed, because its Compression is offered, which only a personal library may be.')
+  && logHolds('WARNING!!! Nothing written to the library PlainOn is compressed, because it keeps no file encrypted, & a file is compressed only as it is encrypted.')
+  && count(preg_grep('/ is compressed, because /', $TestLog)) === 3 && field($storageSettings['Libraries']['Unset'], 'CompressionProblem') === '', json_encode(array($zipCompression, $TestLog)));
+list ($zipUserMade, $zipUserKey, $zipUserId) = makeUserKey();
+$zipper = array('Name' => 'zipper-record', 'Username' => 'zipper', 'Role' => 'user', 'Folder' => 'dddddddddddddddddd', 'KeyIds' => array($zipUserId), 'LockedKeys' => array(), 'KeysWereRead' => TRUE,
+  'HasRecoveryKey' => TRUE);
+$TestSessionKeys = array($zipUserId => $zipUserKey);
+$TestSessionFolder = 'dddddddddddddddddd';
+list ($squeezedReady, $zipSqueezed) = storageSpace($storageSettings, 'Squeezed', $zipper);
+list ($choosyReady, $zipChoosy) = storageSpace($storageSettings, 'Choosy', $zipper);
+list ($looseReady, $zipLoose) = storageSpace($storageSettings, 'Loose', $zipper);
+list ($bareReady, $zipBare) = storageSpace($storageSettings, 'Bare', $zipper);
+list ($teamReady, $zipTeam) = storageSpace($storageSettings, 'Team', $zipper);
+list ($raisableReady, $zipRaisable) = storageSpace($storageSettings, 'Raisable', $zipper);
+list ($raisableOnReady, $zipRaisableOn) = storageSpace($storageSettings, 'RaisableOn', $zipper);
+list ($squeezedMay, $squeezedEncryption) = storageWriteEncryption($zipSqueezed);
+list ($looseMay, $looseEncryption) = storageWriteEncryption($zipLoose);
+check('what is written to a space is compressed where its library\'s Compression is on & it is above none, or offered & its user chose it, & never at none',
+  $squeezedReady === TRUE && $choosyReady === TRUE && $teamReady === TRUE && $raisableReady === TRUE && field($zipSqueezed, 'Compresses') === TRUE && field($zipChoosy, 'Compresses') === FALSE
+  && field($zipLoose, 'Compresses') === FALSE && field($zipBare, 'Compresses') === FALSE && field($zipTeam, 'Compresses') === TRUE && field($zipRaisable, 'Compresses') === FALSE
+  && $raisableOnReady === TRUE && field($zipRaisableOn, 'Level') === 'none' && field($zipRaisableOn, 'Compresses') === FALSE
+  && $squeezedMay === TRUE && field($squeezedEncryption, 'Compresses') === TRUE && $looseMay === TRUE && !isset($looseEncryption['Compresses']));
+$zipUploadText = squeezable(300000);
+$zipUploadPath = writeScratchFile($base.'/zip-upload', $zipUploadText, 0600);
+$zipIncoming = incomingStoragePath($zipSqueezed['Incoming']);
+$zipUploaded = encryptStorageUpload($zipUploadPath, $zipIncoming, $squeezedEncryption);
+$plainUploadPath = writeScratchFile($base.'/plain-upload', $zipUploadText, 0600);
+$plainIncoming = incomingStoragePath($zipLoose['Incoming']);
+$plainUploaded = encryptStorageUpload($plainUploadPath, $plainIncoming, $looseEncryption);
+check('an upload to a space that compresses is compressed as it is encrypted, from where PHP kept it, which is taken away, & one to a space that does not is written as it always was',
+  $zipUploaded === TRUE && versionOf($zipIncoming) === 2 && filesize($zipIncoming) < intdiv(encryptedFileBytes(300000), 10) && openStored($zipIncoming) === $zipUploadText && !file_exists($zipUploadPath)
+  && $plainUploaded === TRUE && versionOf($plainIncoming) === 1 && filesize($plainIncoming) === encryptedFileBytes(300000) && openStored($plainIncoming) === $zipUploadText);
+setAside($zipIncoming);
+setAside($plainIncoming);
+check('a name says a file is compressed already where it ends in a picture\'s, a sound\'s, a film\'s, an archive\'s or a compressed document\'s extension, whatever its case',
+  storageCompressionSkips('photo.JPG') === TRUE && storageCompressionSkips('song.mp3') === TRUE && storageCompressionSkips('backup.tar.gz') === TRUE && storageCompressionSkips('book.epub') === TRUE
+  && storageCompressionSkips('letter.docx') === TRUE && storageCompressionSkips('notes.txt') === FALSE && storageCompressionSkips('jpg') === FALSE && storageCompressionSkips('xjpg') === FALSE
+  && storageCompressionSkips('Azip') === FALSE && storageCompressionSkips('archive.zip.txt') === FALSE
+  && storageCompressionSkips('') === FALSE && storageCompressionSkips(NULL) === FALSE);
+$bareTree = $zipBare['Tree'];
+$squeezedTree = $zipSqueezed['Tree'];
+$notesText = squeezable(200000);
+storageFile($bareTree.'/notes.txt', $notesText);
+storageFile($bareTree.'/photo.jpg', $notesText);
+storageFile($bareTree.'/Docs/a.txt', squeezable(70000));
+storageFile($bareTree.'/Docs/b.zip', squeezable(70000));
+list ($notesOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'notes.txt', $zipSqueezed, array(), 'keep');
+list ($photoOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'photo.jpg', $zipSqueezed, array(), 'keep');
+list ($docsOutcome) = copyStorageItem($storageSettings, $zipper, $zipBare, array(), 'Docs', $zipSqueezed, array(), 'keep');
+check('a copy into a space that compresses is compressed as it is encrypted, file by file in a folder, but a file whose name says it is compressed already, which is never tried',
+  $notesOutcome === 'copied' && $photoOutcome === 'copied' && $docsOutcome === 'copied' && versionOf($squeezedTree.'/notes.txt') === 2 && versionOf($squeezedTree.'/photo.jpg') === 1
+  && versionOf($squeezedTree.'/Docs/a.txt') === 2 && versionOf($squeezedTree.'/Docs/b.zip') === 1 && openStored($squeezedTree.'/notes.txt') === $notesText
+  && openStored($squeezedTree.'/photo.jpg') === $notesText && openStored($squeezedTree.'/Docs/a.txt') === squeezable(70000) && openStored($squeezedTree.'/Docs/b.zip') === squeezable(70000),
+  json_encode(array($notesOutcome, $photoOutcome, $docsOutcome)));
+$squeezedNotesBytes = (string)file_get_contents(onDisk($squeezedTree.'/notes.txt'));
+list ($looseOutcome) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipLoose, array(), 'keep');
+list ($bareOutcome, $bareName) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipBare, array(), 'keep');
+list ($choosyOutcome) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipChoosy, array(), 'keep');
+check('a compressed file copied where the same key seals it is copied as its bytes, compressed still, & copied out is decrypted whole, & sealed again for a space that does not compress is not compressed',
+  $looseOutcome === 'copied' && (string)file_get_contents(onDisk($zipLoose['Tree'].'/notes.txt')) === $squeezedNotesBytes && $bareOutcome === 'copied' && $bareName === 'notes (2).txt'
+  && (string)file_get_contents($bareTree.'/notes (2).txt') === $notesText && $choosyOutcome === 'copied' && versionOf($zipChoosy['Tree'].'/notes.txt') === 1
+  && sealedBy($zipChoosy['Tree'].'/notes.txt') === $zipUserId && openStoredWith($zipChoosy['Tree'].'/notes.txt', $zipUserKey) === $notesText, json_encode(array($looseOutcome, $bareOutcome, $choosyOutcome)));
+$refusedChoice = chooseStorageCompression($storageSettings, $zipSqueezed, 'on');
+$wrongChoice = chooseStorageCompression($storageSettings, $zipChoosy, 'yes');
+$sharedChoice = chooseStorageCompression($storageSettings, $zipTeam, 'on');
+$TestLog = array();
+$onChoice = chooseStorageCompression($storageSettings, $zipChoosy, 'on');
+$choicePath = $LibraryLoc.'/Choosy/dddddddddddddddddd/Compression';
+list ($choosyAgainReady, $zipChoosyOn) = storageSpace($storageSettings, 'Choosy', $zipper);
+check('a user chooses to compress their own space only where its library offers it, the choice is Compression in their space\'s own folder, & what they write from then on is compressed',
+  field($refusedChoice, 'Outcome') === 'compression-refused' && field($wrongChoice, 'Outcome') === 'compression-refused' && field($sharedChoice, 'Outcome') === 'compression-refused'
+  && field($onChoice, 'Outcome') === 'compression-set' && field($onChoice, 'Chosen') === 'on' && field($onChoice, 'Compresses') === TRUE && (string)file_get_contents($choicePath) === "on\n"
+  && field($zipChoosyOn, 'Compresses') === TRUE && logHolds('chose to compress what is written to it'), json_encode(array($refusedChoice, $wrongChoice, $sharedChoice, $onChoice)));
+list ($choosyAgain) = copyStorageItem($storageSettings, $zipper, $zipSqueezed, array(), 'notes.txt', $zipChoosyOn, array(), 'keep');
+check('a compressed file sealed again for a space that compresses is compressed again under its new key', $choosyAgain === 'copied' && versionOf($zipChoosyOn['Tree'].'/notes (2).txt') === 2
+  && sealedBy($zipChoosyOn['Tree'].'/notes (2).txt') === $zipUserId && openStoredWith($zipChoosyOn['Tree'].'/notes (2).txt', $zipUserKey) === $notesText, $choosyAgain);
+$zipListed = array();
+foreach (librariesForAccount($storageSettings, $zipper) as $zipEntry) $zipListed[(string)field($zipEntry, 'Name')] = array(field($zipEntry, 'Compression'), field($zipEntry, 'Compresses'), field($zipEntry, 'CompressChosen'));
+check('the libraries action says each library\'s Compression, whether what the account writes to it is compressed now, & whether they chose it where it is offered',
+  $zipListed['Squeezed'] === array('on', TRUE, FALSE) && $zipListed['Choosy'] === array('offered', TRUE, TRUE) && $zipListed['Raisable'] === array('offered', FALSE, FALSE)
+  && $zipListed['Bare'] === array('off', FALSE, FALSE) && $zipListed['Team'] === array('on', TRUE, FALSE), json_encode($zipListed));
+testRequest(array('StorageLibrary' => 'Choosy', 'StorageCompress' => 'off'));
+list ($offReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array('StorageLibrary' => 'Choosy', 'StorageCompress' => 'On'));
+list ($casedReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array('StorageLibrary' => 'Choosy'));
+list ($missingReply) = answerStorageAction($storageSettings, 'compress', $zipper);
+testRequest(array());
+check('a page turns it off & on with the compress action & StorageCompress, on or off, & anything else is refused & changes nothing', field($offReply, 'Outcome') === 'compression-set'
+  && field($offReply, 'Chosen') === 'off' && field($offReply, 'Compresses') === FALSE && (string)file_get_contents($choicePath) === "off\n" && field($casedReply, 'Outcome') === 'compression-refused'
+  && field($missingReply, 'Outcome') === 'compression-refused' && (string)file_get_contents($choicePath) === "off\n", json_encode(array($offReply, $casedReply, $missingReply)));
+writeScratchFile($choicePath.'.next', "maybe\n", 0600);
+if (!rename($choicePath.'.next', $choicePath)) testStop($choicePath.' could not be replaced.');
+$StorageCompressionWarned = array();
+$TestLog = array();
+list ($damagedChoiceReady, $zipChoosyDamaged) = storageSpace($storageSettings, 'Choosy', $zipper);
+list ($damagedChoiceAgain) = storageSpace($storageSettings, 'Choosy', $zipper);
+check('a choice that cannot be read is taken as off, which nobody chose to change, & is a warning once', field($zipChoosyDamaged, 'Compresses') === FALSE
+  && count(preg_grep('/Whether a space chose to be compressed, at '.preg_quote($choicePath, '/').', cannot be read, so what is written to it is not compressed\./', $TestLog)) === 1, implode("\n", $TestLog));
+chooseStorageCompression($storageSettings, $zipChoosy, 'on');
+// --storage --encrypt compresses what it encrypts in a space that compresses, & a page's walk compresses what it seals again.
+storageFile($squeezedTree.'/walked.txt', squeezable(150000));
+storageFile($squeezedTree.'/walked.png', squeezable(150000));
+list ($walkStatus, $walkSaid) = encryptLibraries('Squeezed');
+check('--storage --encrypt compresses each file it encrypts in a space that compresses, but one whose name says it is compressed already, & reads its name sealed',
+  $walkStatus === 0 && versionOf($squeezedTree.'/walked.txt') === 2 && versionOf($squeezedTree.'/walked.png') === 1 && openStored($squeezedTree.'/walked.txt') === squeezable(150000)
+  && openStored($squeezedTree.'/walked.png') === squeezable(150000) && preg_match('/^  Squeezed +2 file\(s\) encrypted, 4 already were, [0-9]+ name\(s\) sealed, 0 failed$/m', $walkSaid) === 1
+  && storedItemShownName($zipSqueezed, onDisk($squeezedTree), basename(onDisk($squeezedTree.'/walked.txt'))) === 'walked.txt'
+  && storedItemShownName($zipSqueezed, $squeezedTree, 'Item') === 'Item', $walkSaid);
+$choosyTree = $LibraryLoc.'/Choosy/dddddddddddddddddd/Files';
+recordStorageKeyId(storageKeyRecordPath($LibraryLoc.'/Choosy'), $testKeyId);
+storeEncrypted($choosyTree.'/old.txt', squeezable(140000), $testDataKey);
+storeEncrypted($choosyTree.'/old.zip', squeezable(140000), $testDataKey);
+forgetStorageConversion($zipChoosy);
+list ($choosyWalkReady, $zipChoosyWalk) = storageSpace($storageSettings, 'Choosy', $zipper);
+$choosyReplies = convertUntilDone($storageSettings, $zipChoosyWalk);
+check('a user\'s page sealing what the data key sealed with their key compresses it where they chose it, but a file whose name says it is compressed already',
+  field($choosyReplies[0], 'Outcome') === 'converted' && sealedBy($choosyTree.'/old.txt') === $zipUserId && versionOf($choosyTree.'/old.txt') === 2 && versionOf($choosyTree.'/old.zip') === 1
+  && sealedBy($choosyTree.'/old.zip') === $zipUserId && openStoredWith($choosyTree.'/old.txt', $zipUserKey) === squeezable(140000), json_encode($choosyReplies));
+list ($readState, $readHeader, $readKey, $readLength) = readAs($zipSqueezed, $squeezedTree.'/notes.txt');
+check('a compressed file is read as any other, as the length its user stored', $readState === 'encrypted' && $readLength === 200000 && field($readHeader, 'Version') === 2);
+list ($zipCopyMeasured, $zipCopyBytes) = storageCopyBytesAt($bareTree.'/Docs', 'install', TRUE);
+list ($plainCopyMeasured, $plainCopyBytes) = storageCopyBytes($bareTree.'/Docs', 'install');
+check('a copy that may be compressed is measured as the most each file of it takes compressed, & any other as it always was', $zipCopyMeasured === TRUE
+  && $zipCopyBytes === 2 * compressedFileBytesAtMost(70000) && $plainCopyMeasured === TRUE && $plainCopyBytes === 2 * encryptedFileBytes(70000), $zipCopyBytes.' '.$plainCopyBytes);
+$zipRows = array();
+foreach (array('Squeezed', 'Choosy', 'WrongWord', 'Loose') as $zipName) $zipRows[$zipName] = describeStorageLibrary($storageSettings, $storageSettings['Libraries'][$zipName], -1, -1, TRUE);
+check('-v says a library compresses what is written to it, or lets each user, or why it cannot, which fails nothing', strpos($zipRows['Squeezed'], 'OK, personal, encrypted, its names sealed, its files compressed as they are written, ') === 0
+  && strpos($zipRows['Choosy'], ', each user may have their files compressed as they are written, ') !== FALSE && strpos($zipRows['WrongWord'], 'OK, ') === 0
+  && strpos($zipRows['WrongWord'], ', its files not compressed, because its Compression is not off, on or offered, ') !== FALSE && strpos($zipRows['Loose'], 'compress') === FALSE, json_encode($zipRows));
+// Without zlib: the functions that ask whether this PHP can compress are lifted into a namespace where it cannot.
+liftFunctionsInto('nozip', $storageCoreFile, array('storedFileNeedsCompression', 'prepareStoredFileRead', 'storageCompressionIsLoaded', 'describeStorageLibrary', 'copyStorageFileAt'), array());
+standInFor('nozip', array('compressionIsAvailable'));
+setHooks(array('compressionIsAvailable' => function ($arguments) { return array('answer', FALSE); }));
+$StorageCompressionMissing = array();
+$TestLog = array();
+list ($nozipState) = readAs($zipSqueezed, $squeezedTree.'/notes.txt', 'nozip\prepareStoredFileRead');
+list ($nozipPlainState) = readAs($zipSqueezed, $squeezedTree.'/photo.jpg', 'nozip\prepareStoredFileRead');
+$nozipLoaded = nozip\storageCompressionIsLoaded('Squeezed');
+$nozipLoadedAgain = nozip\storageCompressionIsLoaded('Squeezed');
+$nozipRow = nozip\describeStorageLibrary($storageSettings, $storageSettings['Libraries']['Squeezed'], -1, -1, TRUE);
+list ($nozipCopied, $nozipFinding) = nozip\copyStorageFileAt(onDisk($squeezedTree.'/notes.txt'), $zipBare['Incoming'].'/nozip-copy', array('Level' => 'none', 'DataKey' => '', 'KeyId' => '',
+  'Known' => array($testKeyId), 'Keys' => array($testKeyId => $testDataKey)));
+list ($nozipBytesCopied) = nozip\copyStorageFileAt(onDisk($squeezedTree.'/notes.txt'), $zipLoose['Incoming'].'/nozip-bytes', array('Level' => 'install', 'DataKey' => $testDataKey, 'KeyId' => $testKeyId,
+  'Known' => array($testKeyId), 'Keys' => array($testKeyId => $testDataKey)));
+setHooks(array());
+check('without zlib a compressed file is unavailable, which is error 53008 & never said to be damaged, a file at version 1 is read as always, & one copied as its bytes is copied still',
+  $nozipState === 'unavailable' && $nozipPlainState === 'encrypted' && logHolds('ERROR!!! 53008, The file '.onDisk($squeezedTree.'/notes.txt').' is compressed, & PHP\'s zlib extension is not loaded, so it could not be read.')
+  && $nozipCopied === FALSE && $nozipFinding === 'unavailable' && !file_exists($zipBare['Incoming'].'/nozip-copy') && $nozipBytesCopied === TRUE
+  && (string)file_get_contents($zipLoose['Incoming'].'/nozip-bytes') === $squeezedNotesBytes && count(preg_grep('/damaged/', $TestLog)) === 0, implode("\n", $TestLog));
+setAside($zipLoose['Incoming'].'/nozip-bytes');
+check('without zlib nothing more is compressed, which is a warning once for each library, & -v fails a library that compresses, because a compressed file cannot be read',
+  $nozipLoaded === FALSE && $nozipLoadedAgain === FALSE && count(preg_grep('/What is written to the library Squeezed is not compressed, because PHP\'s zlib extension is not loaded\. Run -v to see what is missing\./', $TestLog)) === 1
+  && strpos($nozipRow, 'FAILED, its Compression is on, & PHP\'s zlib extension is not loaded, so nothing more is compressed, & a file compressed already cannot be read') === 0, $nozipRow);
 $TestSessionKeys = array();
 $TestSessionFolder = '';
 

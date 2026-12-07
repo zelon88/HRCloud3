@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.0.
+v1.1.1.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,25 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/05/2026
+v1.1.1 - The Engine is canon v5.1.0, & libraries can compress what they keep encrypted.
+
+-v1.1.1.
+-Engine updated to canon HRProprietary v5.1.0, which carries every Engine change HRCloud3 made through v1.1.0.
+-New --Require Current Dependency Approvals-- from canon. config.php is v1.1.1, & --config --repair adds it.
+-The agreement warnings name each document in plain words, as canon does. The Gate Core comes with canon, & is not pinned.
+-New Compression library setting, off, on or offered. A library at install or user compresses each file as it is encrypted.
+-Offered lets each user turn it on for their own space in Settings, with the new compress storage action.
+-Each 64 KiB chunk is deflated on its own, with no dictionary, so a range still reads only what it needs.
+-A photo, film, song, archive or compressed document is never tried. Nothing a library already holds is compressed again.
+-The Engine's half of the manifest names PHP Zlib, NOT YET AUDITED.
+-Without zlib nothing more is compressed, & a compressed file is error 53008.
+-Encryption Core, Storage Core, the Engine's depends.php & engine.php changed, & are v5.1.0ur.
+-Interface & English language pack v1.1.1.
+-The new warnings, error 53008 & the compressed format are documented.
+-test_encryption-cli.php, test_storage-cli.php & test_hrcloud3-cli.php cover each.
 
 --------------------
 COMMIT 12/04/2026

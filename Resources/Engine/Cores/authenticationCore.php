@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.0.0ur.
+// / v5.1.0.
 // / The Authentication Core, one of the Engine's cores.
 // / It keeps accounts, signs users in & out, confirms an address, recovers an account & limits how often each may be tried.
 // / A signed in page holds a key in its memory & nowhere a browser keeps for a site, so no cookie is ever set.
@@ -18,7 +18,7 @@
 // / A signed in user's files are kept in a folder of their own below Users, which no sweep removes.
 // / A signed in user may choose how long their files are kept, from v4.2.3, & the Authentication Manager's sweep removes a file kept longer.
 // / A signed in user may change their own password & their own address, from v5.0.0, with the password they have now.
-// / From HRCloud3 v1.0.3, where a library is at the user level, each user is given a key of their own as they sign in, wrapped under
+// / From v5.1.0, where a library is at the user level, each user is given a key of their own as they sign in, wrapped under
 // / their password with Argon2id & kept in Keys, apart from their account. A sign in keeps it for its page, wrapped for the key the page
 // / holds, & a change of password wraps it again. A password reset locks it, & a recovery key the user chose to make unlocks it.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
@@ -42,7 +42,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$AuthenticationCoreVersion = 'v5.0.0ur';
+$AuthenticationCoreVersion = 'v5.1.0';
 // / -----------------------------------------------------------------------------------
 
 
@@ -54,9 +54,9 @@ $AuthenticationCoreVersion = 'v5.0.0ur';
 // / The address an email names is the server's full address where the application has worked it out, & the server's name before it has.
 // / Each number is held to a floor, so a value too small to work cannot lock every user out.
 // / A key lives at least ten seconds & is exchanged at least twice in its life, & the grace for the key before it is a third of its life.
-// / RecoveryKeys is offered, required or forbidden, from HRCloud3 v1.0.4, as readRecoveryKeySetting() reads it, so reading the settings
+// / RecoveryKeys is offered, required or forbidden, from v5.1.0, as readRecoveryKeySetting() reads it, so reading the settings
 // / logs nothing.
-// / TermsFile & PrivacyFile name the text files holding this server's terms of service & privacy policy, from HRCloud3 v1.1.0, & are empty
+// / TermsFile & PrivacyFile name the text files holding this server's terms of service & privacy policy, from v5.1.0, & are empty
 // / where none is offered. RequireAgreement says whether a user must agree to them, & AgreeAgain whether they agree again once either
 // / changes, as agreementDocuments() reads them.
 function authenticationSettings() {
@@ -109,10 +109,10 @@ function authenticationSettings() {
 // / An address is checked rather than sanitized, because sanitize() removes the @ every address has.
 // / A password is the one field that is neither. It is checked for its length & its encoding, hashed at once, & never written,
 // / logged or shown. sanitize() removes characters, & two different passwords it reduced to one would both open the account.
-// / A recovery key, from HRCloud3 v1.0.3, is a secret as a password is, & is checked the same way. It is letters, digits, dashes &
+// / A recovery key, from v5.1.0, is a secret as a password is, & is checked the same way. It is letters, digits, dashes &
 // / spaces, as readRecoveryKey() reads it, & is never written, logged or shown.
-// / An agreement, from HRCloud3 v1.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
-// / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from HRCloud3 v1.1.0, which shows one of them.
+// / An agreement, from v5.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
+// / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from v5.1.0, which shows one of them.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -197,7 +197,7 @@ function requestAddress() {
 // / -----------------------------------------------------------------------------------
 // / A function to name the folder one kind of record is kept in, & to make it when it is missing.
 // / Accepts the kind, which is Users, Codes, SignIns, Limits or Keys. Returns whether the folder is there & its path, in that order.
-// / Keys holds each account's encryption keys, wrapped, from HRCloud3 v1.0.3, apart from the account itself, which every sign in rewrites.
+// / Keys holds each account's encryption keys, wrapped, from v5.1.0, apart from the account itself, which every sign in rewrites.
 // / Accounts itself is made by -fp as root & given to the web server account, & this makes only the folders below it.
 // / A folder is the web server account's & 0700, & one that is a link is never used.
 function authenticationFolder($recordKind) {
@@ -760,8 +760,8 @@ function sendAccountCode($accountRecord, $codePurpose, $accountCode, $codeLifeti
 // / A username another account holds is said to be taken, because the user must choose another. An address is never said to be in use,
 // / because an address may hold several accounts, so registering tells nobody whether an address is known.
 // / The account is made exclusively, so two requests for one username cannot both have it.
-// / From HRCloud3 v1.1.0 a visitor agrees to the terms of service & the privacy policy as they register, where --Require Agreement--
-// / says they must, as judgeAgreement() reads from the request, & the account keeps what they agreed to from the moment it is made.
+// / From v5.1.0 a visitor agrees to the terms of service & the privacy policy as they register, where the setting mapped as
+// / RequireAgreement says they must, as judgeAgreement() reads from the request, & the account keeps what they agreed to from the moment it is made.
 function registerAccount($accountUsername, $emailAddress, $accountPassword) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -894,7 +894,7 @@ function requestAccountRecovery($accountUsername) {
 // / Accepts the username, the code & the new password. Returns what happened, as one of the outcomes the page names.
 // / A new password ends every sign in made with the old one, because the account's generation moves on.
 // / A username that has no account is answered as a wrong code is, & every wrong code is counted against the request's address.
-// / From HRCloud3 v1.0.3 the account's encryption keys are locked as it takes the new password, as lockKeysOfAccount() says, & its
+// / From v5.1.0 the account's encryption keys are locked as it takes the new password, as lockKeysOfAccount() says, & its
 // / recovery key unlocks them once its user signs in.
 function resetAccountPassword($accountUsername, $accountCode, $accountPassword) {
   // / Set variables.
@@ -916,7 +916,7 @@ function resetAccountPassword($accountUsername, $accountCode, $accountPassword) 
       list ($passwordHash, $passwordScheme) = hashAccountPassword($accountPassword);
       list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
       if ($recordWasRead && $passwordHash !== '') {
-        // / The account's encryption keys are locked first, from HRCloud3 v1.0.3, because the old password may be what was lost or learned.
+        // / The account's encryption keys are locked first, from v5.1.0, because the old password may be what was lost or learned.
         $keysAreLocked = lockKeysOfAccount($accountName, $accountUsername);
         $lockedRecord['PasswordHash'] = $passwordHash;
         $lockedRecord['PasswordScheme'] = $passwordScheme;
@@ -948,7 +948,7 @@ function signInFingerprint($signInId) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether this installation can keep its users' encryption keys, from HRCloud3 v1.0.3.
+// / A function to say whether this installation can keep its users' encryption keys, from v5.1.0.
 // / Accepts nothing. Returns TRUE where the Encryption Core is loaded & PHP's sodium extension offers everything a user's key needs.
 // / The Engine loads the Encryption Core at the version the application pins, as it loads every core, & one that pins none keeps no keys.
 function accountKeysAreUsable() {
@@ -964,7 +964,7 @@ function accountKeysAreUsable() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether signing in here gives a user a key of their own, from HRCloud3 v1.0.3.
+// / A function to say whether signing in here gives a user a key of their own, from v5.1.0.
 // / Accepts nothing. Returns TRUE where accountKeysAreUsable() does & a library is at the user level, as the Storage Core says.
 // / A user is given a key only where something would use it, so signing in costs nothing more where no library is at the user level.
 function accountKeysAreOffered() {
@@ -980,7 +980,7 @@ function accountKeysAreOffered() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read which recovery keys an administrator allows, as --Recovery Keys-- says, from HRCloud3 v1.0.4.
+// / A function to read which recovery keys an administrator allows, as --Recovery Keys-- says, from v5.1.0.
 // / Accepts nothing. Returns offered, required or forbidden, & whether the setting is one of the three, in that order.
 // / A value that is none of the three is read as offered, the default, because a setting that cannot be used falls back before anything
 // / fails. Nothing is logged, so -v & authenticationSettings() can read it. recoveryKeyPolicy() warns where it is wrong.
@@ -1000,7 +1000,7 @@ function readRecoveryKeySetting() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say which recovery keys an administrator allows, for whatever acts on them, from HRCloud3 v1.0.4.
+// / A function to say which recovery keys an administrator allows, for whatever acts on them, from v5.1.0.
 // / Accepts nothing. Returns offered, required or forbidden, as readRecoveryKeySetting() reads it.
 // / offered lets a user make one. required lets nothing be sealed with a user's key until they have one, which the Storage Core holds
 // / to. forbidden makes & uses none, & lets go of one made before as its user signs in. A value that is none of the three is offered,
@@ -1022,7 +1022,7 @@ function recoveryKeyPolicy() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to describe which recovery keys an administrator allows, for the report -v prints, from HRCloud3 v1.0.4.
+// / A function to describe which recovery keys an administrator allows, for the report -v prints, from v5.1.0.
 // / Accepts nothing. Returns the row's text. The Storage Core shows it among the libraries where a user may keep files at the user level.
 // / A value that is none of the three is said, & does not fail the report, because recovery keys are offered then, as by default.
 function describeRecoveryKeys() {
@@ -1043,7 +1043,7 @@ function describeRecoveryKeys() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read one document a user may be asked to agree to, from HRCloud3 v1.1.0.
+// / A function to read one document a user may be asked to agree to, from v5.1.0.
 // / Accepts the path an administrator named. Returns whether it was read, its text & its hash, in that order.
 // / A document is a regular file, never a link, of 1 byte to 256 KiB of UTF-8 text without a NUL. A byte order mark it opens with is
 // / dropped & each line ends as a page shows it, so its hash is the SHA-256 of exactly the text a user is shown.
@@ -1073,11 +1073,11 @@ function readAgreementDocument($documentPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read the documents a user may be asked to agree to, this server's terms of service & its privacy policy, from HRCloud3 v1.1.0.
+// / A function to read the documents a user may be asked to agree to, this server's terms of service & its privacy policy, from v5.1.0.
 // / Accepts nothing. Returns each document, the hash of what a user agrees to & whether every document an administrator named could be
 // / read, in that order.
 // / Each document is keyed terms or privacy, & says whether it is Offered, & its Text & its Hash where it is.
-// / A document is offered only where accounts are on & --Terms Of Service File-- or --Privacy Policy File-- names one readAgreementDocument()
+// / A document is offered only where accounts are on & the setting mapped as TermsOfServiceFile or PrivacyPolicyFile names one readAgreementDocument()
 // / can read. One that cannot be read is not offered, so nobody is asked to agree to what they cannot be shown, & is a warning once in a
 // / process for each document. A user who agreed while it could not be read agrees to it as they next sign in once it can, because what
 // / they agreed to did not hold it.
@@ -1093,7 +1093,8 @@ function agreementDocuments() {
   $documentWasRead = FALSE;
   if (!isset($AgreementDocumentsWereWarned) or !is_array($AgreementDocumentsWereWarned)) $AgreementDocumentsWereWarned = array();
   $authenticationSettings = authenticationSettings();
-  $documentSettings = array('terms' => array('TermsFile', 'The terms of service --Terms Of Service File-- names'), 'privacy' => array('PrivacyFile', 'The privacy policy --Privacy Policy File-- names'));
+  // / Each document is named in plain words, because the label of the setting that names it is the application's, through the contract's map.
+  $documentSettings = array('terms' => array('TermsFile', 'The terms of service'), 'privacy' => array('PrivacyFile', 'The privacy policy'));
   foreach ($documentSettings as $documentKind => $documentSetting) {
     redeclare($documentPath, (string)$authenticationSettings[$documentSetting[0]]);
     redeclare($documentWasRead, FALSE);
@@ -1112,11 +1113,11 @@ function agreementDocuments() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to judge whether a user must agree to this server's terms of service & privacy policy, & whether they did, from HRCloud3 v1.1.0.
+// / A function to judge whether a user must agree to this server's terms of service & privacy policy, & whether they did, from v5.1.0.
 // / Accepts the account, or an empty array for one being registered. Returns whether it must agree, whether the request agrees, the
 // / outcome a page is answered with where it must & does not, & what its record keeps once it does, in that order.
-// / An account must agree where --Require Agreement-- is TRUE & a document is offered it never agreed to, or, where
-// / --Require Agreement Again-- is TRUE, one that changed since it agreed. An account an administrator made has agreed to nothing.
+// / An account must agree where the setting mapped as RequireAgreement is TRUE & a document is offered it never agreed to, or, where
+// / the one mapped as RequireAgreementAgain is TRUE, one that changed since it agreed. An account an administrator made has agreed to nothing.
 // / A request agrees by sending SignInAgreement, the hash of what its page showed, which the page has from $EnginePageState. One that
 // / sends none is answered agreement-needed. One that sends another is answered agreement-changed, because a document changed after
 // / its page was drawn, & a user never agrees to what they were not shown.
@@ -1150,7 +1151,7 @@ function judgeAgreement($accountRecord) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to say whether the web server account may read a document a user may be asked to agree to, for the report -v prints, from
-// / HRCloud3 v1.1.0.
+// / v5.1.0.
 // / Accepts the path. Returns TRUE where it may.
 // / Root reads whatever it is handed, so where root asks, the document & every folder above it are judged by their owners, their groups &
 // / their modes, as the kernel's webServerCanReadSecretCopy() judges a copy of the install secret: the owner's bits for the web server
@@ -1185,7 +1186,7 @@ function webAccountMayReadDocument($documentPath) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to describe the documents a user may be asked to agree to, for the report -v prints, from HRCloud3 v1.1.0.
+// / A function to describe the documents a user may be asked to agree to, for the report -v prints, from v5.1.0.
 // / Accepts nothing. Returns the row's text & whether it failed, in that order.
 // / It names each document that is offered & each that is named & cannot be read, which fails the row, & whether a user must agree.
 // / Each is read as readAgreementDocument() reads it, & one the web server account may not read, as webAccountMayReadDocument() judges,
@@ -1217,7 +1218,7 @@ function describeAgreement() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to describe the keys of an account that has none, from HRCloud3 v1.0.3.
+// / A function to describe the keys of an account that has none, from v5.1.0.
 // / Accepts nothing. Returns the record.
 // / KeySalt & KeyCost are what each key is wrapped with under the account's password, & PreviousSalt & PreviousCost what they were
 // / wrapped with under the password before it, while a change of password is not yet seen through. Keys lists each key, the one new
@@ -1230,7 +1231,7 @@ function emptyAccountKeys() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to say whether a record of an account's keys is whole, from HRCloud3 v1.0.3.
+// / A function to say whether a record of an account's keys is whole, from v5.1.0.
 // / Accepts the record. Returns TRUE where it holds exactly what this core writes.
 // / Each key is its identifier, its wrap under the password, its wrap under the password before it & its seal for the recovery key,
 // / each of which may be empty. A record holding a wrap without the salt that made it, two keys of one identifier, more than 64 keys
@@ -1262,7 +1263,7 @@ function accountKeysAreWhole($keyRecord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to read an account's keys, from HRCloud3 v1.0.3.
+// / A function to read an account's keys, from v5.1.0.
 // / Accepts the account's record name. Returns whether they were read & the record of them, in that order.
 // / They are kept in Keys, apart from the account, so a sign in, which rewrites the account, never rewrites them. An account that has
 // / never had a key has no record of them, which reads as one that holds none. A record that is there & cannot be read whole is error
@@ -1290,7 +1291,7 @@ function readAccountKeys($accountName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to write an account's keys, whole or not at all, from HRCloud3 v1.0.3.
+// / A function to write an account's keys, whole or not at all, from v5.1.0.
 // / Accepts the account's record name & the record of its keys. Returns TRUE when the record on the disk is the one given.
 // / It is called only while the account itself is locked, so two changes to one account's keys never cross. The record is written
 // / whole under a name of its own, handed to the disk & renamed over the one before it, so a power cut leaves one or the other & never
@@ -1319,7 +1320,7 @@ function writeAccountKeys($accountName, $keyRecord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to take away an account's keys, as an administrator takes the account away, from HRCloud3 v1.0.3.
+// / A function to take away an account's keys, as an administrator takes the account away, from v5.1.0.
 // / Accepts the account's record name. Returns TRUE when no record of its keys is left.
 // / Nothing its keys sealed can be read once they are gone, & its spaces in the libraries are taken away with it.
 function removeAccountKeys($accountName) {
@@ -1337,7 +1338,7 @@ function removeAccountKeys($accountName) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to name an account's keys & the ones that are locked, from HRCloud3 v1.0.3.
+// / A function to name an account's keys & the ones that are locked, from v5.1.0.
 // / Accepts the record of its keys. Returns the identifier of every key it holds & of each its password does not wrap, in that order.
 // / A key is locked once a password its user did not choose with the old one left it unwrapped, until the recovery key unlocks it.
 function accountKeyIds($keyRecord) {
@@ -1354,7 +1355,7 @@ function accountKeyIds($keyRecord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to open an account's keys with the password that just signed it in, from HRCloud3 v1.0.3.
+// / A function to open an account's keys with the password that just signed it in, from v5.1.0.
 // / Accepts the record of its keys, the password & whether to give the account a key where none opens. Returns the record, the keys
 // / that opened, keyed by identifier with the one new files are sealed with first, the identifier of a key made here, whether the
 // / record changed & a sanity check, in that order.
@@ -1363,7 +1364,7 @@ function accountKeyIds($keyRecord) {
 // / every key opens under KeySalt the change finished, & what PreviousSalt wrapped is let go. A key made here is wrapped, & sealed for
 // / the recovery key where there is one, & must not seal anything until the record holding it is written. A key that opens is sealed
 // / for the recovery key where it was not. A record that is not whole is handed back as it was, & nothing opens.
-// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, the recovery key & every seal made for it are let go first, so one made
+// / Where recovery keys are forbidden, from v5.1.0, the recovery key & every seal made for it are let go first, so one made
 // / before opens nothing, even in a copy of the server made later, & no key is sealed for one again.
 // / Returns a sanity check, because it is longer than 35 lines. Every key handed back is one the record wraps.
 function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
@@ -1438,13 +1439,13 @@ function settleAccountKeys($keyRecord, $accountPassword, $giveKeyWhereNone) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to open an account's keys for a sign in, while the account is locked, from HRCloud3 v1.0.3.
+// / A function to open an account's keys for a sign in, while the account is locked, from v5.1.0.
 // / Accepts the account's record name, the password that signed it in & its username. Returns the keys that opened, keyed by identifier
 // / with the one new files are sealed with first.
 // / An account is given its first key, & a key after a password reset left every key it had locked, only where a library is at the
 // / user level, so an account that has none costs a sign in nothing more where none is. A key made here is used only once the record
 // / holding it is written, & one that cannot be is error 43003, so nothing is ever sealed with a key nothing keeps.
-// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, a record that holds a recovery key is settled whatever else it holds, so
+// / Where recovery keys are forbidden, from v5.1.0, a record that holds a recovery key is settled whatever else it holds, so
 // / the recovery key is let go, & the log says so.
 function openAccountKeys($accountName, $accountPassword, $accountUsername) {
   // / Set variables.
@@ -1474,7 +1475,7 @@ function openAccountKeys($accountName, $accountPassword, $accountUsername) {
 
 // / -----------------------------------------------------------------------------------
 // / A function to wrap an account's keys under a new password, & keep the wraps under the old one until a sign in sees it through,
-// / from HRCloud3 v1.0.3.
+// / from v5.1.0.
 // / Accepts the record of its keys, the password it has now & the new one. Returns the record & a sanity check, in that order.
 // / Each key the password it has now opens is wrapped under the new one with a new salt, & what wrapped it before is kept as its
 // / Previous, so a change that is cut short before the account takes the new password leaves every key opening under the one it kept.
@@ -1518,12 +1519,12 @@ function rewrapAccountKeys($keyRecord, $currentPassword, $newPassword) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to lock every key of an account, as a password its user did not choose with the old one leaves them, from HRCloud3 v1.0.3.
+// / A function to lock every key of an account, as a password its user did not choose with the old one leaves them, from v5.1.0.
 // / Accepts the account's record name & its username. Returns TRUE where it has no key, or every key it has is locked on the disk.
 // / Every wrap is let go, & the salts with them, so nothing the old password opened is kept, because a password is reset where its
 // / user lost it or somebody else learned it. Each key's seal for the recovery key is kept, so the recovery key unlocks every key once
 // / its user signs in with the new password, & until then each file a key seals shows as locked & can still be deleted.
-// / Where recovery keys are forbidden, from HRCloud3 v1.0.4, every seal & the recovery key are let go too, so nothing unlocks a key.
+// / Where recovery keys are forbidden, from v5.1.0, every seal & the recovery key are let go too, so nothing unlocks a key.
 // / A record of keys that cannot be read is left as it is, & cannot be read with either password.
 function lockKeysOfAccount($accountName, $accountUsername) {
   // / Set variables.
@@ -1551,7 +1552,7 @@ function lockKeysOfAccount($accountName, $accountUsername) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to keep the keys that opened for a sign in, for the page that holds its key, from HRCloud3 v1.0.3.
+// / A function to keep the keys that opened for a sign in, for the page that holds its key, from v5.1.0.
 // / Accepts the key the page holds & the keys. Returns TRUE when the sign in keeps them.
 // / They are wrapped by wrapKeyRing(), which only the page's key opens, & the sign in keeps only the hash of that key, so a copy of
 // / the accounts folder opens none of them. They are kept for the key the page holds now, or for the one it held a moment ago where that
@@ -1583,7 +1584,7 @@ function keepSignInKeys($signInKey, $openKeys) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to wrap the keys a sign in keeps for the key its page is handed in an exchange, from HRCloud3 v1.0.3.
+// / A function to wrap the keys a sign in keeps for the key its page is handed in an exchange, from v5.1.0.
 // / Accepts what the sign in keeps, the secret of the key the page sent, the secret of its new key & the sign in's identifier.
 // / Returns what the sign in keeps for the new key & for the one before it, in that order.
 // / The keys are opened with the key the page sent & wrapped again for the new one, & what was kept for the one it sent is kept as
@@ -1608,7 +1609,7 @@ function exchangeKeyRing($ringText, $currentSecret, $newSecret, $signInId) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to hand over the keys a signed in page's sign in keeps, for the request it sent, from HRCloud3 v1.0.3.
+// / A function to hand over the keys a signed in page's sign in keeps, for the request it sent, from v5.1.0.
 // / Accepts nothing. Returns whether they were opened, the keys, keyed by identifier with the one new files are sealed with first,
 // / the folder of the account they are for & why none were, in that order.
 // / Why is empty where they opened, no-keys where the sign in keeps none, as one made before its account had a key keeps none, &
@@ -1643,7 +1644,7 @@ function signedInUserKeys() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to check the password a signed in page gave to change something about its account's keys, from HRCloud3 v1.0.3.
+// / A function to check the password a signed in page gave to change something about its account's keys, from v5.1.0.
 // / Accepts the key of the page asking & the password. Returns what happened, the account, its record name & a sanity check, in that order.
 // / What happened is signed-out, too-many, credentials-wrong or empty where the password is the account's. The password is checked as
 // / signing in checks it, & a wrong one is counted against the account & the request's address alike, as changeAccountPassword() counts
@@ -1680,7 +1681,7 @@ function checkKeyPassword($signInKey, $accountPassword) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to make a recovery key for a signed in user, with the password their account has now, from HRCloud3 v1.0.3.
+// / A function to make a recovery key for a signed in user, with the password their account has now, from v5.1.0.
 // / Accepts the key of the page asking & the password. Returns what happened, the recovery key as the text its user keeps & a sanity
 // / check, in that order.
 // / recovery-made means every key the password opens is sealed for the new recovery key, & every key the account is given later will
@@ -1688,7 +1689,7 @@ function checkKeyPassword($signInKey, $accountPassword) {
 // / handed back this once & never kept, written or logged, & the account keeps only its public half, so a copy of the accounts folder
 // / opens nothing with it. A recovery key made before no longer opens a key the password opens, & still opens a key that was locked
 // / when this one was made, because only it was sealed for that key. A notice goes to the account's address.
-// / recovery-forbidden, from HRCloud3 v1.0.4, means --Recovery Keys-- forbids them, which is said before a password is checked or counted.
+// / recovery-forbidden, from v5.1.0, means --Recovery Keys-- forbids them, which is said before a password is checked or counted.
 // / Returns a sanity check, because it is longer than 35 lines.
 function makeAccountRecoveryKey($signInKey, $accountPassword) {
   // / Set variables.
@@ -1746,7 +1747,7 @@ function makeAccountRecoveryKey($signInKey, $accountPassword) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to unlock a signed in user's locked keys with their recovery key, from HRCloud3 v1.0.3.
+// / A function to unlock a signed in user's locked keys with their recovery key, from v5.1.0.
 // / Accepts the key of the page asking, the recovery key as its user typed it & the password their account has now. Returns what happened,
 // / how many keys were unlocked & a sanity check, in that order.
 // / recovery-unlocked means each locked key the recovery key's seal opened is wrapped under the password again, & the page's sign in
@@ -1754,7 +1755,7 @@ function makeAccountRecoveryKey($signInKey, $accountPassword) {
 // / sealed for the account's recovery key as it is unlocked, so the recovery key its user keeps now opens every key the password
 // / opens. recovery-wrong means it unlocked none, because the recovery key was mistyped, is not one any locked key was sealed for, or
 // / no key is locked. Each is counted as a wrong password is, although a recovery key is far too long to be guessed. A notice goes to
-// / the account's address. recovery-forbidden, from HRCloud3 v1.0.4, means --Recovery Keys-- forbids them, which is said first.
+// / the account's address. recovery-forbidden, from v5.1.0, means --Recovery Keys-- forbids them, which is said first.
 // / Returns a sanity check, because it is longer than 35 lines.
 function unlockAccountKeys($signInKey, $recoveryText, $accountPassword) {
   // / Set variables.
@@ -1857,9 +1858,9 @@ function startSignIn($accountName, $accountRecord) {
 // / A username with no account is checked against a hash made for nothing & counted the same, so a guess learns nothing from the time or the answer.
 // / Only a correct password learns that an account is unconfirmed or disabled.
 // / Without the Email Core an account cannot be recovered, so every incorrect password is a warning, because its owner has no way back in but the administrator.
-// / From HRCloud3 v1.0.3 the account's encryption keys are opened with the password as it signs in, while the account is locked, &
+// / From v5.1.0 the account's encryption keys are opened with the password as it signs in, while the account is locked, &
 // / the sign in keeps them for the page that holds its key, as openAccountKeys() & keepSignInKeys() say.
-// / From HRCloud3 v1.1.0 an account that must agree to the terms of service & the privacy policy, as judgeAgreement() says, is answered
+// / From v5.1.0 an account that must agree to the terms of service & the privacy policy, as judgeAgreement() says, is answered
 // / agreement-needed or agreement-changed & is not signed in until the request agrees, which its record keeps while it is locked.
 // / What an account must agree to is worked out for every attempt, so a wrong password takes as long whether it must or not.
 function signInAccount($accountUsername, $accountPassword) {
@@ -1900,10 +1901,10 @@ function signInAccount($accountUsername, $accountPassword) {
       if ($recordWasRead) {
         $lockedRecord['LastSignIn'] = time();
         if ($newHash !== '') list ($lockedRecord['PasswordHash'], $lockedRecord['PasswordScheme']) = array($newHash, $newScheme);
-        // / What the account agreed to as it signed in, from HRCloud3 v1.1.0.
+        // / What the account agreed to as it signed in, from v5.1.0.
         if ($signInWasStarted && $agreementIsGiven) $lockedRecord['Agreed'] = $agreementRecord;
-        // / The account's keys are opened with the password while the account is locked, from HRCloud3 v1.0.3, & the sign in keeps them.
-        // / Where recovery keys are forbidden, from HRCloud3 v1.0.4, whether one is held is read first, so its address is told it was
+        // / The account's keys are opened with the password while the account is locked, from v5.1.0, & the sign in keeps them.
+        // / Where recovery keys are forbidden, from v5.1.0, whether one is held is read first, so its address is told it was
         // / let go.
         if ($signInWasStarted && recoveryKeyPolicy() === 'forbidden' && accountKeysAreUsable()) list ($keysWereReadBefore, $keysBefore) = readAccountKeys($accountName);
         if ($signInWasStarted) $openKeys = openAccountKeys($accountName, $accountPassword, (string)$accountUsername);
@@ -1983,7 +1984,7 @@ function presentSignInKey($signInKey) {
 // / ended means the key had already been spent. Only a copy of it could be presented now, so the sign in is ended for every holder,
 // / the page included, & that is a warning, because somebody else may have held the key.
 // / The sign in is changed under its lock, so two exchanges of one key cannot both succeed.
-// / The encryption keys a sign in keeps are wrapped for the new key as it is handed out, from HRCloud3 v1.0.3, by exchangeKeyRing().
+// / The encryption keys a sign in keeps are wrapped for the new key as it is handed out, from v5.1.0, by exchangeKeyRing().
 function exchangeSignInKey($signInKey) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -2011,7 +2012,7 @@ function exchangeSignInKey($signInKey) {
       $signInRecord['Spent'] = array_slice($spentHashes, -8);
       list ($signInRecord['PreviousHash'], $signInRecord['PreviousRetired']) = array((string)$signInRecord['CurrentHash'], time());
       list ($signInRecord['CurrentHash'], $signInRecord['CurrentIssued']) = array(hash('sha256', $newSecret), time());
-      // / The keys the sign in keeps go with the new key, & stay with the old one for its grace, from HRCloud3 v1.0.3.
+      // / The keys the sign in keeps go with the new key, & stay with the old one for its grace, from v5.1.0.
       if ((string)($signInRecord['KeyRing'] ?? '') !== '') list ($signInRecord['KeyRing'], $signInRecord['PreviousKeyRing']) = exchangeKeyRing((string)$signInRecord['KeyRing'], substr($signInKey, 32), $newSecret, $signInId);
       if (saveAuthenticationRecord($signInHandle, $signInRecord)) list ($ExchangeOutcome, $NewSignInKey) = array('exchanged', $signInId.$newSecret); }
     else if (hash_equals((string)($signInRecord['PreviousHash'] ?? ''), $secretHash) or in_array($secretHash, $spentHashes, TRUE)) {
@@ -2126,7 +2127,7 @@ function sendAccountNotice($accountRecord, $noticeChange) {
 // / & the user signs in again with the new password, by the one way anybody signs in. A notice goes to the account's address.
 // / The password it has now is checked as signing in checks it, & a wrong one is counted against the account & the request's address alike,
 // / so a page left signed in cannot be used to guess the password it was signed in with.
-// / From HRCloud3 v1.0.3 the account's encryption keys are wrapped under the new password first, as rewrapAccountKeys() says, & the
+// / From v5.1.0 the account's encryption keys are wrapped under the new password first, as rewrapAccountKeys() says, & the
 // / password is not changed where they cannot be, which is a warning, because a key left wrapped under neither would be lost.
 // / Returns a sanity check, because it is longer than 35 lines.
 function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
@@ -2159,7 +2160,7 @@ function changeAccountPassword($signInKey, $currentPassword, $newPassword) {
         list ($passwordHash, $passwordScheme) = hashAccountPassword($newPassword);
         $accountPath = authenticationRecordPath('Users', $accountName);
         list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
-        // / The account's encryption keys are wrapped under the new password before the account takes it, from HRCloud3 v1.0.3, & keep
+        // / The account's encryption keys are wrapped under the new password before the account takes it, from v5.1.0, & keep
         // / their wraps under the one it has now until a sign in sees the change through, so a change cut short at any moment loses none.
         if ($recordWasRead && $passwordHash !== '') list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
         if ($keysWereRead && count($keyRecord['Keys']) === 0) $keysAreReady = TRUE;
@@ -2315,10 +2316,10 @@ function accountFolderPath($accountRecord) {
 // / password, address & address-confirm change a signed in user's own password & address, from v5.0.0. Each takes the page's key,
 // / & the first two take the password the account has now, so a page left signed in cannot change either alone.
 // / recovery-make & recovery-unlock make a recovery key for a signed in user's encryption keys & unlock their locked keys with one,
-// / from HRCloud3 v1.0.3. Each takes the page's key & the password, & the reply to recovery-make carries the recovery key, this once.
-// / Each answers recovery-forbidden where --Recovery Keys-- forbids them, from HRCloud3 v1.0.4, whatever else it was sent.
+// / from v5.1.0. Each takes the page's key & the password, & the reply to recovery-make carries the recovery key, this once.
+// / Each answers recovery-forbidden where --Recovery Keys-- forbids them, from v5.1.0, whatever else it was sent.
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
-// / A reply answering agreement-needed or agreement-changed, from HRCloud3 v1.1.0, carries the hash of what its user would agree to as
+// / A reply answering agreement-needed or agreement-changed, from v5.1.0, carries the hash of what its user would agree to as
 // / Agreement, so a page that was drawn before a document changed sends what it shows now.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
@@ -2402,7 +2403,7 @@ function answerAuthenticationAction($authenticationAction) {
     warningEntry('A change to an account answered with an outcome no page names, so it is answered unavailable.');
     $actionOutcome = 'unavailable'; }
   $AuthenticationReply = array('Outcome' => $actionOutcome, 'Key' => $signInKey, 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
-  // / A recovery key is handed to the page that made it this once, from HRCloud3 v1.0.3, & to nothing else, ever.
+  // / A recovery key is handed to the page that made it this once, from v5.1.0, & to nothing else, ever.
   if ($actionOutcome === 'recovery-made' && $recoveryText !== '') $AuthenticationReply['RecoveryKey'] = $recoveryText;
   if ($actionOutcome === 'recovery-unlocked') $AuthenticationReply['Unlocked'] = (int)$keysUnlocked;
   if ($actionOutcome === 'agreement-needed' or $actionOutcome === 'agreement-changed') list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
@@ -2461,14 +2462,14 @@ function sendOpenerPolicy() {
 // / It holds FileLifetimes, the lifetimes a signed in user may choose for their files, & FileLifetime, the one their account holds, from v4.2.3.
 // / It holds Address, the address the signed in user's account keeps, from v5.0.0.
 // / It holds UserKeys, whether the user has or may be given an encryption key of their own, HasRecoveryKey & LockedKeys, how many of
-// / their keys a password reset left locked, from HRCloud3 v1.0.3, & $SignedInAccount names their keys & the locked ones, as KeyIds &
+// / their keys a password reset left locked, from v5.1.0, & $SignedInAccount names their keys & the locked ones, as KeyIds &
 // / LockedKeys, & says whether they could be read, as KeysWereRead.
-// / It holds RecoveryKeys, which recovery keys an administrator allows, from HRCloud3 v1.0.4, & $SignedInAccount says whether the user
+// / It holds RecoveryKeys, which recovery keys an administrator allows, from v5.1.0, & $SignedInAccount says whether the user
 // / holds one, as HasRecoveryKey, because the Storage Core seals nothing with their key until they do where one is required.
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
 // / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why.
-// / It holds Agreement, from HRCloud3 v1.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
+// / It holds Agreement, from v5.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
 // / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
 // / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
 // / Document, which is the one document asked for & its text where it is offered.
@@ -2506,7 +2507,7 @@ function adoptAuthenticationIdentity() {
       $authenticationReply = $accountsAreAvailable ? answerAuthenticationAction($authenticationAction) : array('Outcome' => 'unavailable', 'Key' => '', 'Life' => $authenticationSettings['KeyLifetime'], 'Interval' => $authenticationSettings['ExchangeInterval']);
       if (printAuthenticationReply($authenticationReply)) $EngineAnswer = 'answered'; }
     else {
-      // / The documents a user may be asked to agree to, from HRCloud3 v1.1.0.
+      // / The documents a user may be asked to agree to, from v5.1.0.
       list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
       $EnginePageState['Agreement'] = array('Terms' => $agreementDocuments['terms']['Offered'], 'Privacy' => $agreementDocuments['privacy']['Offered'],
         'Required' => ($authenticationSettings['RequireAgreement'] && $agreementHash !== ''), 'Hash' => $agreementHash);
@@ -2520,7 +2521,7 @@ function adoptAuthenticationIdentity() {
         $EnginePageState['FileLifetime'] = in_array((int)($accountRecord['FileLifetime'] ?? 0), accountFileLifetimes(), TRUE) ? (int)($accountRecord['FileLifetime'] ?? 0) : 0;
         // / The address the account keeps, so the signed in user's own page can show it, from v5.0.0. It is never logged.
         $EnginePageState['Address'] = (string)($accountRecord['Email'] ?? '');
-        // / Which encryption keys the account has & which are locked, from HRCloud3 v1.0.3, so a library can say which of its files are
+        // / Which encryption keys the account has & which are locked, from v5.1.0, so a library can say which of its files are
         // / locked without opening a key, & what the user's own page may show of them. No key is read here.
         list ($keysWereRead, $keyRecord) = readAccountKeys($accountName);
         list ($keyIds, $lockedIds) = accountKeyIds($keyRecord);

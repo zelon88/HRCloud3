@@ -140,7 +140,7 @@ code that root then runs. To correct anything, run -fp instead.
   --pipeline <argument>       Inspect & verify the installed pipelines.
   --workflow <argument>       List, check, export, install & remove workflows.
   --account <argument>        List, add, confirm, disable, enable & remove accounts, set a role or a new password.
-  --storage --encrypt         Encrypt what the libraries at the install or the user level hold. From HRCloud3 v1.0.2.
+  --storage --encrypt         Encrypt what the libraries at the install or the user level hold. From v5.1.0.
   --storage --encrypt <name>  Encrypt what one library at, or that lets its users raise it to, either level holds.
   --storage --keys            Print which data keys the libraries record their files need.
   --build --pins              Check every version pin against what ships. A developer step.
@@ -191,9 +191,11 @@ when the file or the descriptions beside it are not, & --export when no valid wo
 identifier named.
 --storage --encrypt exits 1 when it left anything as it was, & --storage --keys when a record could not be read.
 -fp exits 1 when root may not run the installation it leaves, when the application's own repair did not finish, &
-from HRCloud3 v1.0.4 when the install secret is not a file in Secrets, or a data key the installation needs is unsettled.
+from v5.1.0 when the install secret is not a file in Secrets, or a data key the installation needs is unsettled.
 --build --pins exits 1 when a pin differs from what ships or cannot be built. With --write
-it exits 1 only when a pin could not be built or could not be written.
+it exits 1 only when a pin could not be built or could not be written. A bootstrap script the
+application does not ship is NOT SHIPPED, from v5.1.0, & no failure, because an application need
+not ship one.
 
 Refusals exit 1. A command run as the wrong user, a command that needs an Engine that is
 missing or mismatched, & an answer of no at a confirmation prompt all do nothing & say so.
@@ -242,6 +244,22 @@ It is reported as unaccounted, can be set by hand, & cannot be reset, because no
 model knows what it should be. This is how the utility survives a release that adds a setting
 before anybody updates the model.
 
+A SETTING MARKED BY HAND IS CHANGED ONLY IN config.php, FROM v5.1.0.
+Automatic updates & the four settings that go with them, & three more, each let the application
+change itself or the host without a person. The three are --Environment Manager May Repair--, the
+setting --Environment Manager May Rewrite Configs-- & --Allow Unprivileged Namespaces--, which lets
+-fp switch a restriction of the host's kernel off. The utility shows each with BY HAND beside
+its value, & set, reset, reset all, --reset-all-defaults, --reset-default-section & the option
+--reset-default-variable leave each alone & say so. --config --repair still adds one that is
+missing, at its default, because a file missing one cannot start.
+
+AN EXPRESSION IS TYPED AS config.php HOLDS IT, FROM v5.1.0.
+A setting of type expression, such as $LogDir or $SpinnerColor, takes a quoted value, such as
+'BLUE', or another setting, alone or joined to quoted values with a dot, such as $ButtonStyle or
+$ConvertLoc.'/Logs', & is written as typed. Anything else is refused. Until v5.1.0 an expression
+was written as quoted text, so a reset of Directory Information gave $LogDir, $HomeLoc & $BackupLoc
+paths no folder has.
+
 A RELEASE THAT ADDS A SETTING IS FOLLOWED BY  --config --repair.
 Every other command refuses with error 28000 while config.php lacks a setting the core reads,
 because a missing setting reads as nothing & silently changes what the application does.
@@ -287,7 +305,7 @@ Requires the Dependency Core component & the dependency manifest. The two option
 configure & repair additionally require Setup Core.
 
   --setup                                  List every option --setup accepts.
-  --setup --check-depends                  Report the state of every dependency. Needs root & no token.
+  --setup --check-depends                  Report the state of every dependency & approval. Needs root & no token.
   --setup --install-depends                Install everything absent or too old, in manifest order.
   --setup --update-depends                 Upgrade everything already installed. Installs nothing new.
   --setup --uninstall-depends              Remove a subsystem. REQUIRES --subsystem.
@@ -323,13 +341,30 @@ Removing every dependency in the manifest would take PHP, Apache & the package m
 & leave a host that cannot be recovered without physical access. A dependency belonging to the
 Core subsystem, or a required part of the Sandbox subsystem, is never removed at all.
 
+--check-depends & -v NAME EVERY DEPENDENCY APPROVAL THAT IS NOT CURRENT, FROM v5.1.0.
+The record of the application & the record of each pipeline say who approved each dependency &
+until when. -v counts the approvals that are current under Dependency approvals, & names in one line
+for each record those that have lapsed, are invalid or are not yet audited. --check-depends lists each
+after the dependencies, with its expiry & every record that holds it so, & says why one is invalid.
+--subsystem keeps the approvals of the dependencies it names. Neither changes an exit status for one,
+because an approval that is not current is work to do. Where --Require Current Dependency Approvals--
+is TRUE, -v names each pipeline that is not offered for one under Installed pipelines.
+See ABOUT_DEPENDENCIES.txt.
+
+AN INSTALL OF A SUBSYSTEM COVERS WHAT IT REQUIRES, FROM v5.1.0.
+--install-depends with --subsystem installs what the subsystem declares, & what its entries
+require from another subsystem, & that one's own requirements, & names those once before the
+list. In HRConvert2, Calibre requires libOpenGL, which its 3D Models declares, so an install of its
+Ebooks installs libOpenGL.
+--uninstall-depends removes only what the subsystem declares, & never what it requires.
+
 --install-depends & --update-depends ALSO MAKE THE COPY OF BUBBLEWRAP EVERY SANDBOX RUNS.
 Where the kernel can restrict unprivileged namespaces, each copies the system's bubblewrap to
 /usr/local/libexec/hrconvert2/bwrap, which only root & the web server user's group may run,
 runs it as that user to prove it can, & installs the AppArmor profile attached to it, unless an
 account other than root could put a program at that path. --install-complete does the same, as
 it installs the dependencies first. A copy that already matches is left as it is, & a filter
-that does not cover the Sandbox subsystem leaves it alone. -fp never changes the copy, so run
+that covers neither the Sandbox subsystem nor anything that requires bubblewrap leaves it alone. -fp never changes the copy, so run
 --update-depends after the system's bubblewrap is upgraded. -v says when it is.
 
 --install-depends & --update-depends ALSO BUILD WHAT A PACKAGE MANAGER CARRIES TOO OLD.
@@ -436,12 +471,12 @@ so an administrator may prepare accounts before turning them on.
   --account --admin <username>             Make an account an administrator's.
   --account --user <username>              Make an account an ordinary user's.
   --account --password <username>          Give an account a new password, show it once, & end
-                                           every sign in made with the old one. From HRCloud3
-                                           v1.0.3 it locks the account's encryption keys first,
+                                           every sign in made with the old one. From
+                                           v5.1.0 it locks the account's encryption keys first,
                                            & the user's recovery key unlocks them.
   --account --remove <username>            Remove an account & every file its user kept. Asks
                                            first, naming the account, & -y answers yes. From
-                                           HRCloud3 v1.0.3 its encryption keys go with it.
+                                           v5.1.0 its encryption keys go with it.
 
 An action is written with two dashes, & every one but --list is followed by the username of an
 account. A command that is missing either says which, & shows the form to type. An action written
@@ -456,19 +491,21 @@ once & is never written anywhere but as its hash. The command exits 0 when it di
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --About   --storage----
 
-Works on what the libraries hold, from HRCloud3 v1.0.2. See ABOUT_ENCRYPTION.txt & ABOUT_STORAGE.txt.
+Works on what the libraries hold, from v5.1.0. See ABOUT_ENCRYPTION.txt & ABOUT_STORAGE.txt.
 
 Requires the Storage Core & the Encryption Core, & an application that keeps its libraries encrypted, which pins both.
 
   --storage --encrypt                      Encrypt every file the libraries at the install level hold, their trash
                                            included, with the data key -fp made. Asks first, & -y answers yes.
-                                           From HRCloud3 v1.0.3 the libraries at the user level too, with the data
+                                           From v5.1.0 the libraries at the user level too, with the data
                                            key, because no user's key is here, keeping every file a user's own key
                                            sealed as it is. Each user's page seals the rest with their key.
   --storage --encrypt <library>            The same, for one library, which must be at the install or the user level.
-                                           From HRCloud3 v1.0.4 a library whose users may raise it to either level is
+                                           From v5.1.0 a library whose users may raise it to either level is
                                            walked too, & each space in it at the level its user chose. A space at
-                                           none is left as it is, & counted.
+                                           none is left as it is, & counted. From HRCloud3 v1.1.1 a space that
+                                           compresses has each file it encrypts compressed too, but a file whose
+                                           name says it is compressed already.
   --storage --keys                         Print which data keys each library records its files need, one to a
                                            line, & whether every record could be read. -fp runs it, & root runs it
                                            to learn which backup of the key a library needs. It asks nothing.
@@ -479,9 +516,9 @@ file, so it may run while pages are used, & one run at a time is allowed. Every 
 file it encrypts without replacing anything, every file it passes over is named with why, & a file already encrypted is
 counted & left, so a run that stopped is finished by running it again. A run that stopped, or was stopped, loses nothing,
 & the next run puts back each file it left set aside before it walks the space, & names it, as PUT BACK. It exits 0 when
-every file is encrypted & nothing was passed over, & 1 when anything was left as it was. From HRCloud3 v1.0.3 it takes each
+every file is encrypted & nothing was passed over, & 1 when anything was left as it was. From v5.1.0 it takes each
 space's own lock before it walks the space, waiting where a user's page is sealing it, & a space whose lock or whose record
-of its user's keys cannot be had is PASSED OVER, & named. From HRCloud3 v1.1.0 it seals each name a space holds as it walks
+of its user's keys cannot be had is PASSED OVER, & named. From v5.1.0 it seals each name a space holds as it walks
 it, in the trash & its records too, & says how many names it sealed in each library's line. A name of more than 127 bytes is
 left as it is, & a warning, & does not make it exit 1.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -638,9 +675,9 @@ implies & is the correct authorization for the operation. An HTTP endpoint prote
 secret would reduce that authorization to one guessable string.
 
 REQUIREMENTS.
-  $EnableAutoUpdates must be TRUE in config.php. The default is FALSE. Turn it on with --config,
-  by entering  set EnableAutoUpdates  in General Information, or in config.php itself. Until it
-  is on, -u changes nothing, exits 1 & names both ways, with this installation's own paths.
+  $EnableAutoUpdates must be TRUE in config.php. The default is FALSE. Turn it on in config.php
+  itself, because from v5.1.0 --config shows it & never changes it. Until it is on, -u changes
+  nothing, exits 1 & names this installation's own config.php.
   The server must be able to reach the update source. Many deliberately cannot.
   The update runs as root. The folder holding the installation & the --Proprietary
   Directory-- must belong to root & be writable by nobody else, or the update is refused
@@ -803,9 +840,9 @@ Every step is idempotent & is safe to run again.
 
 IT EXITS 1 WHEN THE REPAIR IS NOT FINISHED, & its last line says so, as Corrected <N> path(s), & the repair is
 not finished. See the lines above. That is when root may not run the installation it leaves, when the application's
-own repair did not finish, & from HRCloud3 v1.0.4 when the install secret is not in Secrets, or the data key is not
+own repair did not finish, & from v5.1.0 when the install secret is not in Secrets, or the data key is not
 settled where sodium is here or a library is at, or lets its users raise it to, the install or the user level. Each
-is printed & logged above that line. Until HRCloud3 v1.0.4 the secret & the data key were printed & logged, & -fp
+is printed & logged above that line. Until v5.1.0 an install secret that was not settled was printed & logged, & -fp
 still exited 0.
 
 A policy file that was not written by this application is backed up with a timestamp before it is

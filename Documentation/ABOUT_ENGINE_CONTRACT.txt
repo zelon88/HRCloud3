@@ -158,6 +158,11 @@ THE PIPELINE CORE JOINED THE ENGINE IN THE SAME RELEASE. It is Resources/Engine/
 pipelineCore.php, & the list of pipelines it accepts left it for app-engine-config.php, as
 $EngineAcceptedPipelines & $EngineAcceptedSharedModules. It is the Engine's mechanism & the
 application's choice, so the file names no pipeline & the contract names them all.
+THE GATE IS THE ENGINE'S & ITS PROGRAMS ARE THE APPLICATION'S, FROM v5.1.0. The Gate Core
+is Resources/Engine/Cores/gateCore.php, & the gate programs it runs live in Resources/Pipelines/Gates.
+The contract names every program the application accepts as $EngineAcceptedGates, each with the
+exact version it must report, & a program it does not name is never read. A pipeline names the
+program for each of its inputs in its own $PipelineGates. See ABOUT_THE_GATE.txt.
 THE BUILD WRITES THE PINS, FROM v4.0.0. $EnginePinSources in the contract names where each of
 the application's own pins reads its version, such as one file for each interface. The
 Engine knows where its own components live & needs no entry for them. php convertCore.php
@@ -641,15 +646,19 @@ the libraries, removes an account's spaces with it & reports each library in -v.
 keeps every file until its user deletes it names $EngineFileLifetimes = array(0); too, so a user is
 offered no other lifetime for the files in their own folder. See ABOUT_STORAGE.txt.
 
-AN APPLICATION MAY KEEP A LIBRARY ENCRYPTED, FROM HRCloud3 v1.0.2.
+AN APPLICATION MAY KEEP A LIBRARY ENCRYPTED, FROM v5.1.0.
 The Encryption Core keeps every file a library at the install level holds encrypted with the data key
 -fp makes in Secrets. An application that offers libraries pins $RequiredEncryptionCoreVersion too, & an
 administrator sets a library's Encryption to install. It makes no call. The Engine loads the core where a
 library needs it, -fp settles the data key, --storage --encrypt encrypts what a library holds & -v reports
 both. An application that pins no Encryption Core offers no encryption. See ABOUT_ENCRYPTION.txt.
-From HRCloud3 v1.1.0 a library above none seals every name too, & the application does nothing more for it.
+From v5.1.0 a library above none seals every name too, & the application does nothing more for it.
+From HRCloud3 v1.1.1 an administrator may give a library a Compression, on or offered, & each file a library
+above none keeps is compressed as it is encrypted, where the server's PHP carries zlib. The application does
+nothing more for it, but draw a switch for each library that offers it, which sends the Storage Core's compress
+action. See ABOUT_STORAGE.txt.
 
-AN APPLICATION MAY OFFER A TERMS OF SERVICE & A PRIVACY POLICY, FROM HRCloud3 v1.1.0.
+AN APPLICATION MAY OFFER A TERMS OF SERVICE & A PRIVACY POLICY, FROM v5.1.0.
 The Authentication Core offers the documents an administrator names, & asks a user to agree to them where
 the administrator requires it. An application that offers them maps TermsOfServiceFile, PrivacyPolicyFile,
 RequireAgreement & RequireAgreementAgain to settings of its own in $EngineSettingNames, & draws the page

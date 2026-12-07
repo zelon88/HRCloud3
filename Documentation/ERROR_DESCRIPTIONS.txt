@@ -72,7 +72,8 @@ the Email pipeline 47000 through 47019 & the Markup pipeline 48000 through 48019
 The Graph pipeline reserves 49000 through 49019, from v4.2.6.
 The Page Core reserves 51000 through 51019, from v5.0.0.
 The Storage Core reserves 52000 through 52019, from v5.0.0.
-The Encryption Core reserves 53000 through 53019, from HRCloud3 v1.0.2, which added it to the Engine.
+The Gate Core reserves none, from v5.1.0. It raises no numbered error, & 34011, which ends a conversion no gate could judge the file for, is the Pipeline Core's.
+The Encryption Core reserves 53000 through 53019, from v5.1.0, which added it to the Engine.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -5574,9 +5575,9 @@ ERROR DESCRIPTION
   An update was requested on a server where --Enable Automatic Updates-- is FALSE.
   This is the default. A server does not gain the ability to replace its own code unless an
   administrator has deliberately granted it.
-  Set $EnableAutoUpdates to TRUE to permit updates from the command line, with
-  sudo php convertCore.php --config  & then  set EnableAutoUpdates  in General Information,
-  or in config.php itself. The refusal names this installation's own paths for both.
+  Set $EnableAutoUpdates to TRUE in config.php to permit updates from the command line. The
+  refusal names this installation's own config.php. From v5.1.0 the configuration utility shows
+  the setting & never changes it, so turning updates on is an edit made in the file, deliberately.
   An update is NEVER reachable from the web interface & never will be. Replacing application
   code requires write access to the installation directory, which is what shell access
   already implies & is the correct authorization for the operation.
@@ -6825,6 +6826,9 @@ ERROR DESCRIPTION
   A backup NEVER overwrites. The whole purpose of the file is that it is the copy that survives,
   & silently replacing an earlier backup with a later one destroys the thing being protected.
   Choose a different destination, or move the existing file aside first.
+  The backup the utility takes before every write is named for the second it is taken in. From
+  v5.1.0 a second write in the same second adds -2 to its name, & so on to -99, where until then it
+  was refused with this error, & nothing was written.
   This error is not fatal. Nothing was copied & nothing was changed.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -7614,10 +7618,38 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-34011, <SESSION_IDENTIFIER>: The <FAMILY> conversion of <FILE_TYPE> to <FILE_TYPE> was not run, because no pipeline that claims it could have <FILE_NAME> judged by its gate!
+
+FILE
+  Resources/Engine/Cores/pipelineCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From v5.1.0. Until then 34011 was reserved & unused. Each pipeline that claims the conversion names a gate program for the file's
+  format, & none of them could have the file judged, so none was handed it, because a pipeline is never handed an input it names a
+  gate program for unjudged.
+  The warnings above this one say why the file could not be judged. The Gate Core is missing, or is not the version
+  $RequiredGateCoreVersion pins. The gate program is missing, unreadable, or not the version $EngineAcceptedGates pins. The program
+  needs what the host lacks, as the DAE program needs PHP's XML extension, which the manifest names PHP XML. Or the program could
+  not read the file. Run -v, which lists the Gate Core & every gate program the application accepts, & names any that would not load.
+  Where another pipeline that claims the conversion is behind one whose gate could not judge the file, this is a warning instead,
+  in WARNINGS ABOUT PIPELINES, & that pipeline is tried next.
+  A gate program that refuses a file raises no error. It is a warning, in WARNINGS ABOUT THE GATE, & no other pipeline is tried.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  34011 through 34019 are reserved for the Pipeline Core and are currently unused.
-  34009 is the core's, as 34005 is, & 34010 is the Pipeline Core's. Both are documented above.
+  34012 through 34019 are reserved for the Pipeline Core and are currently unused.
+  34009 is the core's, as 34005 is, & 34010 & 34011 are the Pipeline Core's. All three are documented above.
   34007 & 34008 are its scanner errors & are documented above, with the rest of the block.
+  The Gate Core raises no numbered error, & 53000 is not reserved for it.
   A conversion pipeline carries its own error block and keeps the numbers it had before it became a component.
   A new community pipeline must reserve a block in this file before using one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -7630,7 +7662,8 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The application's <LIST> is not a list, so nothing in it was accepted.
     WARNING!!! The application's <LIST> names <NAME>, which is not a plain name. It was refused.
     WARNING!!! The application's <LIST> pins <NAME> to something that is not a version. It was refused.
-      <LIST> is the list of accepted pipelines or of accepted shared modules, which Resources/Contract/app-engine-config.php sets.
+      <LIST> is the list of accepted pipelines, of accepted shared modules or, from v5.1.0, of accepted gate programs, which
+      Resources/Contract/app-engine-config.php sets.
       A bad entry costs that entry & nothing else.
     WARNING!!! A pipeline asked for the shared module <NAME>, which this Pipeline Core does not accept.
     WARNING!!! The shared module <NAME> is not installed at <FILE_PATH>.
@@ -7660,15 +7693,41 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <PIPELINE> pipeline cannot run without <NAME>, which the dependency manifest does not name, so it is believed installed.
       From v4.2.1. A required tool is looked for by its manifest entry, & a name the manifest lacks cannot be looked for, so the
       pipeline is offered. The name must match the manifest's exactly. --pipeline --check-depends names every one that does not.
+    WARNING!!! The <PIPELINE> pipeline declares $PipelineGates as something other than an array, so none of its inputs is judged by the gate.
+    WARNING!!! The <PIPELINE> pipeline names a gate program for <FILE_TYPE>, which it does not read. The entry was left out.
+      From v5.1.0. $PipelineGates names the gate program that judges each of a pipeline's inputs before the pipeline is handed it, by
+      the extension of the input. A declaration that cannot be read judges nothing, as a requirement that cannot be read requires
+      nothing. An entry for an extension the pipeline does not read would never judge anything. An entry for one it reads is kept
+      whatever it names, so a program named wrongly is refused when the gate loads it, & the input with it. See ABOUT_THE_GATE.txt.
     WARNING!!! The <PIPELINE> pipeline's result was refused, so the next pipeline that claims the conversion is tried. <ADDITIONAL_DATA>
       From v4.3.1. A pipeline said it converted a file & what it left is not a result, as 34010 describes, & another installed pipeline
       claims the conversion, so it is tried next. What follows says what was left. 34010 is raised once no pipeline is left to try.
+    WARNING!!! The <PIPELINE> pipeline names the gate program <NAME> for <FILE_TYPE>, & no Gate Core is loaded to run it.
+    WARNING!!! The gate could not judge <FILE_NAME> for the <PIPELINE> pipeline, so the next pipeline that claims the conversion is tried.
+      From v5.1.0. The pipeline names a gate program for the file's format, & the file could not be judged, so the pipeline was not
+      handed it. The warning before this one says why, & WARNINGS ABOUT THE GATE describes each. Another installed pipeline claims
+      the conversion, so it is tried next. 34011 is raised once no pipeline is left to try.
     WARNING!!! Capability mismatch. The <FAMILY> pipeline claims <FILE_TYPE> to <FILE_TYPE> & <SUBSYSTEM> reports it cannot. A narrowing mode would refuse this conversion. Check the alias table in depends.php before enabling one.
       Raised only in the detected-advisory mode, which converts as declared & says what a narrowing mode would have refused.
       ABOUT_CAPABILITY_DETECTION describes the modes.
     WARNING!!! Dispatch asked for the <PIPELINE> pipeline, which was never verified.
     WARNING!!! The <PIPELINE> pipeline permits <USAGE> & was asked for from <SURFACE>. It was refused.
       A caller asked for a pipeline that did not verify, or from a surface its $PipelineUsage does not permit. Nothing ran.
+    WARNING!!! The <PIPELINE> pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its record holds no current approval of <NAMES>.
+    WARNING!!! The <PIPELINE> pipeline was refused, because --Require Current Dependency Approvals-- is TRUE & its DEPENDENCY_APPROVALS.txt cannot be read.
+      From v5.1.0. The pipeline's folder holds the record of who approved what it runs, & with the setting TRUE a pipeline runs only
+      while every approval in it is current. No page offers such a pipeline, so this is a request made without a page, or by one
+      loaded before the setting changed. Nothing ran, & the conversion ends with what was refused rather than with 34003. Each is
+      written once a request for a pipeline. -v names under Installed pipelines each pipeline that is not offered & why, &
+      --setup --check-depends names each approval that is not current. Audit what it names, as ABOUT_DEPENDENCIES.txt says, & write
+      the approval into the record, or set the setting FALSE. A scanner is a pipeline too, so with --Virus Scanning-- TRUE, an upload
+      or a conversion the scanner --Default Virus Scanner-- names cannot scan is then refused, with 6003 or 5002.
+    WARNING!!! The <PIPELINE> pipeline runs on lapsed approvals of <NAMES>. Its DEPENDENCY_APPROVALS.txt is due a fresh audit.
+      From v5.1.0. An approval in the pipeline's record has expired, & --Require Current Dependency Approvals-- is FALSE, so the
+      pipeline runs. It is written once a request for a pipeline, & says a lapsed approval of <NAMES> where only one has lapsed.
+      An approval never given does not warn, because -v & --setup --check-depends report it & every conversion would otherwise
+      warn for an audit nobody has begun. Audit what it names, as ABOUT_DEPENDENCIES.txt says, & write the new dates into the
+      record.
     WARNING!!! The dependency manifest could not be read, so <NAME> could not be verified.
     WARNING!!! The Dependency Core is unavailable, so <NAME> could not be verified.
     WARNING!!! No manifest entry is named <NAME>, so it could not be verified.
@@ -7678,6 +7737,59 @@ WARNINGS ABOUT PIPELINES
     WARNING!!! The <FAMILY> pipeline dispatcher was called for <FILE_TYPE> to <FILE_TYPE>, which no installed pipeline claims.
     WARNING!!! The <PIPELINE> pipeline could not complete a <FILE_TYPE> to <FILE_TYPE> conversion. Falling back to the next implementation.
       Where more than one installed pipeline converts a pair, the next is tried when one fails, & each is named as it fails.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT THE GATE
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from v5.1.0. The Gate Core raises these, from Resources/Engine/Cores/gateCore.php, but the first, which the
+  Engine raises as it starts. ABOUT_THE_GATE.txt describes the gate, & what each of HRConvert2's gate programs refuses.
+    WARNING!!! The Gate Core is unavailable. A conversion whose pipeline names a gate program for its input is refused until it is repaired.
+      The application pins the Gate Core with $RequiredGateCoreVersion, & Resources/Engine/Cores/gateCore.php is missing or another
+      version, which a warning about components before this one says. A conversion whose pipeline names no gate program for its input
+      runs. Every other is refused, with 34011 once no pipeline is left to try, because no pipeline is handed an input it names a
+      program for unjudged. Put the file back from the release the installation came from. -v names what it found.
+    WARNING!!! The upload <FILE_NAME> was not converted, because <REASON>. The <PIPELINE> pipeline never opened it.
+      The gate program the pipeline names for the file's format refused it, & <REASON> is what the program found. A refusal is a
+      warning, because an upload caused it & it was handled, & no other pipeline is tried, because each would be handed the same file.
+      A reason says what the file breaks of its format's structure, & quotes nothing the file holds but numbers, so no upload can
+      write a line of its own into the log. A file this request has no room to judge is refused too, & its reason says so, because PHP
+      ends a request that runs out of memory with nothing to say. The room is a quarter of the memory PHP has left, so a larger
+      memory_limit judges a larger file. -fp writes PHP's settings for the web server.
+    WARNING!!! <FILE_NAME> <REASON>. The <PIPELINE> pipeline read the copy the gate program <NAME> made.
+      The program passed the file as a copy it rewrote, & the pipeline read the copy. HRConvert2's OBJ program, for one, leaves out of
+      its copy each line that names a material library by a path, & its <REASON> counts the lines it left out, because the model
+      converts without those materials. The copy is in a folder of its own beside the staged upload, & goes once the pipeline returns.
+    WARNING!!! The gate program <NAME> could not judge <FILE_NAME>, because <REASON>.
+      The file was not judged, which is no fault of the file's. The program could not read it, the copy it rewrote could not be written,
+      or what the program reads with is missing, as PHP's XML extension is for a dae where PHP XML is not installed. The pipeline was
+      not handed the file. The next pipeline that claims the conversion is tried, & 34011 follows once none is left.
+    WARNING!!! The gate program <NAME> gave <FILE_NAME> no verdict it may give, so the <PIPELINE> pipeline was not given it.
+      A program answers pass, refuse, rewrite or unable, with its reason, & rewrite only with the copy it wrote. Any other answer is a
+      fault in the program, & the file is treated as one it could not judge.
+    WARNING!!! A pipeline named the gate program <NAME>, which this application does not accept.
+    WARNING!!! The gate program <NAME> is not installed at <FILE_PATH>.
+    WARNING!!! The gate program <NAME> could not be read.
+    WARNING!!! The gate program <NAME> reports no version & was refused.
+    WARNING!!! The gate program <NAME> reports v<VERSION> & this application requires v<VERSION>. It was refused.
+    WARNING!!! The gate program <NAME> declares no entry point or no format it judges, & was refused.
+    WARNING!!! The gate program <NAME> declares the entry point <NAME>, which something else already defines. It was refused.
+    WARNING!!! The gate program <NAME> does not define its entry point <NAME> & was refused.
+      A gate program a pipeline names did not load, so no file it judges is converted until it is repaired. $EngineAcceptedGates, in
+      Resources/Contract/app-engine-config.php, names every program the application accepts & the exact version each must report,
+      & a program it does not name is never read. A program's declarations are read without running it, so one built for another
+      Gate Core is refused before it is loaded. Put the program back from the release the installation came from. -v lists every
+      program the application accepts & whether it would load.
+    WARNING!!! The <PIPELINE> pipeline names the gate program <NAME> for <FILE_TYPE>, which it does not judge.
+      The program loaded, & the formats it declares do not include this one, so the file was not judged. The pipeline's $PipelineGates
+      names the wrong program for it.
+    WARNING!!! The gate could not make a folder beside <FILE_NAME> for the gate program <NAME> to write a copy in.
+      A program that may rewrite a file is given a new folder beside the staged upload to write its copy in, which only the account
+      that converts can open, & the folder could not be made. A full disk is the usual reason. The file could not be judged.
+    WARNING!!! The gate folder <NAME> could not be removed, & the sweep will take it away later.
+      The folder holds the copy of an upload a program rewrote, in the session's part of the temporary location, which the sweep
+      empties with the session.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -8510,6 +8622,12 @@ WARNINGS ABOUT INSTALLING DEPENDENCIES
     WARNING!!! Dependency <NAME> was not built, because the build that makes it failed for <NAME> in this run.
       From v4.1.7. FFMPEG & FFprobe come from one build, & a build that has just failed is not run a second time.
       Correct whatever stopped the first build & run the install again.
+    WARNING!!! Dependency <NAME> was not installed, because APT offers <VERSION> & this release needs <WINDOW>.
+      From v5.1.0. APT is asked which version it would install before it is asked to install it, & a version older than the
+      entry's minimum is not installed, because the release would refuse it once it was. Until then APT installed it & said it
+      had succeeded, the entry stayed too old, & every run installed it again. An entry that has an own copy here is installed
+      as before, because the own copy is what follows the package manager. Install a version inside the window by hand, or
+      from where the dependency's own project publishes one.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -8996,7 +9114,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.3. An account's encryption keys are kept in Keys, in Accounts in the data location, apart from the account, & a
+  From v5.1.0. An account's encryption keys are kept in Keys, in Accounts in the data location, apart from the account, & a
   change to them could not be written there, usually because the disk is full or the web server account cannot write Keys, which is
   <FOLDER_PATH>. The record on the disk is exactly as it was, because it is written whole under a name of its own & renamed into place.
   As the user signed in: where they were being given their first key, or a key after a password reset left every key locked, the new
@@ -9022,7 +9140,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.3. The record of an account's keys, in Keys in Accounts, is not one the Authentication Core writes. It is not a
+  From v5.1.0. The record of an account's keys, in Keys in Accounts, is not one the Authentication Core writes. It is not a
   record, is larger than any, is a link, or holds a field it does not write or a wrap without the salt that made it. It may still
   hold the only copy of the account's keys, so it is never written over. The account signs in without its keys, nothing it keeps at
   the user level opens, & its password cannot be changed, because a key wrapped under neither password would be lost. A password reset
@@ -9131,7 +9249,7 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.1. While accounts are on, every response carries the policy, so a page of another site can neither name a
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
       which is usually a PHP notice shown because display_errors is on. Turn display_errors off, & put right what it printed.
-  The Authentication Core raises these about a user's own encryption keys, from HRCloud3 v1.0.3. ABOUT_AUTHENTICATION.txt says how they are kept.
+  The Authentication Core raises these about a user's own encryption keys, from v5.1.0. ABOUT_AUTHENTICATION.txt says how they are kept.
     WARNING!!! The encryption keys of <USERNAME> could not be opened as they signed in, so what they keep at the user level cannot be read.
       The password signed them in, & what it wraps did not open, or what a new key needs could not be had. PHP's Argon2id could not have
       the memory it asks for, which is 64 MiB, or a wrap in their record of keys was changed on the disk. They are signed in without
@@ -9152,15 +9270,16 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! A recovery key could not be made for <USERNAME>, because their encryption keys could not be read or written.
       Their record of keys cannot be read, which is error 43004, or could not be written, which is error 43003. No recovery key was made,
       & any recovery key made before still opens what it was sealed for.
-  The Authentication Core raises this about the terms of service & the privacy policy an administrator offers, from HRCloud3 v1.1.0.
-  <DOCUMENT> is The terms of service --Terms Of Service File-- names, or The privacy policy --Privacy Policy File-- names.
+  The Authentication Core raises this about the terms of service & the privacy policy an administrator offers, from v5.1.0.
+  <DOCUMENT> is The terms of service or The privacy policy, each named by the setting the contract maps as TermsOfServiceFile or
+  PrivacyPolicyFile.
     WARNING!!! <DOCUMENT>, at <PATH>, is not a regular file of 1 byte to 256 KiB of UTF-8 text the web server account can read, so it is not offered, & nobody is asked to agree to it until it can be read.
       The file is missing, is a link, is empty, holds a NUL or anything but UTF-8 text, is larger than 256 KiB, or the web server account
       cannot read it, so no page offers it & nobody is asked to agree to it, rather than nobody signing in at all. It is said once in a
       process, & -v fails its row, as root judges what the web server account may read. A user who agreed while it could not be read is
       asked to agree to it as they next sign in once it can be. Put a text file the web server account can read at the path, or empty
       the setting to offer none.
-  The Authentication Core raises these about the recovery keys an administrator allows, from HRCloud3 v1.0.4.
+  The Authentication Core raises these about the recovery keys an administrator allows, from v5.1.0.
     WARNING!!! --Recovery Keys-- is not offered, required or forbidden, so recovery keys are offered, as they are by default. Set it to one of the three.
       config.php gives --Recovery Keys-- a value that cannot be used, so it falls back to its default, as a setting that cannot be used
       does. It is said once in a process, & -v says it too, & fails nothing. Set it to offered, required or forbidden.
@@ -9202,7 +9321,7 @@ WARNINGS ABOUT ACCOUNTS
       A record of what --account changed, kept where the web server logs, beside the sign ins it changed. <CHANGE> is confirm,
       disable, enable, admin, user or password. Nothing was wrong.
     WARNING!!! The encryption keys of the removed account <USERNAME> could not be taken away from <FILE_PATH>.
-      From HRCloud3 v1.0.3. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
+      From v5.1.0. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
       record opens nothing. Take it away by hand.
   The Engine raises this, from Resources/Engine/engine.php.
     WARNING!!! A write was charged to a signed in user & their quota could not be read, because accounts are off or the Authentication Manager is unavailable. It was allowed.
@@ -10311,12 +10430,12 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. A library is at the install level, or holds files a data key encrypted, & the Encryption Core was
+  From v5.1.0. A library is at the install level, or holds files a data key encrypted, & the Encryption Core was
   refused, or PHP's sodium extension is not loaded. Every upload & copy into a library at the install level is answered
   unavailable, so nothing is ever kept there unencrypted, & no encrypted file is read. Every other library still works. -v names
   the Encryption Core with the Engine's other cores & says which. Install PHP Sodium with  sudo php <ENTRY_POINT> --setup --install-depends,
-  or restore Resources/Engine/Cores/encryptionCore.php from the release. -fp raises it too, & makes no data key, & from HRCloud3 v1.0.4
-  exits 1. From HRCloud3 v1.0.4 -fp raises it only where a library is at, or lets its users raise it to, the install or the user
+  or restore Resources/Engine/Cores/encryptionCore.php from the release. -fp raises it too, & makes no data key, & from v5.1.0
+  exits 1. From v5.1.0 -fp raises it only where a library is at, or lets its users raise it to, the install or the user
   level, & says otherwise that no data key is needed, because none could be used.
   See Documentation/ABOUT_ENCRYPTION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -10336,7 +10455,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. An upload or a copy into a library at the install level, or a download, a copy or --storage --encrypt
+  From v5.1.0. An upload or a copy into a library at the install level, or a download, a copy or --storage --encrypt
   of an encrypted file, needed the installation's data key, & it could not be read. <FINDING> is one of these.
     missing      There is no key in Secrets. -fp makes one, unless a library records one that is not here.
     untrusted    The key is not a plain file with one name that root alone may change & only the web server account's group may
@@ -10362,12 +10481,12 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. -fp makes the data key where there is none, & first asks the web server account which keys the libraries
+  From v5.1.0. -fp makes the data key where there is none, & first asks the web server account which keys the libraries
   record. A library records a key that is not here, which means its files were encrypted with a key this installation no longer
   has, usually because the libraries were restored without Secrets. A new key could never read them, & files two keys encrypted
   could never be read from one, so none is made. Restore the key file from the backup that holds the key the message names, & run
   -fp again, which keeps it & gives it back its group & mode. Where that key is lost for good, so is what it encrypted, & taking each
-  library's Encryption record away by hand lets -fp make a new key. From HRCloud3 v1.0.4 -fp exits 1 while it is raised.
+  library's Encryption record away by hand lets -fp make a new key. From v5.1.0 -fp exits 1 while it is raised.
   See Documentation/ABOUT_ENCRYPTION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -10386,10 +10505,10 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. A data key file is there & cannot be used, because it is untrusted, unreadable or damaged, as 53001 says of
+  From v5.1.0. A data key file is there & cannot be used, because it is untrusted, unreadable or damaged, as 53001 says of
   each. -fp never replaces it, because replacing a damaged key loses every file it encrypted for good, where restoring it from a
   backup loses nothing. Where no library has ever been at the install level, nothing needs it, & taking it away lets -fp make one.
-  From HRCloud3 v1.0.4 -fp exits 1 while it is raised. See Documentation/ABOUT_ENCRYPTION.txt.
+  From v5.1.0 -fp exits 1 while it is raised. See Documentation/ABOUT_ENCRYPTION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10407,7 +10526,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. -fp tried to make the data key & could not. <REASON> says why, & is one of these, or the kernel's own reason
+  From v5.1.0. -fp tried to make the data key & could not. <REASON> says why, & is one of these, or the kernel's own reason
   for a file it could not write.
     <FOLDER> is <STATE>, & the data key is made only once it is root's, its group the web server account's & 0750.
                    Secrets does not have its role yet. Read what -fp said of the managed locations above it.
@@ -10419,7 +10538,7 @@ ERROR DESCRIPTION
     A new copy beside <PATH> could not be filled. <REASON>
     The new key could not be given the name <PATH>, & nothing that had it was replaced.
   A copy whose group could not be given to the web server account is never put in place, because that account could not read it,
-  & the reason is the kernel's, which names the folder & what to do. From HRCloud3 v1.0.4 -fp exits 1 while it is raised.
+  & the reason is the kernel's, which names the folder & what to do. From v5.1.0 -fp exits 1 while it is raised.
   See Documentation/ABOUT_ENCRYPTION.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -10438,7 +10557,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. A library records which data keys its files need, in Encryption in its own folder at its top, before
+  From v5.1.0. A library records which data keys its files need, in Encryption in its own folder at its top, before
   anything a key encrypts is put in place, so every encrypted file it holds names a key it records. The record could not be
   written, usually because the web server account cannot write the library's own folder, or the record is a link or is damaged,
   so the upload or the copy is answered unavailable & nothing is kept. Give the folder to the web server account. A damaged record
@@ -10460,7 +10579,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.2. --storage --encrypt sets a file aside for a moment, in a folder made for it in its space's incoming folder
+  From v5.1.0. --storage --encrypt sets a file aside for a moment, in a folder made for it in its space's incoming folder
   whose name ends .encrypting, while its encrypted copy takes its place, & puts it back where the copy could not be placed or something
   changed the file. A run that stopped, or was stopped, leaves it there, & the next run or a sweep puts it back from the record
   Record.json beside it. It could not be put back where it was, beside it under a numbered name, or at the top of its space, which
@@ -10484,7 +10603,7 @@ LOGGED
   YES
 
 ERROR DESCRIPTION
-  From HRCloud3 v1.0.3. A personal space at the user level records which of its user's keys its files need, in Encryption in the
+  From v5.1.0. A personal space at the user level records which of its user's keys its files need, in Encryption in the
   space's own folder, which is <FOLDER_PATH>, before anything one of them seals is put in place, so a file a user's key sealed is
   never taken for plain, as error 53005 says of a library's record of data keys. The record could not be written, usually because the
   disk is full or the web server account cannot write the space's folder, or it is a link or cannot be read, & it is never written
@@ -10494,16 +10613,40 @@ ERROR DESCRIPTION
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR MESSAGE
+  ERROR!!! <TIMESTAMP>, <APPLICATION_NAME>-53008, <SESSION_IDENTIFIER>: The file <PATH> is compressed, & PHP's zlib extension is not loaded, so it could not be read. Install or enable it, then run -v.
+
+FILE
+  Resources/Engine/Cores/storageCore.php
+
+FATAL
+  NO
+
+LOGGED
+  YES
+
+ERROR DESCRIPTION
+  From HRCloud3 v1.1.1. A library whose Compression is on, or offered & chosen, keeps a file it compresses at the second version of
+  the Encryption Core's format, which PHP's zlib extension is needed to read. A download, a copy that must read the file, or a walk
+  that must seal it again found such a file, & zlib is not loaded, so the file was answered unavailable, or passed over, & nothing it
+  holds was handed on. The file is whole, & is read again as soon as zlib is loaded. A distribution builds zlib into PHP, so it is
+  missing only from a PHP built without it, or one whose configuration leaves it out.
+  Install or enable PHP's zlib extension, then run  php <ENTRY_POINT> -v , whose Libraries section fails a library that compresses
+  until it is loaded. See Documentation/ABOUT_ENCRYPTION.txt.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ERROR NUMBER RESERVATION
-  53000 through 53019 are reserved for the Encryption Core, from HRCloud3 v1.0.2. 53000 through 53007 are raised, & are documented
-  above. 53008 through 53019 are currently unused.
+  53000 through 53019 are reserved for the Encryption Core, from v5.1.0. 53000 through 53008 are raised, & are documented
+  above, 53008 from HRCloud3 v1.1.1. 53009 through 53019 are currently unused.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 WARNINGS ABOUT ENCRYPTION
   A warning carries no error number & never halts anything. Each says what happened & what was done about it.
-  Every one of these is from HRCloud3 v1.0.2. Documentation/ABOUT_ENCRYPTION.txt says how a library is kept encrypted.
+  Every one of these is from v5.1.0. Documentation/ABOUT_ENCRYPTION.txt says how a library is kept encrypted.
   The Storage Core raises these, from Resources/Engine/Cores/storageCore.php.
     WARNING!!! An upload to the library <LIBRARY> could not be encrypted into <PATH>, so it was not kept.
       The upload arrived whole & could not be encrypted into the space's incoming folder, usually because the disk is full or the
@@ -10525,13 +10668,13 @@ WARNINGS ABOUT ENCRYPTION
       The record is a link, is not a plain file with one name, or holds anything but one key to a line, so nothing could say which
       of the library's files are encrypted, & none is downloaded or copied out of it until it is put right. A listing still works.
     WARNING!!! A file was put back beside where it was as <PATH>, encrypted, because something took its name while it was encrypted.
-      --storage --encrypt, or from HRCloud3 v1.0.3 a page sealing its space, set the file aside while its encrypted copy took its
+      --storage --encrypt, or from v5.1.0 a page sealing its space, set the file aside while its encrypted copy took its
       place, & a page put something under its name in that moment. Nothing was replaced, & the encrypted file is beside it under a numbered name.
     WARNING!!! The file <PATH> was not encrypted, because where it is could not be recorded in <PATH>, which it would be set aside in.
-      --storage --encrypt, & from HRCloud3 v1.0.3 a page sealing its space, record where a file is before setting it aside, so
+      --storage --encrypt, & from v5.1.0 a page sealing its space, record where a file is before setting it aside, so
       neither can stop & leave the file nowhere to go back to. The record could not be written, usually because the disk is full, so the file was left exactly as it was.
     WARNING!!! A file set aside to be encrypted was put back at <PATH>, because what was encrypting it stopped.
-      A run of --storage --encrypt, or from HRCloud3 v1.0.3 a page sealing its space with its user's key, stopped, or was stopped,
+      A run of --storage --encrypt, or from v5.1.0 a page sealing its space with its user's key, stopped, or was stopped,
       while a file was set aside, or could not put one back, which was error 53006, & the next run, page or sweep put the file back
       from the record beside it, where it was, beside it under a numbered name, or at the top of its space where its folder is gone.
       It is as it was, & the next run or page encrypts it.
@@ -10543,10 +10686,10 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! --storage --encrypt left something in the libraries as it was. What it printed says what & why, & running it again tries each again.
       A file had a second name, changed while it was read, or is a damaged encrypted file, a folder was on another disk, a library's
       own folder could not be written, or the disk would have kept less than --Storage Reserve--. Each was left exactly as it was.
-      From HRCloud3 v1.0.3 a space whose lock could not be taken, or whose record of its user's keys cannot be read, is passed over too.
-  The Storage Core raises these about a library at the user level, from HRCloud3 v1.0.3, & about a space its user raised, from HRCloud3 v1.0.4.
+      From v5.1.0 a space whose lock could not be taken, or whose record of its user's keys cannot be read, is passed over too.
+  The Storage Core raises these about a library at the user level, from v5.1.0, & about a space its user raised, from v5.1.0.
   <SEALED> is sealed with its user's key where the space is at the user level, & encrypted with the data key where it is at the
-  install level, which a space is converted to from HRCloud3 v1.0.4, where its user raised it there.
+  install level, which a space is converted to from v5.1.0, where its user raised it there.
     WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was read.
     WARNING!!! The record of the keys of its user the files of a space in the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was <SEALED>.
     WARNING!!! The record of the data keys the files of the library <LIBRARY> need, at <PATH>, cannot be read, so none of its files was <SEALED>.
@@ -10565,14 +10708,14 @@ WARNINGS ABOUT ENCRYPTION
       walk takes longer.
     WARNING!!! Converting a space in the library <LIBRARY> to the <LEVEL> level answered with nothing a page can read, so it was answered unavailable.
       A walk's own sanity check failed, which nothing a page sends can cause. Report it, with the log around it.
-  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from HRCloud3 v1.0.5, & about a name
-  that is not sealed, from HRCloud3 v1.1.0.
+  The Storage Core raises these about a plain file a listing finds in a space recorded as converted, from v5.1.0, & about a name
+  that is not sealed, from v5.1.0.
   <LEVEL> is install or user, the level the space is at. <FOUND> is one of these.
     A file that is not encrypted
     A name that is not sealed
     WARNING!!! <FOUND> was found in a space of the library <LIBRARY>, which was recorded as encrypted at the <LEVEL> level, so the record was let go & its user's page encrypts the space again.
       Its user listed a folder that holds a plain file with one name, which the walk that converts the space would encrypt, or a name
-      it would seal. Nothing HRCloud3 writes leaves one there, so another program put it there, as a backup restored over the space or a
+      it would seal. Nothing the Storage Core writes leaves one there, so another program put it there, as a backup restored over the space or a
       copy made into the library's folder by hand would. The record of how far converting the space got was let go, & its user's Files
       page walks the space again from the top, as it did when the space was put at its level, & encrypts the file & seals the name.
       Nothing needs to be done. It is said once each time one is found in a space recorded as converted, & not again while the space is
@@ -10581,7 +10724,7 @@ WARNINGS ABOUT ENCRYPTION
       As above, & the record of how far converting the space got could not be taken away, usually because the space's own folder is
       not the web server account's, or its disk is mounted read-only. The file & the name are left exactly as they were, & it is said
       each time a folder holding one is listed, until the folder can be written & the next listing lets the record go.
-  The Storage Core raises these about the names it seals, from HRCloud3 v1.1.0. ABOUT_ENCRYPTION.txt says how a name is sealed.
+  The Storage Core raises these about the names it seals, from v5.1.0. ABOUT_ENCRYPTION.txt says how a name is sealed.
     WARNING!!! The IV the names in a folder of the library <LIBRARY> are sealed under, at <PATH>, <FINDING>, so <RESULT>.
       <FINDING> is was never whole or is damaged, & <RESULT> is one of these.
         a new one was made, & a name sealed under it before cannot be opened again
@@ -10598,13 +10741,13 @@ WARNINGS ABOUT ENCRYPTION
       write the folder, & the next name given there makes it.
     WARNING!!! A name in the library <LIBRARY> was kept as it was given, because PHP's sodium extension cannot seal names here. Run -v to see why.
       The library is above none, & this PHP has no XChaCha20 stream or no key derivation, which PHP 8.1 & later offer, so the name is
-      kept as it was given, as it was before HRCloud3 v1.1.0. Its file is encrypted all the same. -v says each library's names are kept as
+      kept as it was given. Its file is encrypted all the same. -v says each library's names are kept as
       they are. Run a PHP that offers both, & the next walk of each space seals them.
     WARNING!!! A name of more than 127 bytes in the library <LIBRARY>, in <PATH>, was kept as it is, because a name that long is never sealed.
       The walk that seals what a space holds found a name longer than a sealed name may be, which a library above none refuses to be
       given, so another program or an earlier release gave it. It is kept as it is, & does not keep the space from being recorded as
       converted. Rename it to 127 bytes or fewer in Files, & it is sealed as it is renamed.
-  The Storage Core raises these about a user's rules for organizing files, from HRCloud3 v1.1.0.
+  The Storage Core raises these about a user's rules for organizing files, from v5.1.0.
     WARNING!!! The rules <USERNAME> organizes files by, at <PATH>, cannot be read, so none were used. Saving a rule in Settings writes them again.
       The rules are kept in Organize in the account's own folder in Users, & the file is a link, is larger than 64 KiB, or holds anything
       but whole rules, so nothing was put where a damaged rule says & no upload was organized. Adding or removing a rule in Settings
@@ -10616,7 +10759,7 @@ WARNINGS ABOUT ENCRYPTION
       A rule put the file in another library, which takes a copy & then sends what was copied to its own library's trash. The copy is
       whole, & the original could not be sent to the trash, usually because the library it was in became read only. Delete the one you
       do not want.
-  The Storage Core raises these about the level of encryption each user chooses for their own space, from HRCloud3 v1.0.4.
+  The Storage Core raises these about the level of encryption each user chooses for their own space, from v5.1.0.
     WARNING!!! The users of the library <LIBRARY> may choose no level of encryption, because <REASON>.
       <REASON> is one of these.
         its EncryptionUpTo is not none, install or user
@@ -10633,6 +10776,27 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! The level of encryption chosen for a space in the library <LIBRARY> could not be recorded in <PATH>, so it was left as it was. The web server account must be able to write <FOLDER>.
       Its user chose a level in Settings, & the record could not be written in the space's own folder, usually because the disk is full
       or the folder is not the web server account's. The space is at the level it was at before, & the page says the choice was not saved.
+  The Storage Core raises these about compressing what is written to a library, from HRCloud3 v1.1.1. ABOUT_ENCRYPTION.txt says how a
+  file is compressed.
+    WARNING!!! Nothing written to the library <LIBRARY> is compressed, because <REASON>.
+      <REASON> is one of these.
+        its Compression is not off, on or offered
+        its Compression is offered, which only a personal library may be
+        it keeps no file encrypted, & a file is compressed only as it is encrypted
+      --Libraries-- gives the library a Compression that cannot be used, so nothing written to it is compressed, & every file is written
+      as it would be without one. Give it off, on, or offered for a personal library alone, & on or offered only where its Encryption, or
+      its EncryptionUpTo, is install or user. A library at none is best compressed by its disk. -v says the same, & fails nothing.
+    WARNING!!! Whether a space chose to be compressed, at <PATH>, cannot be read, so what is written to it is not compressed. Choosing in Settings records it again.
+      The record of whether the space's user chose to compress what they add is a link, is not a plain file with one name, or says neither
+      on nor off, so what is written to the space is not compressed, which is what nobody chose. It is said once in a process. Its user
+      choosing in Settings records it again, or taking it away leaves the space as its user never chose.
+    WARNING!!! Whether a space in the library <LIBRARY> is compressed could not be recorded in <PATH>, so it was left as it was. The web server account must be able to write <FOLDER>.
+      Its user chose in Settings, & the record could not be written in the space's own folder, usually because the disk is full or the
+      folder is not the web server account's. The space is as it was before, & the page says the choice was not saved.
+    WARNING!!! What is written to the library <LIBRARY> is not compressed, because PHP's zlib extension is not loaded. Run -v to see what is missing.
+      The library compresses what is written to it, or a space of it whose user chose to does, & PHP's zlib extension is not loaded, so
+      each file is written uncompressed, which is read as every file was before compression. It is said once in a process for each
+      library. A file compressed already cannot be read until zlib is loaded, which is error 53008, & -v fails the library.
   The Encryption Core raises this, from Resources/Engine/Cores/encryptionCore.php.
     WARNING!!! The staged copy of the data key at <PATH> could not be removed. <REASON>
       -fp makes the data key under a name of its own beside it, & takes that name away once the key has its own. It could not be
@@ -10897,6 +11061,11 @@ WARNINGS ABOUT THE COMMAND LINE
     WARNING!!! CLI user detected. File operations are disabled.
       Every command line raises it but a workflow's worker. A command line works on no visitor's files, so nothing that lists, converts
       or removes the files of a session runs from one.
+  The Engine raises this, from Resources/Engine/engine.php, as it starts a command that moves the installation.
+    WARNING!!! The filesystem root could not be entered, so this command works in the folder it was started in.
+      From v5.1.0. -fp, -u & --setup --install-complete work from the filesystem root, because each moves the installation aside &
+      removes what an earlier run moved aside, & a shell inside the installation would otherwise be left in a folder that is gone.
+      Every program the command starts would then say getcwd() failed. Entering the root cannot fail on a working host.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
