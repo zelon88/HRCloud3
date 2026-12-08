@@ -28,6 +28,8 @@
 // From v1.1.1 it keeps a library that compresses what it keeps encrypted & one that lets each user choose, uploads to each, downloads & copies
 // what was written compressed whole & by range, damages its index, has root compress what --storage --encrypt encrypts, & repairs a
 // config.php from v1.1.0, which names no --Require Current Dependency Approvals--.
+// From v1.1.2 it draws the Admin page for alice, who is an administrator, & for nobody else, reads what it shows, & has her page confirm,
+// disable, enable & sign out an account through the loader, each with her password, as HRC3-Admin.js sends each.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -279,11 +281,11 @@ list ($status, $said) = hrcloud3($hosted, array('-fp'));
 check('-fp installs HRCloud3 into Application in the data location, & runs the installed copy\'s -fp', $status === 0
   && preg_match('#  Installed   Installed [0-9]+ file\(s\) from /var/www/html/HRProprietary/HRCloud3 into /DATA/HRCloud3/Application\.\n#', $said) === 1
   && strpos($said, "  Running     /DATA/HRCloud3/Application/cloudCore.php -fp\n") !== FALSE && !phpComplained($said), $said);
-check('the installed copy publishes the loader & the interface\'s 15 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 15 other file\(s\)\.\n#', $said) === 1
+check('the installed copy publishes the loader & the interface\'s 16 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 16 other file\(s\)\.\n#', $said) === 1
   && namesIn($hosted) === array('DATA', 'UI', 'cloudCore.php'), implode(' ', namesIn($hosted)));
 $hostedInterface = namesBeneath($hosted.'/UI');
 check('the hosted location holds the stylesheet, the scripts & the icon, & no component, pack or other PHP file', count(preg_grep('/\.php$/', $hostedInterface)) === 0
-  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'HRC3-Home.js', 'favicon.svg'), $hostedInterface)) === 7, implode(' ', $hostedInterface));
+  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'HRC3-Home.js', 'HRC3-Admin.js', 'favicon.svg'), $hostedInterface)) === 8, implode(' ', $hostedInterface));
 clearstatcache();
 check('the installation is whole, & root\'s', is_file($installed.'/cloudCore.php') && is_file($installed.'/Resources/Engine/engine.php') && is_file($installed.'/Resources/config.php')
   && is_file($installed.'/Documentation/CHANGELOG.txt') && fileowner($installed) === 0 && fileowner($installed.'/cloudCore.php') === 0 && (fileperms($installed) & 0022) === 0,
@@ -322,7 +324,7 @@ check('& a second -fp keeps the data key exactly as it was', strpos($said, '  Da
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('the installed copy\'s -v reports the installation & the hosted location as they are', $status === 0 && allIn(array_merge($tierRows, $coreRows, array($noPipelines,
   "  Installation                OK, /DATA/HRCloud3/Application\n",
-  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 15 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
+  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 16 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
   && !namesAnExample($said) && !phpComplained($said), $said);
 list ($status, $said) = hrcloud3($hosted, array('-v'));
 check('the loader runs the installed copy', $status === 0 && strpos($said, "HRCloud3 ".$release."\n") !== FALSE && strpos($said, "  Installation                OK, /DATA/HRCloud3/Application\n") !== FALSE
@@ -386,7 +388,8 @@ $settingsLine = 'Built the settings page with the Page Core '.$componentVersions
   .$builtFrom('header.php', 'header.php').', '.$builtFrom('taskbar.php', 'taskbar.php').', '.$builtFrom('settingsGui.php', 'settingsGui.php').', '.$builtFrom('footer.php', 'footer.php')
   .', '.$builtFrom('styleCore.php', 'styleCore.php').', '.$builtFrom('Languages/en', 'Languages/en/languageStrings.php').'. Assets: '.$builtFrom('Stylesheet', 'Resources/CSS/HRCloud3.css')
   .', '.$builtFrom('Library', 'Resources/JS/HRC3-Functions.js').', '.$builtFrom('SignIn', 'Resources/JS/HRC3-SignIn.js').', '.$builtFrom('SignInTimer', 'Resources/JS/HRC3-SignInTimer.js')
-  .', '.$builtFrom('Files', 'Resources/JS/HRC3-Files.js').', '.$builtFrom('Home', 'Resources/JS/HRC3-Home.js').', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
+  .', '.$builtFrom('Files', 'Resources/JS/HRC3-Files.js').', '.$builtFrom('Home', 'Resources/JS/HRC3-Home.js').', '.$builtFrom('Admin', 'Resources/JS/HRC3-Admin.js')
+  .', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
 check('with --Enhanced Logging Verbosity-- on, as HRCloud3 ships it, each page is logged with every file it was built from, its layer, its stamp & its fingerprint', webLogSays(array($settingsLine)),
   'expected '.$settingsLine."\nlogged ".webLogLinesWith('Built the settings page'));
 rewriteInstalled($configPath, str_replace("\n\$Verbose = TRUE;\n", "\n\$Verbose = FALSE;\n", $shippedConfig));
@@ -396,9 +399,9 @@ check('apps is the App Launcher, from v1.1.0, in the color asked for, in English
   && strpos($page, '<title>Apps - HRCloud3</title>') !== FALSE && $complaint === '', $page.$complaint);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'SignInKey' => $aliceKey));
 preg_match_all("/data-hrc3-go='([a-z]+)'/", $page, $taskbarMatches);
-check('home welcomes her & holds HRAI, & the taskbar offers Home, Apps, Files & Settings, in that order', $status === 200 && strpos($page, '<h1 class=\'hrc3-page-heading\'>Welcome, alice</h1>') !== FALSE
+check('home welcomes her & holds HRAI, & the taskbar offers Home, Apps, Files & Settings, in that order, & from v1.1.2 Admin last, because she is an administrator', $status === 200 && strpos($page, '<h1 class=\'hrc3-page-heading\'>Welcome, alice</h1>') !== FALSE
   && strpos($page, "id='hrc3AssistantForm' action='about:blank'") !== FALSE && strpos($page, "<div class='hrc3-assistant-log' id='hrc3AssistantLog' role='log'") !== FALSE && strpos($page, "<ol class='hrc3-assistant-thread' id='hrc3AssistantThread'>") !== FALSE && strpos($page, 'HRC3-Home.js?v=') !== FALSE
-  && $taskbarMatches[1] === array('home', 'apps', 'files', 'settings') && strpos($page, "data-hrc3-go='home' aria-current='page'") !== FALSE && $complaint === '' && !phpComplained($page), $page.$complaint);
+  && $taskbarMatches[1] === array('home', 'apps', 'files', 'settings', 'admin') && strpos($page, "data-hrc3-go='home' aria-current='page'") !== FALSE && $complaint === '' && !phpComplained($page), $page.$complaint);
 check('with it off, no page is logged', !webLogSays(array('Built the home page')), webLogLinesWith('Built the home page'));
 list ($madeStatus, $madeSaid) = runCommand(array('mkdir', '-p', $installed.'/UI/Second', $installed.'/UI/Broken'));
 rewriteInstalled($installed.'/UI/Second/uiVersionInfo.php', "<?php\n\$InterfaceVersion = 'v".$interfaceVersion."';\n");
@@ -1687,7 +1690,143 @@ check('a config.php from v1.1.0 is refused for want of --Require Current Depende
 check('no request made PHP complain while files were compressed', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 15. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
+// Part 15. The Admin page, from v1.1.2. It is drawn for an administrator & for nobody else, & shows what this server runs, every account,
+// every library & the newest warnings. Her page changes an account through the loader, as HRC3-Admin.js sends each change, with her
+// password each time. carol registers while registration is opened in the copy in memory, is confirmed by alice rather than by the code
+// mailed to her, & is removed before the accounts are.
+// Sends one of the Engine's account actions through the loader with a user's key, as HRC3-Admin.js sends one, from an address of its own,
+// so a wrong password it sends is counted against nothing the parts before counted against. Gives back everything that was answered &
+// the reply read out of it, or NULL where there is none.
+function accountAsk($username, $fields) {
+  list ($status, $headers, $page, $complaint) = webExchange('POST', '', 'application/x-www-form-urlencoded', http_build_query(array_merge(array('SignInKey' => keyFor($username)), $fields)),
+    array('REMOTE_ADDR=192.0.2.15'), array());
+  $lines = explode("\n", trim($page));
+  $reply = json_decode((string)end($lines), TRUE);
+  return array($page.$complaint, (is_array($reply) && isset($reply['SignIn']) && is_array($reply['SignIn'])) ? $reply['SignIn'] : NULL); }
+// Says whether what was answered carries the policies that keep a page out of the reach of a page of another site, from a tab by
+// Cross-Origin-Opener-Policy & from a frame, from v1.1.2, by Content-Security-Policy frame-ancestors 'self' & X-Frame-Options SAMEORIGIN.
+function framingHeld($headers) {
+  return preg_match("/^Content-Security-Policy: frame-ancestors 'self'\r?$/mi", $headers) === 1 && preg_match('/^X-Frame-Options: SAMEORIGIN\r?$/mi', $headers) === 1
+    && preg_match('/^Cross-Origin-Opener-Policy: same-origin\r?$/mi', $headers) === 1; }
+// The row the Admin page draws for an account, from its start to its end, or an empty string.
+function adminRowOf($page, $username) {
+  return (preg_match("#<tr data-hrc3-account='".preg_quote($username, '#')."' data-hrc3-state='[a-z]+'>.*?</tr>#s", $page, $rowMatch) === 1) ? $rowMatch[0] : ''; }
+// The changes a row of the Admin page offers, as buttons that are not hidden, in order.
+function offeredIn($adminRow) {
+  preg_match_all("#<button type='button' class='[^']*' data-hrc3-change='([a-z]+)' aria-describedby='[A-Za-z0-9]+'( hidden)?>#", $adminRow, $buttonMatches, PREG_SET_ORDER);
+  $offered = array();
+  foreach ($buttonMatches as $buttonMatch) if (!isset($buttonMatch[2]) or $buttonMatch[2] === '') $offered[] = $buttonMatch[1];
+  return $offered; }
+signInFor('alice', $aliceNowPassword);
+signInFor('bob', $bobPasswordNow);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'admin', 'SignInKey' => keyFor('bob')));
+preg_match_all("/data-hrc3-go='([a-z]+)'/", $page, $bobTaskbar);
+check('bob, who is not an administrator, asking for the Admin page is drawn home, & his taskbar offers no Admin', $status === 200 && strpos($page, '<title>Home - HRCloud3</title>') !== FALSE
+  && $bobTaskbar[1] === array('home', 'apps', 'files', 'settings') && strpos($page, 'hrc3AdminAccounts') === FALSE && $complaint === '' && !phpComplained($page), $page.$complaint);
+$bobHeaders = $headers;
+list ($status, $headers, $page, $complaint, $bobGo) = assistantAsk('bob', 'open admin');
+list ($status, $headers, $page, $complaint, $aliceGo) = assistantAsk('alice', 'open the admin page');
+check('HRAI opens the Admin page for alice, & never for bob', field($aliceGo, 'Outcome') === 'go' && field($aliceGo, 'Page') === 'admin' && field($bobGo, 'Outcome') !== 'go',
+  json_encode(array($aliceGo, $bobGo)));
+list ($pageSaid, $bobAsks) = accountAsk('bob', array('SignInAction' => 'account-disable', 'SignInPassword' => $bobPasswordNow, 'SignInAccount' => 'alice'));
+check('bob\'s page asking to disable alice is answered admin-only, & she is not', field($bobAsks, 'Outcome') === 'admin-only' && !isset($bobAsks['Account']) && !phpComplained($pageSaid), $pageSaid);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'admin', 'SignInKey' => keyFor('alice')));
+$aliceRow = adminRowOf($page, 'alice');
+$bobRow = adminRowOf($page, 'bob');
+check('alice is drawn the Admin page, last in her taskbar, with HRCloud3\'s version, the Engine\'s & the kernel\'s, & how accounts are kept here', $status === 200
+  && strpos($page, '<title>Admin - HRCloud3</title>') !== FALSE && strpos($page, "<h1 class='hrc3-page-heading'>Administration</h1>") !== FALSE
+  && strpos($page, "data-hrc3-go='admin' aria-current='page'") !== FALSE && strpos($page, "<dd dir='ltr'>v".$release.'</dd>') !== FALSE
+  && strpos($page, "<dd dir='ltr'>v".$componentVersions['Engine'].'</dd>') !== FALSE && strpos($page, "<dd dir='ltr'>v".$componentVersions['Kernel'].'</dd>') !== FALSE
+  && strpos($page, '<dd>Only made at the command line</dd>') !== FALSE && strpos($page, '<dd>Must sign in</dd>') !== FALSE && strpos($page, '<dd>Each user may make one</dd>') !== FALSE
+  && $complaint === '' && !phpComplained($page), $page.$complaint);
+check('every page is sent with a policy that keeps it out of a frame of a page of another site, beside its opener policy, bob\'s Home & alice\'s Admin page alike',
+  framingHeld($bobHeaders) && framingHeld($headers), $bobHeaders."\n".$headers);
+$earlyFolder = makeFolder(scratchPath('early'), 0755);
+$earlyFile = writeScratchFile($earlyFolder.'/early.php', "<?php echo 'written early';\n", 0644);
+list ($earlyStatus, $earlyHeaders, $earlyPage, $earlyComplaint) = webExchange('GET', '', '', '', array(), array('auto_prepend_file='.$earlyFile, 'output_buffering=0'));
+check('a page something was written before is sent with neither policy, & a warning says so of each', strpos($earlyPage, 'written early') === 0
+  && stripos($earlyHeaders, 'frame-ancestors') === FALSE && stripos($earlyHeaders, 'X-Frame-Options') === FALSE && stripos($earlyHeaders, 'Cross-Origin-Opener-Policy') === FALSE
+  && strpos(webLogLinesWith('This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers.'), 'WARNING!!!') !== FALSE
+  && strpos(webLogLinesWith('This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers.'), 'WARNING!!!') !== FALSE,
+  $earlyHeaders."\n".substr($earlyPage, 0, 300));
+check('every account is a row, alice\'s marked hers & an administrator\'s, changed only at the command line, & bob\'s offering to disable him or sign him out everywhere',
+  $aliceRow !== '' && strpos($aliceRow, "<span class='hrc3-note'>(you)</span>") !== FALSE && strpos($aliceRow, "<span class='hrc3-badge'>Administrator</span>") !== FALSE
+  && strpos($aliceRow, 'At the command line') !== FALSE && strpos($aliceRow, 'data-hrc3-change') === FALSE && $bobRow !== '' && strpos($bobRow, "data-hrc3-state='active'") !== FALSE
+  && offeredIn($bobRow) === array('disable', 'signout') && strpos($bobRow, '<td data-hrc3-state-words>Active</td>') !== FALSE && strpos($bobRow, 'bob@example.com') !== FALSE
+  && strpos($bobRow, 'Cannot be read') === FALSE && strpos($page, '$argon2') === FALSE, $aliceRow.$bobRow);
+check('every library is a row, saying who sees it, who adds to it, how it is encrypted & compressed, & that each is in the data location',
+  preg_match("#<th scope='row'>Shared</th>\s*<td>Everybody</td>\s*<td>Administrators</td>\s*<td>Not encrypted</td>\s*<td>Off</td>\s*<td>The data location</td>#", $page) === 1
+  && preg_match("#<th scope='row'>Mine</th>\s*<td>Each user sees their own</td>\s*<td>Its owner</td>\s*<td>Each user&\#039;s own key</td>\s*<td>Off</td>#", $page) === 1
+  && preg_match("#<th scope='row'>Packed</th>\s*<td>Each user sees their own</td>\s*<td>Its owner</td>\s*<td>The server&\#039;s key</td>\s*<td>On</td>#", $page) === 1
+  && preg_match("#<th scope='row'>Choice</th>\s*<td>Each user sees their own</td>\s*<td>Its owner</td>\s*<td>The server&\#039;s key</td>\s*<td>Each user chooses</td>#", $page) === 1
+  && strpos($page, "data-hrc3-bytes='1073741824'") !== FALSE && substr_count($page, 'data-hrc3-bytes=') === 3
+  && preg_match("#aria-labelledby='hrc3AdminLibrariesHeading'>(.*?)</section>#s", $page, $librariesCard) === 1 && strpos($librariesCard[1], '/DATA') === FALSE, $page);
+preg_match("#<ol class='hrc3-admin-log'>\s*<li class='hrc3-admin-log-([a-z]+)'>(.*?)</li>#s", $page, $firstWarning);
+check('the newest warning is the first, & is the one bob\'s page caused a moment ago, written as text', ($firstWarning[1] ?? '') === 'warning'
+  && strpos((string)($firstWarning[2] ?? ''), htmlspecialchars('The account bob is not an administrator\'s, & its page asked for what only an administrator may do. It was refused.', ENT_QUOTES, 'UTF-8')) !== FALSE,
+  json_encode($firstWarning));
+check('the page links its own script, which is in the hosted location, & asks for a password in a dialog that carries alice\'s name for a password manager & sends nothing itself',
+  preg_match("#<script src='(UI/Default/Resources/JS/HRC3-Admin\.js)\?v=[0-9]+'></script>#", $page, $adminScript) === 1 && is_file($hosted.'/'.$adminScript[1])
+  && strpos($page, "<form class='hrc3-form' id='hrc3AdminDialogForm' action='about:blank'>") !== FALSE && strpos($page, "<input type='text' autocomplete='username' value='alice' hidden>") !== FALSE
+  && strpos($page, "<input type='password' id='hrc3AdminPassword' autocomplete='current-password' maxlength='1024' required>") !== FALSE, $page);
+$adminLine = 'Built the admin page with the Page Core '.$componentVersions['PageCore'].' for HRCloud3 '.$release.'. Interface Default '.$interfaceVersion.', language en '.$languageVersion.', color blue. Components: '
+  .$builtFrom('header.php', 'header.php').', '.$builtFrom('taskbar.php', 'taskbar.php').', '.$builtFrom('adminGui.php', 'adminGui.php').', '.$builtFrom('footer.php', 'footer.php');
+check('& it is logged with every file it was built from, as every page is', webLogSays(array($adminLine)), 'expected '.$adminLine."\nlogged ".webLogLinesWith('Built the admin page'));
+list ($pageSaid, $wrongAsk) = accountAsk('alice', array('SignInAction' => 'account-disable', 'SignInPassword' => 'not her password', 'SignInAccount' => 'bob'));
+list ($listStatus, $listSaid) = hrcloud3($installed, array('--account', '--list'));
+check('her wrong password disables nobody', field($wrongAsk, 'Outcome') === 'credentials-wrong' && preg_match('/bob.*disabled/i', $listSaid) === 0, $pageSaid.$listSaid);
+$bobHeldKey = (string)$storageKeys['bob']['Key'];
+list ($pageSaid, $disableAsk) = accountAsk('alice', array('SignInAction' => 'account-disable', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'bob'));
+list ($listStatus, $listSaid) = hrcloud3($installed, array('--account', '--list'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => $bobHeldKey));
+list ($status, $headers, $signInPage, $complaint) = webRequest('POST', '', array('SignInAction' => 'signin', 'SignInUsername' => 'bob', 'SignInPassword' => $bobPasswordNow));
+check('with her password her page disables bob, whose page is signed out at once & who cannot sign in, & the reply shows him disabled & holds nothing else of his', field($disableAsk, 'Outcome') === 'account-disabled'
+  && field(field($disableAsk, 'Account'), 'State') === 'disabled' && field(field($disableAsk, 'Account'), 'Username') === 'bob' && preg_match('/bob.*disabled/i', $listSaid) === 1
+  && strpos($page, '<title>Sign in - HRCloud3</title>') !== FALSE && outcomeIn($signInPage) === 'disabled' && strpos($pageSaid, '$argon2') === FALSE
+  && webLogSays(array('WARNING!!! ', 'The account bob was changed by the administrator alice on a page: disable.')), $pageSaid.$listSaid.$signInPage);
+list ($pageSaid, $enableAsk) = accountAsk('alice', array('SignInAction' => 'account-enable', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'bob'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => $bobHeldKey));
+$bobNewKey = signInFor('bob', $bobPasswordNow);
+check('enabling him lets him sign in again, & the page he was signed out of stays signed out', field($enableAsk, 'Outcome') === 'account-enabled' && field(field($enableAsk, 'Account'), 'State') === 'active'
+  && strpos($page, '<title>Sign in - HRCloud3</title>') !== FALSE && $bobNewKey !== '', $pageSaid.$page);
+list ($pageSaid, $signOutAsk) = accountAsk('alice', array('SignInAction' => 'account-signout', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'bob'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => $bobNewKey));
+check('signing him out everywhere ends the sign in he had just made', field($signOutAsk, 'Outcome') === 'account-signed-out' && strpos($page, '<title>Sign in - HRCloud3</title>') !== FALSE, $pageSaid.$page);
+hrcloud3($installed, array('--account', '--admin', 'bob'));
+list ($pageSaid, $adminAsk) = accountAsk('alice', array('SignInAction' => 'account-disable', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'bob'));
+hrcloud3($installed, array('--account', '--user', 'bob'));
+list ($pageSaid, $selfAsk) = accountAsk('alice', array('SignInAction' => 'account-disable', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'alice'));
+list ($pageSaid, $nobodyAsk) = accountAsk('alice', array('SignInAction' => 'account-disable', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'nobody'));
+list ($listStatus, $listSaid) = hrcloud3($installed, array('--account', '--list'));
+check('another administrator is changed only at the command line, her own account too, & an account that is not there is said to be not there', field($adminAsk, 'Outcome') === 'account-admin'
+  && field($selfAsk, 'Outcome') === 'account-self' && field($nobodyAsk, 'Outcome') === 'account-unknown' && preg_match('/(alice|bob).*disabled/i', $listSaid) === 0, json_encode(array($adminAsk, $selfAsk, $nobodyAsk)).$listSaid);
+if (substr_count($packedConfig, "\$AllowRegistration = FALSE;") !== 1) testStop('The config.php Part 14 wrote does not close registration, as HRCloud3 ships it.');
+rewriteInstalled($configPath, str_replace("\$AllowRegistration = FALSE;", "\$AllowRegistration = TRUE;", $packedConfig));
+$carolPassword = 'carols-password-'.bin2hex(random_bytes(4));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'register', 'SignInUsername' => 'carol', 'SignInEmail' => 'carol@example.com', 'SignInPassword' => $carolPassword));
+$carolRegistered = outcomeIn($page);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'signin', 'SignInUsername' => 'carol', 'SignInPassword' => $carolPassword));
+$carolBefore = outcomeIn($page);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'admin', 'SignInKey' => keyFor('alice')));
+$carolRow = adminRowOf($page, 'carol');
+check('carol registers while registration is open, & cannot sign in until she is confirmed, & the Admin page says so & offers to confirm or disable her', $carolRegistered === 'registered-confirm'
+  && $carolBefore === 'unconfirmed' && strpos($carolRow, "data-hrc3-state='unconfirmed'") !== FALSE && offeredIn($carolRow) === array('confirm', 'disable')
+  && strpos($carolRow, '<td data-hrc3-state-words>Not confirmed</td>') !== FALSE && strpos($page, '<dd>Anybody can make one</dd>') !== FALSE, $carolRow);
+list ($pageSaid, $confirmAsk) = accountAsk('alice', array('SignInAction' => 'account-confirm', 'SignInPassword' => $aliceNowPassword, 'SignInAccount' => 'carol'));
+$carolKey = signInFor('carol', $carolPassword);
+rewriteInstalled($configPath, $packedConfig);
+check('alice confirms her, without the code mailed to her, & she signs in', field($confirmAsk, 'Outcome') === 'account-confirmed' && field(field($confirmAsk, 'Account'), 'State') === 'active'
+  && $carolKey !== '', $pageSaid);
+list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'carol', '-y'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'admin', 'SignInKey' => keyFor('alice')));
+check('--account --remove takes carol away, with her keys, & the Admin page shows alice & bob alone, bob active, & lists each change her page made among the warnings',
+  adminRowOf($page, 'carol') === '' && adminRowOf($page, 'alice') !== '' && strpos(adminRowOf($page, 'bob'), "data-hrc3-state='active'") !== FALSE
+  && substr_count($page, '<tr data-hrc3-account=') === 2 && strpos($page, 'The account carol was changed by the administrator alice on a page: confirm.') !== FALSE
+  && strpos($page, 'The account bob was changed by the administrator alice on a page: signout.') !== FALSE && $complaint === '' && !phpComplained($page), $page);
+check('no request made PHP complain while the Admin page was used', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 16. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
 // among them, & the record of each one's keys.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
@@ -1710,7 +1849,7 @@ check('--account --remove -y removes alice, & Users & Drive are left empty but f
 rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 16. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 17. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);

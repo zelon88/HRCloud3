@@ -1274,7 +1274,7 @@ function getAcceptedManagers() {
     'resourceManager.php' => 'v5.0.0',
     'workerManager.php' => 'v4.0.8',
     'requestManager.php' => 'v4.1.3',
-    'authenticationManager.php' => 'v5.1.0');
+    'authenticationManager.php' => 'v5.1.0ur');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManagers is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -3726,6 +3726,77 @@ function pruneRootLogs($retentionDays) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $folderIsHeld, $fileWasRemoved, $holdNotice, $removalNotice, $logPattern, $candidateName, $candidatePath, $candidateNames, $candidateStatus, $oldestKept, $candidateType, $retentionDays);
   return array($FolderWasExamined, $FilesRemoved); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the newest warnings & errors in the logfiles this request's account writes, for an administrator's page, from HRCloud3 v1.1.2.
+// / Accepts the most entries to hand back, from 1 to 200. Returns whether every logfile was read, the entries, newest first, & a sanity
+// / check, in that order.
+// / Each entry is its Tier, warning or error, its Time as the log wrote it & its Text, which is the rest of its first line, at most 500
+// / characters, with whatever is not UTF-8 replaced, so a page shows it as text.
+// / Only the folder this request logs to is read, & in it only a logfile named as verifyLogs() names this application's, for today's date
+// / or yesterday's. So root's logfiles, which are in Engine & are root's alone, are never read, & neither is anything else in the folder.
+// / Each is opened as readFileWithoutFollowing() opens a file: a plain file with one name, opened without waiting, & refused where the name
+// / changed while it was opened. At most 16 logfiles are read, the one written last first, & at most the last 128 KiB of each, so a logfile
+// / grown large is never read whole, & what is kept is trimmed after each, so a page is drawn as quickly as ever.
+// / Entries are newest first by the minute each was written, then by the logfile written last & the line written last.
+// / Nothing is logged here, because a page that reads the log would otherwise write to it each time it is drawn. A logfile that cannot be
+// / read is what the first value says.
+// / Returns a sanity check, because it is longer than 35 lines. No more entries are handed back than were asked for, & each is a warning or an error.
+function recentLogWarnings($maximumEntries) {
+  // / Set variables.
+  global $LogDir, $ApplicationName, $EnableMemoryProtection;
+  $LogsWereRead = TRUE;
+  $LogEntries = array();
+  $EntriesAreJudged = FALSE;
+  $logFolder = $namePattern = $logName = $logPath = $logText = $logLine = $entryText = '';
+  $folderEntries = $logTimes = $logStatuses = $pathStatus = $handleStatus = $logLines = $lineMatch = $minuteKeys = $fileKeys = $lineKeys = $logEntry = $entryMoment = array();
+  $logHandle = FALSE;
+  $entryLimit = $logTime = $readFrom = $lineIndex = 0;
+  $entryLimit = max(1, min(200, (int)$maximumEntries));
+  $logFolder = rtrim((string)$LogDir, DIRECTORY_SEPARATOR);
+  // / The name verifyLogs() gives a logfile, for today & yesterday alone. The application, the role, the increment, the date & an optional hash.
+  $namePattern = '/^'.preg_quote((string)$ApplicationName, '/').'_[A-Za-z0-9-]{1,64}_[0-9]{1,9}_(?:'.preg_quote(date('m_d_y'), '/').'|'.preg_quote(date('m_d_y', time() - 86400), '/').')(?:_[A-Za-z0-9]{1,64})?\.txt$/D';
+  // / A folder that is missing, or is a link, is never read, & says not every logfile was.
+  if ($logFolder !== '' && is_dir($logFolder) && !is_link($logFolder)) $folderEntries = @scandir($logFolder);
+  else $folderEntries = FALSE;
+  if (!is_array($folderEntries)) list ($LogsWereRead, $folderEntries) = array(FALSE, array());
+  foreach ($folderEntries as $logName) if (preg_match($namePattern, (string)$logName) === 1) {
+    redeclare($logPath, $logFolder.DIRECTORY_SEPARATOR.(string)$logName);
+    clearstatcache(TRUE, $logPath);
+    $pathStatus = @lstat($logPath);
+    if (is_array($pathStatus) && ((int)$pathStatus['mode'] & 0170000) === 0100000 && (int)$pathStatus['nlink'] === 1) list ($logTimes[$logPath], $logStatuses[$logPath]) = array((int)$pathStatus['mtime'], $pathStatus);
+    else $LogsWereRead = FALSE; }
+  arsort($logTimes, SORT_NUMERIC);
+  foreach (array_slice($logTimes, 0, 16, TRUE) as $logPath => $logTime) {
+    $logHandle = @fopen($logPath, 'rn');
+    $handleStatus = ($logHandle === FALSE) ? FALSE : @fstat($logHandle);
+    if (!is_array($handleStatus) or ((int)$handleStatus['mode'] & 0170000) !== 0100000 or $handleStatus['dev'] !== $logStatuses[$logPath]['dev'] or $handleStatus['ino'] !== $logStatuses[$logPath]['ino']) $LogsWereRead = FALSE;
+    else {
+      $readFrom = max(0, (int)$handleStatus['size'] - 131072);
+      redeclare($logText, ($readFrom === 0 or @fseek($logHandle, $readFrom) === 0) ? (string)@stream_get_contents($logHandle, 131072) : '');
+      $logLines = explode("\n", $logText);
+      // / A logfile read from part of the way through begins part of the way through a line, which is let go.
+      if ($readFrom > 0) array_shift($logLines);
+      foreach ($logLines as $lineIndex => $logLine) {
+        if (preg_match('/^(WARNING|ERROR)!!! [0-9]{5,}, ([A-Z][a-z]+ [0-9]{1,2}, [0-9]{4}, [0-9]{1,2}:[0-9]{2} [ap]m|Unknown Time), (.+)$/D', rtrim((string)$logLine, "\r"), $lineMatch) !== 1) continue;
+        redeclare($entryText, (string)mb_scrub((string)$lineMatch[3], 'UTF-8'));
+        if (mb_strlen($entryText, 'UTF-8') > 500) redeclare($entryText, mb_substr($entryText, 0, 499, 'UTF-8').'…');
+        // / The minute is read as composeLogEntry() wrote it, & a time it could not write sorts last.
+        $entryMoment = date_parse_from_format('F j, Y, g:i a', (string)$lineMatch[2]);
+        $LogEntries[] = array('Tier' => strtolower((string)$lineMatch[1]), 'Time' => (string)$lineMatch[2], 'Text' => $entryText);
+        list ($minuteKeys[], $fileKeys[], $lineKeys[]) = array((is_array($entryMoment) && (int)($entryMoment['error_count'] ?? 1) === 0) ? (int)mktime((int)$entryMoment['hour'],
+          (int)$entryMoment['minute'], 0, (int)$entryMoment['month'], (int)$entryMoment['day'], (int)$entryMoment['year']) : 0, (int)$logTime, (int)$lineIndex); }
+      // / What is kept is trimmed after each logfile, so it never holds more than one logfile's entries beyond what is asked for.
+      if (count($LogEntries) > 0) array_multisort($minuteKeys, SORT_DESC, SORT_NUMERIC, $fileKeys, SORT_DESC, SORT_NUMERIC, $lineKeys, SORT_DESC, SORT_NUMERIC, $LogEntries);
+      list ($LogEntries, $minuteKeys, $fileKeys, $lineKeys) = array(array_slice($LogEntries, 0, $entryLimit), array_slice($minuteKeys, 0, $entryLimit), array_slice($fileKeys, 0, $entryLimit), array_slice($lineKeys, 0, $entryLimit)); }
+    if ($logHandle !== FALSE) @fclose($logHandle); }
+  $EntriesAreJudged = (count($LogEntries) <= $entryLimit);
+  foreach ($LogEntries as $logEntry) if (!in_array($logEntry['Tier'], array('warning', 'error'), TRUE)) $EntriesAreJudged = FALSE;
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $LogsWereRead, $LogEntries & $EntriesAreJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $logFolder, $namePattern, $logName, $logPath, $logText, $logLine, $entryText, $folderEntries, $logTimes, $logStatuses, $pathStatus, $handleStatus, $logLines, $lineMatch, $minuteKeys, $fileKeys, $lineKeys, $logEntry, $logHandle, $entryMoment, $entryLimit, $logTime, $readFrom, $lineIndex, $maximumEntries);
+  return array($LogsWereRead, $LogEntries, $EntriesAreJudged); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------

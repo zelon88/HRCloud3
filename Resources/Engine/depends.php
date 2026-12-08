@@ -130,7 +130,8 @@ $EngineDependsManifest = array(
     'License' => 'MIT', 'Source' => 'https://github.com/docker-library/php', 'Purpose' => 'Installs a PHP extension on the official PHP container image, which has no package for one.'),
 
   // / ---- Core. Nothing else can be installed or run without these. ----
-  // / mbstring is the Authentication Core's, which counts the characters in a password.
+  // / mbstring is the Authentication Core's, which counts the characters in a password, & from HRCloud3 v1.1.2 the Engine's too, which
+  // / reads the log back for an administrator's page & replaces what is not UTF-8 in it.
   // / PHP 8.1 is the oldest, from v5.1.0, because a key & what encrypting a file sets aside are handed to the disk with fsync()
   // / before anything depends on them, & PHP has it from 8.1.
   array('Name' => 'PHP', 'Binary' => 'php', 'Type' => 'apt', 'Package' => 'php-cli php-mbstring',

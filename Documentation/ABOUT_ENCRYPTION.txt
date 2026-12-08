@@ -268,6 +268,9 @@ Files page says why their writes are held. Where they are forbidden, it says wha
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --The File Format--
 
+THE FORMAT IS CALLED HRPCrypt, from HRCloud3 v1.1.2, for the eight bytes every file of it begins with. Version 1 seals
+each chunk as it is given, & version 2, from HRCloud3 v1.1.1, may compress each first. Both are HRPCrypt.
+
 AN ENCRYPTED FILE IS A HEADER OF 128 BYTES, THEN ITS CHUNKS. Every number is little endian.
 
   Offset   Bytes   What it is

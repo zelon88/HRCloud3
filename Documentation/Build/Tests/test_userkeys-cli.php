@@ -65,7 +65,7 @@ liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenti
   'signInFingerprint', 'startSignIn', 'signInAccount', 'signInIsLive', 'presentSignInKey', 'sendAccountNotice', 'changeAccountPassword', 'accountFolderPath', 'answerAuthenticationAction',
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
-  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
+  'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkSignInPassword', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
   'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));

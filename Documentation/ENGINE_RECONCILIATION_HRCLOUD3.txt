@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.1.
+v1.1.2.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.1 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.2 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -96,9 +96,72 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.1.1 changes the Engine to compress what a library keeps encrypted, where an administrator turns it on or offers it to each
-user, as entered first below. Every other file of the Engine's is canon v5.1.0's byte for byte, but for HRCloud3's own lines in
+v1.1.2 changes the Engine to give an administrator's page every account, & to let it confirm, disable or enable one or end its
+sign ins, to read the newest warnings & errors back out of the log, & to have --account --disable & --enable end every sign in, as
+entered first below. v1.1.1 changed it to compress what a library keeps encrypted, where an administrator turns it on or offers
+it to each user, entered after. Every other file of the Engine's is canon v5.1.0's byte for byte, but for HRCloud3's own lines in
 the two documents above.
+
+ADMINISTRATION. NEW IN v1.1.2. Resources/Engine/Cores/authenticationCore.php, Resources/Engine/Managers/authenticationManager.php
+& Resources/Engine/engine.php, v5.1.0ur, & a comment in Resources/Engine/depends.php, the Engine's half, v5.1.0ur.
+  What. The Authentication Core takes four new actions, account-confirm, account-disable, account-enable & account-signout, &
+  a new field, SignInAccount, a username, as ABOUT_AUTHENTICATION.txt's --An Administrator's Page-- describes. Each is
+  changeAccountByPage(), which checks the page's key, then the role on the account's record, then the administrator's
+  password, & then the account, & changes it under a lock on its record, where whether it is an administrator's is read
+  again. An administrator's own account & every other administrator's are refused, as account-self & account-admin. disable,
+  enable & signout move the account's Generation on. A reply that names the account changed carries it as Account, as
+  describeAccountForAdministrator() describes one. New describeAccountsForAdministrator() describes every account for the page
+  of the request's signed in administrator, & nothing for any other request, through the Authentication Manager's
+  listAuthenticationRecords(), which it loads where it is not loaded. New checkSignInPassword() checks a password a signed in
+  page gives again, for keys or for administration, & for administration refuses an account that is not an administrator's
+  before its password is checked or counted. checkKeyPassword() is checkSignInPassword() for keys, & its arguments & what it
+  hands back are as they were. The Authentication Manager's changeAccountByAdministrator() moves the Generation on for
+  disable & enable as well. getAcceptedManagers() pins the manager at v5.1.0ur. engine.php's new recentLogWarnings() reads the
+  newest warnings & errors in the logfiles the request's account writes, today's & yesterday's, as ABOUT_LOGGING.txt's
+  --About Reading The Log Back-- describes, with mbstring, which the PHP entry of the Engine's half of the manifest already
+  installs, & whose comment now says the Engine uses it too. No function's arguments changed.
+  Why. Justin chose an Admin page that reads & makes reversible changes on 12/06/2026, each asking for the administrator's
+  password again, with adding, removing, role & password left at --account, which root runs. A page holding a key alone
+  changes nothing, & no page can lock an administrator out, so a page whose administrator's password somebody learned cannot
+  lock the rest out either. Canon's -h says --account --disable ends an account's sign ins, & canon's disable only stopped
+  them while it lasted: a key still in its life signed its page in again once the account was enabled. Moving the Generation
+  on, as --password does, makes -h true, & enabling moves it on again, so an account an older Engine disabled revives nothing.
+  The reference application. HRConvert2 draws no Admin page, & nothing it does changes, but --account --disable & --enable now
+  end every sign in, as -h says they do.
+  How to take it. Copy the five new functions of the Authentication Core & its changes to authenticationInput() & to
+  answerAuthenticationAction() whole, checkKeyPassword() with them, the two lines of changeAccountByAdministrator(), &
+  recentLogWarnings(). Raise the manager's pin with it. Take test_administration-cli.php with them, & add checkSignInPassword
+  to test_userkeys-cli.php's list of what it lifts. The disable & enable change stands alone, & is worth taking first.
+
+A FRAME OF ANOTHER SITE. NEW IN v1.1.2. Resources/Engine/Cores/authenticationCore.php, v5.1.0ur.
+  What. New sendFramingPolicy() sends Content-Security-Policy frame-ancestors 'self' & X-Frame-Options SAMEORIGIN, & where
+  something was written before the headers sends neither & says so, as a warning ERROR_DESCRIPTIONS.txt documents.
+  adoptAuthenticationIdentity() calls it for every request it judges, just after sendOpenerPolicy(), so while accounts are on
+  every page & every answer carries both, as ABOUT_AUTHENTICATION.txt says. A response that sends a policy of its own later,
+  as a download does, replaces the first & keeps the second. No function's arguments changed.
+  Why. Cross-Origin-Opener-Policy reaches the tab a page is in, & not a frame, & a page that may hold a key belongs inside
+  this site alone. Found in v1.1.2's review.
+  The reference application. HRConvert2 holds none of its own pages in a frame. While accounts are on, a page of another site
+  can no longer hold one of its pages in a frame, & a site that showed them in a frame of its own links to them instead.
+  How to take it. Copy sendFramingPolicy() & its call whole, with the warning. Take test_administration-cli.php's Part 9 with
+  it. It stands alone, & is worth taking at once in every application that keeps accounts on.
+
+Seen working, in v1.1.2.
+  test_administration-cli.php, new, 50 checks, has an administrator's page confirm, disable, enable & sign out the accounts it
+  makes, meets every refusal in the order --An Administrator's Page-- gives, makes a record an administrator's between two looks
+  at it, fails its open & its write, describes 1002 accounts, has --account disable & enable, reads the log back past links, a
+  FIFO & a file with two names, & reads the policies a page is sent through stand-ins for header() & headers_sent().
+  test_hrcloud3-cli.php, 263 checks, draws the Admin page through php-cgi for alice & for nobody else, has her page make every
+  change, reads the policies every page is sent, & has a page something was written before sent neither, with both warnings.
+  Every other suite passed, 2,105 checks with the first & test_userkeys-cli.php's. Of 70 faults planted in what the Engine does
+  from v1.1.2, 69 failed the suites' first drafts, & the last, a logfile opened whatever kind of file it was, has a check of its
+  own now. A browser drives Drive at none, install, user, a choice & a library that offers compression, & with every component
+  marked, as before, & the Admin page as an administrator, 199, 199, 233, 248, 217 & 199 checks of as many, & each time has a
+  page of another site refused the sign in page in a frame. Each of the 324 pages it saved validates. Of 14 faults planted in
+  the Admin page's script, its tables' layout & the framing policy, each failed it, & a framing policy taken away let the page
+  of another site hold the sign in page. A v1.1.1 installation upgraded as README.md says keeps its config.php, its
+  administrator's sign in & every file, & enables through the page an account v1.1.1 disabled without reviving a key it held,
+  which canon's enable revived, 11 of 11.
 
 RECONCILED IN CANON v5.1.0. Every change entered after COMPRESSION, from v1.0.2 through v1.1.0, is canon's from v5.1.0,
 which carries every line of each, but its release numbers, which name v5.1.0, the two agreement warnings, which name each

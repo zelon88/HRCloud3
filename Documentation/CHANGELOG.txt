@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.1.
+v1.1.2.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,28 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/06/2026
+v1.1.2 - The Admin page.
+
+-v1.1.2.
+-New Admin page, last in the taskbar, for a signed in administrator alone. HRAI opens it for one.
+-It shows the versions, how accounts are kept, every account & library, the newest 50 warnings & the --account commands.
+-It confirms, disables or enables an account, or signs it out everywhere. Each asks for the administrator's password again.
+-An administrator's own account & every other administrator's are changed only at --account. So are add, remove, role & password.
+-New account-confirm, account-disable, account-enable & account-signout actions, with SignInAccount, in the Authentication Core.
+-A user's page asking for one is refused before its password is checked or counted, & is a warning. Each change is a warning.
+-Disable, enable & sign out everywhere end every sign in the account had. --account --disable & --enable do too, as -h says.
+-New recentLogWarnings() in the Engine reads the newest warnings & errors in the web server's own logfiles for today & yesterday.
+-It follows no link, waits on no FIFO, reads 16 logfiles at most & the last 128 KiB of each, & logs nothing.
+-checkKeyPassword() is checkSignInPassword() for keys, & does what it did.
+-Every page is sent with one more protection while accounts are on.
+-Authentication Core, Authentication Manager & engine.php changed, & are v5.1.0ur. The Engine's depends.php says the Engine uses mbstring too.
+-The encrypted format is named HRPCrypt.
+-Interface & English language pack v1.1.2.
+-The Admin page, the new warnings & reading the log back are documented.
+-New test_administration-cli.php. test_hrcloud3-cli.php covers the page, & test_userkeys-cli.php lifts the new check.
 
 --------------------
 COMMIT 12/05/2026

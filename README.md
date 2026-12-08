@@ -22,11 +22,16 @@
 
 ---
 
-HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher, Files & settings.
+HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher, Files, settings & an Admin page for administrators.
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.1 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.2 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.2 added:
+- The Admin page, last in the taskbar of an administrator & of nobody else. It shows what your server runs, how its accounts are kept, every account & every library, & the newest warnings in its log. It confirms, disables or enables an account, or signs it out everywhere, each time asking for your password again. Adding & removing an account, making one an administrator's & giving one a new password stay at the command line, & so does every change to an administrator's account, your own included, so no page can lock an administrator out.
+- Disabling an account, on the page or with `--account --disable`, ends every sign in it had for good, & enabling it again revives none.
+- The encrypted format has a name: HRPCrypt.
 
 What v1.1.1 added:
 - The HRProprietary Engine v5.1.0, which carries every change HRCloud3 made to the Engine through v1.1.0.
@@ -89,8 +94,7 @@ The prototype that held this repository until v0.9.7 is retired. Its notes are k
 
 Roughly in this order:
 - Compressing what a library already holds.
-- The rest of the web interface: administration.
-- Apps for the App Launcher, sandboxed & first party, such as Notes.
+- Apps for the App Launcher, sandboxed & first party, such as Notes & Media.
 - A Home of your own, with shortcuts & workflows pinned to it, & an HRAI that does more.
 - Sharing, friends & teams.
 
@@ -115,6 +119,16 @@ sudo php cloudCore.php --account --list
 Libraries are listed in `Resources/config.php` under `--Libraries--`. By default there is a personal library, Drive, & a shared one, Shared, both kept in the data location. `-v` names each library & whether it can be used.
 
 Visitors may not register by default. Set `--Allow Registration--` to `TRUE` to let them.
+
+### 🛡️ The Admin Page
+
+Make an account an administrator's, & it finds Admin last in its taskbar:
+
+```
+sudo php cloudCore.php --account --admin <USERNAME>
+```
+
+The page shows what your server runs, every account & library, & the newest warnings & errors your server logged today & yesterday, & lets you confirm, disable or enable an account, or sign it out everywhere. Each change asks for your password again, & is a warning in the log naming you, the account & the change. Everything else about accounts stays at `--account`, which root runs, & the page lists those commands. `Documentation/ABOUT_AUTHENTICATION.txt` says what the page may see & change, under --An Administrator's Page--.
 
 ### 🔐 Keeping a Library Encrypted
 

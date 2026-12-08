@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.1.
+v1.1.2.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -38,9 +38,11 @@ markup.
 
 THE PAGES, AS Resources/Contract/app-engine-config.php DECLARES THEM.
   engine      header.php, engineGui.php, footer.php            Signing in, & the pages around it.
-  home        header.php, taskbar.php, launcherGui.php, footer.php   The App Launcher.
+  home        header.php, taskbar.php, homeGui.php, footer.php       Home & HRAI, from v1.1.0.
+  apps        header.php, taskbar.php, launcherGui.php, footer.php   The App Launcher, which was home until v1.1.0.
   files       header.php, taskbar.php, filesGui.php, footer.php      The user's libraries, from v1.0.0.
   settings    header.php, taskbar.php, settingsGui.php, footer.php   The user's account & appearance.
+  admin       header.php, taskbar.php, adminGui.php, footer.php      An administrator's, from v1.1.2.
 
 THE ASSETS, BY THE NAME A COMPONENT READS THEM BY IN $InterfaceAssets.
   Stylesheet    Resources/CSS/HRCloud3.css
@@ -48,10 +50,14 @@ THE ASSETS, BY THE NAME A COMPONENT READS THEM BY IN $InterfaceAssets.
   SignIn        Resources/JS/HRC3-SignIn.js
   SignInTimer   Resources/JS/HRC3-SignInTimer.js
   Files         Resources/JS/HRC3-Files.js, which only the Files page links, from v1.0.0.
+  Home          Resources/JS/HRC3-Home.js, which only Home links, from v1.1.0.
+  Admin         Resources/JS/HRC3-Admin.js, which only the Admin page links, from v1.1.2.
   Icon          Resources/Image/favicon.svg
 
 The engine page is drawn wherever the Engine answers page, which is whenever a visitor must sign in.
 Every other request is drawn the page it asks for where HRCloud3 offers it, & home where it does not.
+HRCloud3 offers the Admin page to a signed in administrator alone, from v1.1.2, so anybody else who asks for
+it is drawn home, & nobody else's taskbar names it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -69,6 +75,9 @@ Every other request is drawn the page it asks for where HRCloud3 offers it, & ho
   filesGui.php               The Files page's shell, which HRC3-Files.js fills, & the dialog it asks in.
   settingsGui.php            The account, changing its password & its address, the rules for organizing
                              files, from v1.1.0, & the appearance form.
+  adminGui.php               The Admin page, from v1.1.2: what this server runs & how its accounts are kept,
+                             every account, every library, the newest warnings, the commands that do what
+                             the page does not, & the dialog that asks for the administrator's password.
   engineGui.php              The sign in pages, which are sections of one page, & from v1.1.0 the terms of
                              service or the privacy policy, alone.
   footer.php                 Starts the scripts with what the page supplies, & closes the body & the
@@ -76,8 +85,8 @@ Every other request is drawn the page it asks for where HRCloud3 offers it, & ho
                              below every page, where the Engine offers them.
   Languages/en/              The English pack, which is the last rung of the language ladder.
   Resources/CSS/             HRCloud3.css.
-  Resources/JS/              HRC3-Functions.js, HRC3-SignIn.js, HRC3-SignInTimer.js, HRC3-Files.js & from v1.1.0
-                             HRC3-Home.js.
+  Resources/JS/              HRC3-Functions.js, HRC3-SignIn.js, HRC3-SignInTimer.js, HRC3-Files.js, from v1.1.0
+                             HRC3-Home.js & from v1.1.2 HRC3-Admin.js.
   Resources/Image/           favicon.svg.
 
 A COMPONENT READS WHAT THE PAGE CORE SETS & THE LANGUAGE STRINGS, & NO REQUEST. $PageData is
@@ -89,6 +98,10 @@ HRCloud3's, from applicationPageData() in cloudCore.php.
                                  one only where this installation keeps libraries, from v1.0.0.
   Resume                         The page the request asked for, or home. The sign in pages send a
                                  visitor there once signed in, & a page that loads itself again goes there.
+  Admin                          From v1.1.2, & only on the Admin page, what administrationData() in
+                                 cloudCore.php gathers: Versions, Storage, Accounts & Warnings, as
+                                 --What The Admin Page Offers-- says. It is missing where it could not be
+                                 gathered, & the page then says so & shows nothing else.
 
 EVERY STRING IS ESCAPED WHERE IT IS WRITTEN, with htmlspecialchars() for the page & json_encode()
 with JSON_HEX_TAG, JSON_HEX_AMP, JSON_HEX_APOS & JSON_HEX_QUOT for a script, so no value can close
@@ -222,6 +235,21 @@ library goes there with HRC3.go(). One request is sent at a time.
   hrc3AssistantThread            The ordered list in it, each message an item, because a list itself may not be a log.
   hrc3AssistantForm, hrc3AssistantInput & hrc3AssistantAsk   The box a user asks in. Its form names about:blank.
   data-hrc3-ask='<request>'      A suggestion, which asks what it says when pressed.
+
+HRC3-Admin.js IS THE ADMIN PAGE'S BEHAVIOR, from v1.1.2, & changeAccountByPage() in the Engine's Authentication
+Core is the server's. adminGui.php starts it as HRC3Admin.configure() with its words & the changes each state of
+an account offers. It sends nothing until a change is asked for, & then the Engine's account action through
+HRC3SignIn.ask(), with the page's key, the password typed & the account's username, & reads one line of JSON
+under SignIn. The password is taken from its field as it is sent. Each size & moment the page wrote in plain
+figures is written again as the page's language writes them.
+  hrc3AdminAccountsTable         The accounts. Each row names its account in data-hrc3-account & its state in
+                                 data-hrc3-state, & its state's words are in the cell marked data-hrc3-state-words.
+  data-hrc3-change='<change>'    A change a row offers, confirm, disable, enable or signout. One its state does
+                                 not offer is drawn hidden, & HRC3-Admin.js hides & shows each as the state changes.
+  hrc3AdminStatus                Says what the last change did.
+  hrc3AdminDialog & every hrc3AdminDialog name, & hrc3AdminPassword   The dialog that asks for the password. Its
+                                 form names about:blank, & a button whose value is cancel closes it.
+  data-hrc3-bytes='<bytes>'      A size, & time with data-hrc3-moment='<seconds>', a moment, each written again.
 
 AN INTERFACE THAT REPLACES A COMPONENT KEEPS THESE NAMES, OR REPLACES THE SCRIPT THAT READS THEM TOO.
 They are the only contract between the markup & the scripts.
@@ -369,4 +397,32 @@ for what reaches a user's files. Nothing a user asks HRAI is logged. HRAI will b
 may pin to Home.
 
 Apps is the App Launcher, between Home & Files. Each app installed will be a tile there.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--What The Admin Page Offers--
+
+From v1.1.2 the Admin page is a signed in administrator's, last in the taskbar, & HRAI opens it for one. An
+administrator is an account --account --admin made one. Anybody else who asks for it is drawn home.
+
+IT SHOWS. What this server runs: HRCloud3's version, the Engine's, the kernel's, PHP's & the system's. How its
+accounts are kept: whether anybody may make one, whether a visitor must sign in, whether an address must be
+confirmed, whether this server can send email, what recovery keys are allowed, & which of the terms of service
+& the privacy policy are offered & must be agreed to. Every account, up to 1000: its username, whether it is
+an administrator's & the one signed in, its state, its address, when it last signed in, & how many encryption
+keys it has, how many are locked & whether a recovery key could unlock them. Every library: who sees it, who
+adds to it, how it is encrypted & how far its users may raise that, whether it compresses, & whether it is
+kept in the data location, but never where, because that is a path on this server. Each library refused by
+name, how long the trash keeps what is deleted, each user's quota, & the data location's disk. The newest 50
+warnings & errors this server's web server account logged today & yesterday, newest first, as ABOUT_LOGGING.txt
+says the Engine reads them. And the --account commands that do what the page does not.
+Nothing shown is a password's hash, a sign in, a key, a code or anything a key opens.
+
+IT CHANGES. An account that is not an administrator's may be confirmed, disabled, enabled or signed out
+everywhere, each in a dialog that asks for the administrator's own password again. ABOUT_AUTHENTICATION.txt
+says what each does & what the Engine answers. The administrator's own account, & every other administrator's,
+is changed only at the command line, & so are adding & removing an account, its role & a new password.
+
+IT IS DRAWN. The Default interface draws each table in a region of its own, named by its caption, which a
+keyboard can reach & which scrolls sideways when the page is too narrow for the table, so no column is hidden.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

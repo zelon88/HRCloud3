@@ -12,13 +12,16 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.1.1.
+// / v1.1.2.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
 // / config.php & its contract. Everything else is the kernel's & the Engine's.
 // / From v1.1.0 it holds HRAI, the assistant on the home page, which reads what a user asks by rules, on this server alone, & does it
 // / through the Engine's Storage Core, as the Files page would.
+// / From v1.1.2 it offers an administrator the Admin page, which shows what this server runs, its libraries, its accounts & what it
+// / warned about recently, & lets the administrator confirm, disable or enable an account, or end its sign ins, through the Engine's
+// / Authentication Core, each with their password again.
 // / Documentation/Build/Tests/test_hrcloud3-cli.php installs & runs it.
 // /
 // / Hardware requirements ...
@@ -54,6 +57,7 @@
 // / a library above none seals each name in it, & the Authentication Core it pins may ask a user to agree to this server's terms of
 // / service & privacy policy. From v1.1.1 the Engine it pins is canon v5.1.0's, which carries every change HRCloud3 made to it until
 // / then, & the Storage & Encryption Cores it pins compress what a library whose Compression is on, or offered & chosen, keeps encrypted.
+// / From v1.1.2 the Authentication Core it pins lets an administrator's page see & change accounts, & the Engine reads the log for it.
 // / A pin ending ur names an Engine component HRCloud3 changed, which Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt says how.
 function verifyInstallation() {
   // / Set variables.
@@ -64,7 +68,7 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.1.1';
+  $HRCloud3Version = 'v1.1.2';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
@@ -85,7 +89,7 @@ function verifyInstallation() {
   $RequiredPipelineCoreVersion = ltrim($RequiredPipelineCoreVersion, 'vV');
   $RequiredWorkflowCoreVersion = 'v4.3.1';
   $RequiredWorkflowCoreVersion = ltrim($RequiredWorkflowCoreVersion, 'vV');
-  $RequiredAuthenticationCoreVersion = 'v5.1.0';
+  $RequiredAuthenticationCoreVersion = 'v5.1.0ur';
   $RequiredAuthenticationCoreVersion = ltrim($RequiredAuthenticationCoreVersion, 'vV');
   $RequiredEmailCoreVersion = 'v5.0.0';
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
@@ -98,9 +102,9 @@ function verifyInstallation() {
   $RequiredEncryptionCoreVersion = 'v5.1.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.1.1';
+  $RequiredInterfaceVersion = 'v1.1.2';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.1.1';
+  $RequiredLanguageVersion = 'v1.1.2';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the
@@ -268,10 +272,14 @@ function applicationReportSections() {
 // / The Files page is offered only where this installation keeps libraries, which is the Engine's storageIsOn() to say, so a user is
 // / never sent to a page that can do nothing. The Apps page, the App Launcher, is offered from v1.1.0, when it stopped being the home
 // / page, which is where HRAI is now.
+// / The Admin page is offered from v1.1.2, last, & only to a signed in administrator, as the Engine read their role from their account for
+// / this request, so nobody else is drawn it, shown it in the taskbar or sent to it by HRAI.
 function applicationPages() {
   // / Set variables.
+  global $SignedInAccount;
   $PagesOffered = array('home', 'apps', 'settings');
   if (function_exists('storageIsOn') && storageIsOn()) $PagesOffered = array('home', 'apps', 'files', 'settings');
+  if (is_array($SignedInAccount) && (string)($SignedInAccount['Role'] ?? '') === 'admin') $PagesOffered[] = 'admin';
   return $PagesOffered; }
 // / -----------------------------------------------------------------------------------
 
@@ -309,7 +317,7 @@ function assistantPageWords() {
   $pageWord = $pageName = '';
   $everyWord = array('home' => 'home', 'home page' => 'home', 'start' => 'home', 'apps' => 'apps', 'app launcher' => 'apps', 'launcher' => 'apps', 'applications' => 'apps',
     'files' => 'files', 'file manager' => 'files', 'storage' => 'files', 'libraries' => 'files', 'settings' => 'settings', 'preferences' => 'settings', 'options' => 'settings',
-    'account' => 'settings', 'profile' => 'settings');
+    'account' => 'settings', 'profile' => 'settings', 'admin' => 'admin', 'admin page' => 'admin', 'administration' => 'admin');
   $pagesOffered = applicationPages();
   foreach ($everyWord as $pageWord => $pageName) if (in_array($pageName, $pagesOffered, TRUE)) $PageWords[$pageWord] = $pageName;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
@@ -586,6 +594,65 @@ function assistantLibraryNames($storageAccount) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to gather what the Admin page shows the signed in administrator, from v1.1.2.
+// / Accepts nothing. Returns it, keyed by name, & a sanity check, in that order.
+// / Versions names HRCloud3's, the Engine's, the kernel's & PHP's, & the system this server runs on. Storage says whether libraries
+// / are on & whether any can be used, with each library as the Storage Core keeps it, the name of each it refused, how many days the
+// / trash keeps what is deleted, each user's quota & how much the data location's disk holds & has free, -1 where that cannot be read.
+// / A library's location is a path on this server, so it is never handed to a page, & only whether it is in the data location is.
+// / Accounts is every account, as the Engine's describeAccountsForAdministrator() says, with how many there are & whether every one was
+// / read. Warnings is the newest 50 warnings & errors in the logfiles this server writes as the web server account, today & yesterday, as
+// / the Engine's recentLogWarnings() says, with whether every logfile was read.
+// / Only a signed in administrator is answered. Any other request is handed nothing, & is a warning, because applicationPages() offers the
+// / Admin page to an administrator alone, so only a fault in HRCloud3 could ask.
+// / Each sanity check a function hands back is consumed here. One that fails leaves out what it described, & is a warning.
+// / Returns a sanity check, because it is longer than 35 lines. Nothing is handed back to a request that is not an administrator's.
+function administrationData() {
+  // / Set variables.
+  global $SignedInAccount, $HRCloud3Version, $EngineVersion, $KernelVersion, $HostArchitecture, $DataRootLoc, $EnableMemoryProtection;
+  $AdministrationData = array();
+  $DataIsJudged = FALSE;
+  $storageSettings = $libraryRecord = $accountEntries = $logEntries = array();
+  $isAdministrator = $storageIsLoaded = $settingsAreWhole = $accountsWereRead = $listIsJudged = $logsWereRead = $entriesAreJudged = FALSE;
+  $accountsCounted = 0;
+  $refusedName = $refusedReason = '';
+  $diskFree = $diskTotal = FALSE;
+  $isAdministrator = (is_array($SignedInAccount) && (string)($SignedInAccount['Role'] ?? '') === 'admin');
+  if (!$isAdministrator) warningEntry('What the Admin page shows was asked for by a request that is not an administrator\'s, so it was handed nothing.');
+  else {
+    $AdministrationData = array('Versions' => array('HRCloud3' => 'v'.ltrim((string)$HRCloud3Version, 'vV'), 'Engine' => (string)$EngineVersion, 'Kernel' => (string)$KernelVersion,
+      'PHP' => PHP_VERSION, 'System' => trim(PHP_OS_FAMILY.' '.(is_string($HostArchitecture) ? $HostArchitecture : ''))),
+      'Storage' => array('On' => FALSE, 'Usable' => FALSE, 'Libraries' => array(), 'Refused' => array(), 'TrashDays' => 0, 'QuotaBytes' => 0, 'FreeBytes' => -1, 'TotalBytes' => -1),
+      'Accounts' => array('Read' => FALSE, 'Counted' => 0, 'Entries' => array()), 'Warnings' => array('Read' => FALSE, 'Entries' => array()));
+    // / The libraries, as the Storage Core keeps them, which has said in the log why any it refused could not be used.
+    if (function_exists('storageIsOn') && storageIsOn()) list ($storageIsLoaded) = loadStorageCore(FALSE);
+    if ($storageIsLoaded) {
+      list ($storageSettings, $settingsAreWhole) = storageSettings(TRUE);
+      list ($AdministrationData['Storage']['On'], $AdministrationData['Storage']['Usable']) = array(TRUE, $settingsAreWhole);
+      foreach ((array)($storageSettings['Libraries'] ?? array()) as $libraryRecord) $AdministrationData['Storage']['Libraries'][] = array('Name' => (string)$libraryRecord['Name'],
+        'Kind' => (string)$libraryRecord['Kind'], 'Writers' => (string)$libraryRecord['Writers'], 'Level' => (string)$libraryRecord['Level'], 'UpTo' => (string)$libraryRecord['UpTo'],
+        'Compression' => (string)$libraryRecord['Compression'], 'Placed' => !empty($libraryRecord['Placed']),
+        'Problem' => ((string)$libraryRecord['UpToProblem'] !== '' or (string)$libraryRecord['CompressionProblem'] !== ''));
+      foreach ((array)($storageSettings['Refused'] ?? array()) as $refusedName => $refusedReason) $AdministrationData['Storage']['Refused'][] = (string)$refusedName;
+      list ($AdministrationData['Storage']['TrashDays'], $AdministrationData['Storage']['QuotaBytes']) = array((int)($storageSettings['TrashDays'] ?? 0), (int)($storageSettings['QuotaBytes'] ?? 0)); }
+    if (is_string($DataRootLoc) && $DataRootLoc !== '' && is_dir($DataRootLoc)) list ($diskFree, $diskTotal) = array(@disk_free_space($DataRootLoc), @disk_total_space($DataRootLoc));
+    if (is_numeric($diskFree) && is_numeric($diskTotal)) list ($AdministrationData['Storage']['FreeBytes'], $AdministrationData['Storage']['TotalBytes']) = array((int)$diskFree, (int)$diskTotal);
+    // / Every account, as the Engine describes them for an administrator.
+    if (function_exists('describeAccountsForAdministrator')) list ($accountsWereRead, $accountEntries, $accountsCounted, $listIsJudged) = describeAccountsForAdministrator();
+    if ($listIsJudged) $AdministrationData['Accounts'] = array('Read' => $accountsWereRead, 'Counted' => (int)$accountsCounted, 'Entries' => $accountEntries);
+    else warningEntry('The Engine described the accounts for the Admin page in a way no page can show, so none were shown.');
+    // / The newest warnings & errors, as the Engine reads them.
+    if (function_exists('recentLogWarnings')) list ($logsWereRead, $logEntries, $entriesAreJudged) = recentLogWarnings(50);
+    if ($entriesAreJudged) $AdministrationData['Warnings'] = array('Read' => $logsWereRead, 'Entries' => $logEntries);
+    else warningEntry('The Engine read the log for the Admin page in a way no page can show, so no warning was shown.'); }
+  $DataIsJudged = ($isAdministrator === (count($AdministrationData) > 0));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AdministrationData & $DataIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $storageSettings, $libraryRecord, $accountEntries, $logEntries, $isAdministrator, $storageIsLoaded, $settingsAreWhole, $accountsWereRead, $listIsJudged, $logsWereRead, $entriesAreJudged, $accountsCounted, $refusedName, $refusedReason, $diskFree, $diskTotal);
+  return array($AdministrationData, $DataIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to give a page HRCloud3's own data, which the contract names in $EnginePageDataProvider.
 // / Accepts the page being drawn. Returns the values a page may show, keyed by name.
 // / A page reads these & $EnginePageState, & no other global, so what a page can show is decided here & by the Engine.
@@ -593,17 +660,24 @@ function assistantLibraryNames($storageAccount) {
 // / The pages a user may go to are named, so the taskbar draws no button for a page an administrator could not open.
 // / Resume is the page the request asked for, where HRCloud3 offers it, & home where it does not. A sign in page sends a visitor there
 // / once they are signed in, so an address naming the settings page still lands there after signing in.
+// / The Admin page is handed Admin as well, from v1.1.2, which is what administrationData() gathers, & only where HRCloud3 offers that page,
+// / which it does to an administrator alone. Its sanity check is consumed here, & one that fails hands the page nothing.
 function applicationPageData($pageName) {
   // / Set variables.
   global $ApplicationName, $ApplicationTitle, $HRCloud3Version, $Token1, $Token2, $PageRequested, $EnableMemoryProtection;
-  $PageData = $pagesOffered = array();
+  $PageData = $pagesOffered = $administrationData = array();
+  $dataIsJudged = FALSE;
   $pagesOffered = applicationPages();
   $PageData = array('Application' => (string)$ApplicationName, 'Title' => (string)$ApplicationTitle, 'Version' => (string)$HRCloud3Version,
     'EntryPoint' => 'cloudCore.php', 'Tokens' => array('Token1' => (string)$Token1, 'Token2' => (string)$Token2), 'Pages' => $pagesOffered,
     'Resume' => (in_array($PageRequested, $pagesOffered, TRUE) ? (string)$PageRequested : 'home'));
+  if ($pageName === 'admin' && in_array('admin', $pagesOffered, TRUE)) {
+    list ($administrationData, $dataIsJudged) = administrationData();
+    if ($dataIsJudged) $PageData['Admin'] = $administrationData;
+    else warningEntry('What the Admin page shows could not be gathered in a way it can show, so it shows nothing. The warnings before this one say why.'); }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $PageData is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $pageName);
+  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $administrationData, $dataIsJudged, $pageName);
   return $PageData; }
 // / -----------------------------------------------------------------------------------
 

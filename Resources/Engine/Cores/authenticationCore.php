@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0.
+// / v5.1.0ur.
 // / The Authentication Core, one of the Engine's cores.
 // / It keeps accounts, signs users in & out, confirms an address, recovers an account & limits how often each may be tried.
 // / A signed in page holds a key in its memory & nowhere a browser keeps for a site, so no cookie is ever set.
@@ -21,6 +21,9 @@
 // / From v5.1.0, where a library is at the user level, each user is given a key of their own as they sign in, wrapped under
 // / their password with Argon2id & kept in Keys, apart from their account. A sign in keeps it for its page, wrapped for the key the page
 // / holds, & a change of password wraps it again. A password reset locks it, & a recovery key the user chose to make unlocks it.
+// / From HRCloud3 v1.1.2 an administrator's page may see every account, & confirm, disable or enable one, or end every sign in it has,
+// / each change with the administrator's own password again. An administrator's own account & every other administrator's are changed
+// / only at --account, so no page can lock an administrator out. Every page is kept out of a frame of another site from then too.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
 // / have been sent & every incorrect password is a warning in the log.
 // / The application pins it exactly via $RequiredAuthenticationCoreVersion, & the Engine loads it where authentication is on.
@@ -42,7 +45,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$AuthenticationCoreVersion = 'v5.1.0';
+$AuthenticationCoreVersion = 'v5.1.0ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -113,6 +116,8 @@ function authenticationSettings() {
 // / spaces, as readRecoveryKey() reads it, & is never written, logged or shown.
 // / An agreement, from v5.1.0, is the hash of the documents a page showed its user, which it sends once they tick that they
 // / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from v5.1.0, which shows one of them.
+// / An action may be account-confirm, account-disable, account-enable or account-signout as well, from HRCloud3 v1.1.2, which an
+// / administrator's page sends with the username of the account it changes as SignInAccount, a username like any other.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -134,7 +139,8 @@ function authenticationInput($fieldName, $fieldKind) {
         if ($fieldKind === 'username' && accountUsernameIsUsable($cleanValue)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'code' && preg_match('/^[A-HJ-NP-Z2-9]{10}$/', strtoupper($cleanValue)) === 1) list ($InputValue, $InputIsUsable) = array(strtoupper($cleanValue), TRUE);
         else if ($fieldKind === 'key' && preg_match('/^[a-f0-9]{96}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock',
+          'account-confirm', 'account-disable', 'account-enable', 'account-signout'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
@@ -1644,12 +1650,19 @@ function signedInUserKeys() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to check the password a signed in page gave to change something about its account's keys, from v5.1.0.
-// / Accepts the key of the page asking & the password. Returns what happened, the account, its record name & a sanity check, in that order.
-// / What happened is signed-out, too-many, credentials-wrong or empty where the password is the account's. The password is checked as
-// / signing in checks it, & a wrong one is counted against the account & the request's address alike, as changeAccountPassword() counts
-// / it, so a page left signed in cannot be used to guess the password it was signed in with.
-function checkKeyPassword($signInKey, $accountPassword) {
+// / A function to check the password a signed in page gave again, for something its account may do only with it, from HRCloud3 v1.1.2.
+// / Accepts the key of the page asking, the password & what it is for, which is keys or administration. Returns what happened, the
+// / account, its record name & a sanity check, in that order.
+// / What happened is signed-out, admin-only, too-many, credentials-wrong or empty where the password is the account's. The password is
+// / checked as signing in checks it, & a wrong one is counted against the account & the request's address alike, as
+// / changeAccountPassword() counts it, so a page left signed in cannot be used to guess the password it was signed in with.
+// / For administration, an account that is not an administrator's is answered admin-only, & is a warning, before its password is
+// / checked or counted, so its page is never told whether the password it sent is right. The role is read from the account's record,
+// / as presentSignInKey() read it for this request, & never from anything a page sends.
+// / A purpose that is neither is answered signed-out, & nothing is read.
+// / checkKeyPassword() is this, for keys, as v5.1.0 had it.
+// / Returns a sanity check, because it is longer than 35 lines. An account is handed back exactly where the password is its own.
+function checkSignInPassword($signInKey, $accountPassword, $passwordPurpose) {
   // / Set variables.
   global $EnableMemoryProtection;
   $CheckOutcome = 'signed-out';
@@ -1657,10 +1670,17 @@ function checkKeyPassword($signInKey, $accountPassword) {
   $AccountName = '';
   $CheckIsJudged = FALSE;
   $keyIsValid = $accountAllowed = $addressAllowed = $passwordIsCorrect = FALSE;
-  $signInId = '';
+  $signInId = $purposeWords = '';
+  $purposePhrases = array();
   $accountFailures = $addressFailures = 0;
-  list ($keyIsValid, $AccountRecord, $AccountName, $signInId) = presentSignInKey($signInKey);
-  if ($keyIsValid) {
+  // / The words each purpose is logged with, after the account's username.
+  $purposePhrases = array('keys' => 'to change its encryption keys', 'administration' => 'to act as an administrator');
+  if (is_string($passwordPurpose) && isset($purposePhrases[$passwordPurpose])) $purposeWords = $purposePhrases[$passwordPurpose];
+  if ($purposeWords !== '') list ($keyIsValid, $AccountRecord, $AccountName, $signInId) = presentSignInKey($signInKey);
+  if ($keyIsValid && $passwordPurpose === 'administration' && (string)($AccountRecord['Role'] ?? '') !== 'admin') {
+    $CheckOutcome = 'admin-only';
+    warningEntry('The account '.(string)($AccountRecord['Username'] ?? '').' is not an administrator\'s, & its page asked for what only an administrator may do. It was refused.'); }
+  else if ($keyIsValid) {
     list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $AccountName);
     list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());
     if (!$accountAllowed or !$addressAllowed) $CheckOutcome = 'too-many';
@@ -1671,12 +1691,34 @@ function checkKeyPassword($signInKey, $accountPassword) {
         recordFailedAttempt('signin', $AccountName);
         recordFailedAttempt('signin', requestAddress());
         $CheckOutcome = 'credentials-wrong';
-        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' to change its encryption keys.'); } } }
+        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' '.$purposeWords.'.'); } } }
   if ($CheckOutcome !== '') list ($AccountRecord, $AccountName) = array(array(), '');
   $CheckIsJudged = ($CheckOutcome === '') === ($AccountName !== '');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $CheckOutcome, $AccountRecord, $AccountName & $CheckIsJudged are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $signInId, $accountFailures, $addressFailures, $signInKey, $accountPassword);
+  purgeSensitiveMemory($EnableMemoryProtection, $keyIsValid, $accountAllowed, $addressAllowed, $passwordIsCorrect, $signInId, $purposeWords, $purposePhrases, $accountFailures, $addressFailures, $signInKey, $accountPassword, $passwordPurpose);
+  return array($CheckOutcome, $AccountRecord, $AccountName, $CheckIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to check the password a signed in page gave to change something about its account's keys, from v5.1.0.
+// / Accepts the key of the page asking & the password. Returns what happened, the account, its record name & a sanity check, in that order.
+// / What happened is signed-out, too-many, credentials-wrong or empty where the password is the account's. The password is checked as
+// / signing in checks it, & a wrong one is counted against the account & the request's address alike, as changeAccountPassword() counts
+// / it, so a page left signed in cannot be used to guess the password it was signed in with.
+// / From HRCloud3 v1.1.2 it is checkSignInPassword() for keys, which does what this did, so a page that asks for administration is
+// / checked the same way.
+function checkKeyPassword($signInKey, $accountPassword) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $CheckOutcome = 'signed-out';
+  $AccountRecord = array();
+  $AccountName = '';
+  $CheckIsJudged = FALSE;
+  list ($CheckOutcome, $AccountRecord, $AccountName, $CheckIsJudged) = checkSignInPassword($signInKey, $accountPassword, 'keys');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $CheckOutcome, $AccountRecord, $AccountName & $CheckIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $signInKey, $accountPassword);
   return array($CheckOutcome, $AccountRecord, $AccountName, $CheckIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -2308,6 +2350,152 @@ function accountFolderPath($accountRecord) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say what an administrator's page may show of one account, from HRCloud3 v1.1.2.
+// / Accepts the account's record & its record name. Returns Username, Role, State, Address, LastSignIn, Keys, Locked, Recovery, KeysRead
+// / & You, keyed by those names.
+// / State is disabled, unconfirmed or active, as --account --list says, & LastSignIn when it last signed in, 0 for never. Keys is how
+// / many encryption keys it has, Locked how many a password it did not choose left locked, Recovery whether a recovery key could unlock
+// / them & KeysRead whether its record of keys could be read, as readAccountKeys() says. You is whether it is the signed in account.
+// / A password's hash, a sign in, a key, a wrap & a seal are never handed back, & neither is anything a key opens.
+function describeAccountForAdministrator($accountRecord, $accountName) {
+  // / Set variables.
+  global $SignedInAccount, $EnableMemoryProtection;
+  $AccountEntry = array();
+  $keyRecord = $keyIds = $lockedIds = array();
+  $keysWereRead = FALSE;
+  list ($keysWereRead, $keyRecord) = readAccountKeys((string)$accountName);
+  list ($keyIds, $lockedIds) = accountKeyIds($keyRecord);
+  $AccountEntry = array('Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'),
+    'State' => (!empty($accountRecord['Disabled']) ? 'disabled' : (!empty($accountRecord['Confirmed']) ? 'active' : 'unconfirmed')), 'Address' => (string)($accountRecord['Email'] ?? ''),
+    'LastSignIn' => max(0, (int)($accountRecord['LastSignIn'] ?? 0)), 'Keys' => count($keyIds), 'Locked' => count($lockedIds),
+    'Recovery' => ($keysWereRead && (string)($keyRecord['Recovery'] ?? '') !== ''), 'KeysRead' => $keysWereRead,
+    'You' => (is_array($SignedInAccount) && (string)($SignedInAccount['Name'] ?? '') !== '' && (string)$SignedInAccount['Name'] === (string)$accountName));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AccountEntry is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $keyRecord, $keyIds, $lockedIds, $keysWereRead, $accountRecord, $accountName);
+  return $AccountEntry; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say what the signed in administrator's page may show of every account, from HRCloud3 v1.1.2.
+// / Accepts nothing. Returns whether every account was read, each as describeAccountForAdministrator() says, in the order of their
+// / usernames, how many accounts there are & a sanity check, in that order.
+// / Only a request whose signed in account is an administrator's is answered, as adoptAuthenticationIdentity() read it from the account's
+// / record for this request. Any other is a warning & is handed nothing, because only a fault in the application could ask.
+// / The records are listed by the Authentication Manager's listAuthenticationRecords(), which is loaded where it is not, as the Storage Core
+// / loads it to measure a folder, & a manager that cannot be loaded is a warning. At most 1000 accounts are described, so a page never
+// / grows without limit, & how many there are says where there are more. A record that cannot be read is left out, & is a warning.
+// / Returns a sanity check, because it is longer than 35 lines. Nothing is handed back to a request that is not an administrator's, &
+// / every account handed back has a username.
+function describeAccountsForAdministrator() {
+  // / Set variables.
+  global $SignedInAccount, $EnableMemoryProtection;
+  $AccountsWereRead = $ListIsJudged = FALSE;
+  $AccountEntries = array();
+  $AccountsCounted = 0;
+  $recordPaths = $accountRecord = $sortedEntries = $accountEntry = array();
+  $recordName = $recordPath = $managerVersion = $sortName = '';
+  $isAdministrator = $managerIsLoaded = $accountWasRead = $entriesAreNamed = FALSE;
+  $isAdministrator = (is_array($SignedInAccount) && (string)($SignedInAccount['Role'] ?? '') === 'admin' && (string)($SignedInAccount['Name'] ?? '') !== '');
+  if (!$isAdministrator) warningEntry('Every account was asked for by a request whose signed in account is not an administrator\'s, so it was handed none.');
+  else {
+    if (!function_exists('listAuthenticationRecords') && function_exists('loadEngineManager')) list ($managerIsLoaded, $managerVersion) = loadEngineManager('authenticationManager.php');
+    if (!function_exists('listAuthenticationRecords')) warningEntry('An administrator\'s page asked for every account, & the Authentication Manager, which lists them, is unavailable, so none were shown.');
+    else {
+      $recordPaths = listAuthenticationRecords('Users');
+      $AccountsCounted = count($recordPaths);
+      $AccountsWereRead = TRUE;
+      foreach (array_slice($recordPaths, 0, 1000, TRUE) as $recordName => $recordPath) {
+        list ($accountWasRead, $accountRecord) = readAuthenticationRecord($recordPath);
+        // / A record removed since it was listed is an account removed meanwhile, & says nothing.
+        clearstatcache(TRUE, $recordPath);
+        if (!$accountWasRead && !file_exists($recordPath) && !is_link($recordPath)) $AccountsCounted--;
+        else if (!$accountWasRead) {
+          $AccountsWereRead = FALSE;
+          warningEntry('The account recorded at '.$recordPath.' could not be read, so an administrator\'s page was not shown it.'); }
+        else {
+          redeclare($sortName, strtolower((string)($accountRecord['Username'] ?? '')).'|'.(string)$recordName);
+          $sortedEntries[$sortName] = describeAccountForAdministrator($accountRecord, (string)$recordName); } }
+      ksort($sortedEntries, SORT_STRING);
+      $AccountEntries = array_values($sortedEntries); } }
+  $entriesAreNamed = TRUE;
+  foreach ($AccountEntries as $accountEntry) if (!is_array($accountEntry) or (string)($accountEntry['Username'] ?? '') === '') $entriesAreNamed = FALSE;
+  $ListIsJudged = ($entriesAreNamed && ($isAdministrator or count($AccountEntries) === 0) && count($AccountEntries) <= 1000);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $AccountsWereRead, $AccountEntries, $AccountsCounted & $ListIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $recordPaths, $accountRecord, $sortedEntries, $accountEntry, $recordName, $recordPath, $managerVersion, $sortName, $isAdministrator, $managerIsLoaded, $accountWasRead, $entriesAreNamed);
+  return array($AccountsWereRead, $AccountEntries, $AccountsCounted, $ListIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to confirm, disable or enable an account, or end every sign in it has, on an administrator's page, from HRCloud3 v1.1.2.
+// / Accepts the key of the page asking, the administrator's password, the account's username & the change, which is confirm, disable,
+// / enable or signout. Returns what happened, what the page may show of the account once it is done, as describeAccountForAdministrator()
+// / says, & a sanity check, in that order.
+// / The page's account must be an administrator's & the password theirs, as checkSignInPassword() says, before anything about the account
+// / is read, so a page holding a key alone changes nothing. account-unknown means there is no such account, account-self that it is the
+// / administrator's own & account-admin that it is another administrator's. Either of those is changed only at --account, so no page can
+// / lock an administrator out. account-unchanged means it was already as asked, & nothing was written.
+// / disable, enable & signout end every sign in the account has, because each moves its Generation on, & a disabled account signs nothing
+// / in until it is enabled. So enabling an account revives no sign in it had, even one an older Engine left when it disabled it.
+// / confirm confirms its address, because the administrator vouches for it. Nothing is sent to the account's address, as --account sends
+// / nothing. Each change is a warning naming the account, the administrator & the change, as --account's is.
+// / The account is changed under a lock on its record, & whether it is an administrator's is read again under that lock.
+// / Returns a sanity check, because it is longer than 35 lines. What happened is one a page names, & an account is handed back exactly
+// / where it was changed or was already as asked.
+function changeAccountByPage($signInKey, $accountPassword, $accountUsername, $accountChange) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ChangeOutcome = 'unavailable';
+  $AccountEntry = array();
+  $ChangeIsJudged = FALSE;
+  $changeOutcomes = $adminRecord = $accountRecord = $lockedRecord = array();
+  $checkOutcome = $adminName = $accountName = $accountPath = '';
+  $checkIsJudged = $accountWasFound = $recordWasRead = $recordChanged = FALSE;
+  $accountHandle = NULL;
+  // / The outcome each change answers once it is made.
+  $changeOutcomes = array('confirm' => 'account-confirmed', 'disable' => 'account-disabled', 'enable' => 'account-enabled', 'signout' => 'account-signed-out');
+  if (is_string($accountChange) && isset($changeOutcomes[$accountChange])) list ($checkOutcome, $adminRecord, $adminName, $checkIsJudged) = checkSignInPassword($signInKey, $accountPassword, 'administration');
+  if (!$checkIsJudged) $ChangeOutcome = 'unavailable';
+  else if ($checkOutcome !== '') $ChangeOutcome = $checkOutcome;
+  else {
+    list ($accountWasFound, $accountRecord, $accountName, $accountPath) = accountByUsername($accountUsername);
+    if (!$accountWasFound) $ChangeOutcome = 'account-unknown';
+    else if ((string)$accountName === (string)$adminName) $ChangeOutcome = 'account-self';
+    else {
+      list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
+      if (!is_resource($accountHandle)) warningEntry('The account '.(string)($accountRecord['Username'] ?? '').' could not be changed by the administrator '.(string)($adminRecord['Username'] ?? '').', because it could not be opened.');
+      else if (!$recordWasRead) {
+        releaseAuthenticationRecord($accountHandle);
+        $ChangeOutcome = 'account-unknown'; }
+      else if ((string)($lockedRecord['Role'] ?? '') === 'admin') {
+        releaseAuthenticationRecord($accountHandle);
+        $ChangeOutcome = 'account-admin'; }
+      else {
+        if ($accountChange === 'confirm' && empty($lockedRecord['Confirmed'])) list ($lockedRecord['Confirmed'], $recordChanged) = array(TRUE, TRUE);
+        else if ($accountChange === 'disable' && empty($lockedRecord['Disabled'])) list ($lockedRecord['Disabled'], $recordChanged) = array(TRUE, TRUE);
+        else if ($accountChange === 'enable' && !empty($lockedRecord['Disabled'])) list ($lockedRecord['Disabled'], $recordChanged) = array(FALSE, TRUE);
+        else if ($accountChange === 'signout') $recordChanged = TRUE;
+        // / Every sign in made before is ended, as a new password ends them.
+        if ($recordChanged && $accountChange !== 'confirm') $lockedRecord['Generation'] = (int)($lockedRecord['Generation'] ?? 1) + 1;
+        if (!$recordChanged) {
+          releaseAuthenticationRecord($accountHandle);
+          $ChangeOutcome = 'account-unchanged'; }
+        else if (saveAuthenticationRecord($accountHandle, $lockedRecord)) {
+          $ChangeOutcome = $changeOutcomes[$accountChange];
+          warningEntry('The account '.(string)($lockedRecord['Username'] ?? '').' was changed by the administrator '.(string)($adminRecord['Username'] ?? '').' on a page: '.$accountChange.'.'); }
+        else warningEntry('The account '.(string)($lockedRecord['Username'] ?? '').' could not be changed by the administrator '.(string)($adminRecord['Username'] ?? '').', because it could not be written.');
+        if ($ChangeOutcome !== 'unavailable') $AccountEntry = describeAccountForAdministrator($lockedRecord, $accountName); } } }
+  $ChangeIsJudged = (in_array($ChangeOutcome, array('account-confirmed', 'account-disabled', 'account-enabled', 'account-signed-out', 'account-unchanged', 'account-unknown', 'account-self',
+    'account-admin', 'admin-only', 'signed-out', 'too-many', 'credentials-wrong', 'unavailable'), TRUE)
+    && ((count($AccountEntry) > 0) === in_array($ChangeOutcome, array('account-confirmed', 'account-disabled', 'account-enabled', 'account-signed-out', 'account-unchanged'), TRUE)));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $ChangeOutcome, $AccountEntry & $ChangeIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $changeOutcomes, $adminRecord, $accountRecord, $lockedRecord, $checkOutcome, $adminName, $accountName, $accountPath, $checkIsJudged, $accountWasFound, $recordWasRead, $recordChanged, $accountHandle, $signInKey, $accountPassword, $accountUsername, $accountChange);
+  return array($ChangeOutcome, $AccountEntry, $ChangeIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to carry out one of the actions a page asks this core for.
 // / Accepts the action. Returns the reply, which names the outcome & carries a key, its life & how often to exchange it where there is one.
 // / A field the action needs that cannot be used is answered as the matching failure, without anything being tried.
@@ -2321,16 +2509,19 @@ function accountFolderPath($accountRecord) {
 // / A sanity check a function hands back is consumed here. One that fails names its outcome unavailable, & is a warning.
 // / A reply answering agreement-needed or agreement-changed, from v5.1.0, carries the hash of what its user would agree to as
 // / Agreement, so a page that was drawn before a document changed sends what it shows now.
+// / account-confirm, account-disable, account-enable & account-signout change the account SignInAccount names, from HRCloud3 v1.1.2, as
+// / changeAccountByPage() says. Each takes the page's key & the administrator's password, & a reply that names the account changed, or
+// / already as asked, carries what the page may show of it as Account.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AuthenticationReply = array();
-  $authenticationSettings = $agreementDocuments = array();
+  $authenticationSettings = $agreementDocuments = $changedAccount = array();
   $agreementHash = '';
   $documentsAreWhole = FALSE;
-  $actionOutcome = $signInKey = $recoveryText = $typedRecovery = '';
+  $actionOutcome = $signInKey = $recoveryText = $typedRecovery = $targetUsername = '';
   $accountUsername = $emailAddress = $accountPassword = $accountCode = $presentedKey = $fileLifetime = $newPassword = '';
-  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = FALSE;
+  $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = $targetIsUsable = FALSE;
   $keysUnlocked = 0;
   $authenticationSettings = authenticationSettings();
   list ($accountUsername, $usernameIsUsable) = authenticationInput('SignInUsername', 'username');
@@ -2341,6 +2532,7 @@ function answerAuthenticationAction($authenticationAction) {
   list ($fileLifetime, $lifetimeIsUsable) = authenticationInput('SignInFileLifetime', 'lifetime');
   list ($newPassword, $newPasswordIsUsable) = authenticationInput('SignInNewPassword', 'password');
   list ($typedRecovery, $recoveryIsUsable) = authenticationInput('SignInRecoveryKey', 'recovery');
+  list ($targetUsername, $targetIsUsable) = authenticationInput('SignInAccount', 'username');
   if ($authenticationAction === 'signin') list ($actionOutcome, $signInKey) = ($usernameIsUsable && $passwordIsUsable) ? signInAccount($accountUsername, $accountPassword) : array('credentials-wrong', '');
   else if ($authenticationAction === 'exchange') list ($actionOutcome, $signInKey) = $keyIsUsable ? exchangeSignInKey($presentedKey) : array('signed-out', '');
   else if ($authenticationAction === 'signout') {
@@ -2397,6 +2589,13 @@ function answerAuthenticationAction($authenticationAction) {
     else {
       $changeWasTried = TRUE;
       list ($actionOutcome, $keysUnlocked, $outcomeIsJudged) = unlockAccountKeys($presentedKey, $typedRecovery, $accountPassword); } }
+  else if (in_array($authenticationAction, array('account-confirm', 'account-disable', 'account-enable', 'account-signout'), TRUE)) {
+    if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (!$passwordIsUsable) $actionOutcome = 'credentials-wrong';
+    else if (!$targetIsUsable) $actionOutcome = 'account-unknown';
+    else {
+      $changeWasTried = TRUE;
+      list ($actionOutcome, $changedAccount, $outcomeIsJudged) = changeAccountByPage($presentedKey, $accountPassword, $targetUsername, substr($authenticationAction, 8)); } }
   else $actionOutcome = 'unavailable';
   // / A change of password or address whose sanity check failed answered with an outcome the page cannot name.
   if ($changeWasTried && !$outcomeIsJudged) {
@@ -2408,7 +2607,9 @@ function answerAuthenticationAction($authenticationAction) {
   if ($actionOutcome === 'recovery-unlocked') $AuthenticationReply['Unlocked'] = (int)$keysUnlocked;
   if ($actionOutcome === 'agreement-needed' or $actionOutcome === 'agreement-changed') list ($agreementDocuments, $agreementHash, $documentsAreWhole) = agreementDocuments();
   if ($agreementHash !== '') $AuthenticationReply['Agreement'] = $agreementHash;
-  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole);
+  // / What an administrator's page may show of the account it changed, from HRCloud3 v1.1.2, so it is shown as it is now.
+  if ($actionOutcome !== 'unavailable' && count($changedAccount) > 0) $AuthenticationReply['Account'] = $changedAccount;
+  purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole, $changedAccount, $targetUsername, $targetIsUsable);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $actionOutcome, $signInKey, $accountUsername, $emailAddress, $accountPassword, $accountCode, $presentedKey, $fileLifetime, $newPassword, $usernameIsUsable, $addressIsUsable, $passwordIsUsable, $codeIsUsable, $keyIsUsable, $lifetimeIsUsable, $newPasswordIsUsable, $outcomeIsJudged, $changeWasTried, $authenticationAction);
   return $AuthenticationReply; }
@@ -2453,6 +2654,24 @@ function sendOpenerPolicy() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to keep a page that may hold a key out of a frame of a page of another site, from HRCloud3 v1.1.2.
+// / Accepts nothing. Returns TRUE when the policy was sent.
+// / Cross-Origin-Opener-Policy reaches the tab a page is in, & not a frame. Whatever a page holds, its key among it, belongs inside
+// / this site, & a page of another site that held one of its pages in a frame would be holding it within its own. Content-Security-Policy
+// / frame-ancestors 'self' lets only a page of this site hold one of its pages in a frame, as HRCloud3's Files page does for a download,
+// / & X-Frame-Options SAMEORIGIN says the same to a browser that reads only that. A response that sends a policy of its own later, as a
+// / download does, replaces the first, & keeps the second.
+function sendFramingPolicy() {
+  // / Set variables.
+  $PolicyWasSent = FALSE;
+  if (!headers_sent()) {
+    header('Content-Security-Policy: frame-ancestors \'self\'');
+    header('X-Frame-Options: SAMEORIGIN');
+    $PolicyWasSent = TRUE; }
+  return $PolicyWasSent; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to decide who a request is from, & whether this core answers it.
 // / Accepts nothing. Returns how the request is answered: an empty string for the application, page to draw a page of this core's, or answered.
 // / answered means the request was one of this core's actions & its reply was written, so the application draws nothing & runs nothing.
@@ -2468,7 +2687,8 @@ function sendOpenerPolicy() {
 // / holds one, as HasRecoveryKey, because the Storage Core seals nothing with their key until they do where one is required.
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
-// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why.
+// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why, & from HRCloud3 v1.1.2 a
+// / policy that keeps it out of a frame of a page of another site, as sendFramingPolicy() says why.
 // / It holds Agreement, from v5.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
 // / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
 // / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
@@ -2497,6 +2717,7 @@ function adoptAuthenticationIdentity() {
     'Document' => array('Kind' => '', 'Offered' => FALSE, 'Text' => ''));
   if ($authenticationSettings['Enabled'] && !$RunningFromCLI && (string)$CurrentUser === (string)$ApacheUser) {
     if (!sendOpenerPolicy()) warningEntry('This page was sent without Cross-Origin-Opener-Policy, because something was written before its headers. A page of another site could reach the key a signed in tab holds.');
+    if (!sendFramingPolicy()) warningEntry('This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers. A page of another site could hold it in a frame.');
     list ($saltIsReady, $accountsSalt) = accountsSalt();
     $accountsAreAvailable = ($saltIsReady && $authenticationSettings['UserLoc'] !== '' && is_dir($authenticationSettings['UserLoc']) && !is_link($authenticationSettings['UserLoc']) && is_writable($authenticationSettings['UserLoc']));
     $EnginePageState['Available'] = $accountsAreAvailable;

@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.1.
+// / v1.1.2.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,13 +37,13 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.1.1';
+$LanguageVersion = 'v1.1.2';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / What each page is called, in the title of the window.
-$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'apps' => 'Apps', 'files' => 'Files', 'settings' => 'Settings');
+$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'apps' => 'Apps', 'files' => 'Files', 'settings' => 'Settings', 'admin' => 'Admin');
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -53,6 +53,7 @@ $TextHome = 'Home';
 $TextApps = 'Apps';
 $TextFiles = 'Files';
 $TextSettings = 'Settings';
+$TextAdmin = 'Admin';
 $TextSignIn = 'Sign in';
 $TextSignOut = 'Sign out';
 $TextSignedInAs = 'Signed in as';
@@ -338,6 +339,96 @@ $TextSmartUploadNote = 'Each file you upload goes where the first rule that matc
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / The Admin page, which only an administrator sees, from v1.1.2. What this server runs, its libraries, its accounts & what it warned about.
+// / {name}, {level}, {shown} & {count} are replaced by the page. A username, a library's name & a line of the log are shown as written.
+$TextAdminHeading = 'Administration';
+$TextAdminIntro = 'What this server runs, who has an account on it, and what it has warned about lately.';
+$TextAdminUnavailable = 'What this page shows could not be gathered. The log says why.';
+$TextAdminServerHeading = 'This server';
+$TextAdminVersionNames = array('HRCloud3' => 'HRCloud3', 'Engine' => 'HRProprietary Engine', 'Kernel' => 'Kernel', 'PHP' => 'PHP', 'System' => 'System');
+$TextAdminRegistration = 'New accounts';
+$TextAdminRegistrationOpen = 'Anybody can make one';
+$TextAdminRegistrationClosed = 'Only made at the command line';
+$TextAdminVisitors = 'Visitors';
+$TextAdminVisitorsSignIn = 'Must sign in';
+$TextAdminVisitorsAnonymous = 'Can look around without signing in';
+$TextAdminConfirmation = 'Email confirmation';
+$TextAdminEmail = 'Email';
+$TextAdminEmailOn = 'This server can send email';
+$TextAdminEmailOff = 'This server cannot send email';
+$TextAdminRecoveryKeys = 'Recovery keys';
+$TextAdminRecoveryPolicies = array('offered' => 'Each user may make one', 'required' => 'Each user must make one', 'forbidden' => 'None are made');
+$TextAdminAgreement = 'Agreeing to the documents';
+$TextAdminOffered = 'Offered';
+$TextAdminNotOffered = 'Not offered';
+$TextAdminRequired = 'Required';
+$TextAdminNotRequired = 'Not required';
+$TextAdminAccountsHeading = 'Accounts';
+$TextAdminAccountsNote = 'Each change asks for your password again. Your own account, and every administrator\'s, is changed at the command line.';
+$TextAdminAccountsCaption = 'Every account on this server';
+$TextAdminAccountsShown = 'The first {shown} accounts are shown, of {count}. --account --list lists every one.';
+$TextAdminAccountsUnread = 'Some accounts could not be read, so they are not shown. The log says which.';
+$TextAdminNoAccounts = 'There are no accounts yet.';
+$TextAdminColumnAccount = 'Account';
+$TextAdminColumnAddress = 'Email address';
+$TextAdminColumnState = 'State';
+$TextAdminColumnLastSignIn = 'Last signed in';
+$TextAdminColumnKeys = 'Encryption keys';
+$TextAdminStates = array('active' => 'Active', 'unconfirmed' => 'Not confirmed', 'disabled' => 'Disabled');
+$TextAdminYou = '(you)';
+$TextAdminRoleAdmin = 'Administrator';
+$TextAdminNever = 'Never';
+$TextAdminKeysNone = 'None';
+$TextAdminKeysLocked = '{count} locked';
+$TextAdminKeysRecovery = 'Recovery key';
+$TextAdminKeysUnread = 'Cannot be read';
+$TextAdminAtCommandLine = 'At the command line';
+$TextAdminChanges = array('confirm' => 'Confirm', 'disable' => 'Disable', 'enable' => 'Enable', 'signout' => 'Sign out everywhere');
+$TextAdminAsk = array('confirm' => 'Confirm the address of {name}?', 'disable' => 'Disable {name}?', 'enable' => 'Enable {name}?', 'signout' => 'Sign {name} out everywhere?');
+$TextAdminAskNotes = array('confirm' => '{name} can sign in once their address is confirmed. Confirm it only if you know the address is theirs.',
+  'disable' => '{name} is signed out everywhere at once, and cannot sign in until the account is enabled again. Their files are kept.',
+  'enable' => '{name} can sign in again with their password. Nothing they were signed in to before comes back.',
+  'signout' => 'Every sign in {name} has ends, on every device. They can sign in again with their password.');
+$TextAdminPassword = 'Your password';
+$TextAdminPasswordWrong = 'That password is not right.';
+$TextAdminLibrariesHeading = 'Libraries';
+$TextAdminNoLibraries = 'This server keeps no libraries.';
+$TextAdminLibrariesUnusable = 'No library can be used, so Files cannot open any. The log says why.';
+$TextAdminLibrariesCaption = 'Every library on this server';
+$TextAdminColumnLibrary = 'Library';
+$TextAdminColumnKind = 'Who sees it';
+$TextAdminColumnWriters = 'Who adds to it';
+$TextAdminColumnLevel = 'Encryption';
+$TextAdminColumnCompression = 'Compression';
+$TextAdminColumnPlace = 'Kept in';
+$TextAdminKinds = array('personal' => 'Each user sees their own', 'shared' => 'Everybody');
+$TextAdminWriters = array('owner' => 'Its owner', 'admins' => 'Administrators', 'everyone' => 'Everybody', 'none' => 'Nobody');
+$TextAdminLevelNames = array('none' => 'Not encrypted', 'install' => 'The server\'s key', 'user' => 'Each user\'s own key');
+$TextAdminUpTo = 'Users may raise it to: {level}';
+$TextAdminCompressions = array('off' => 'Off', 'on' => 'On', 'offered' => 'Each user chooses');
+$TextAdminPlaces = array('placed' => 'The data location', 'own' => 'A folder of its own');
+$TextAdminLibraryProblem = 'A setting of this library cannot be used. The log says why.';
+$TextAdminRefused = 'These libraries could not be used. The log says why:';
+$TextAdminTrashDays = 'Days the trash keeps what is deleted';
+$TextAdminTrashForever = 'Until it is emptied';
+$TextAdminQuota = 'Each user may keep';
+$TextAdminNoLimit = 'No limit';
+$TextAdminDiskFree = 'Free on the data location\'s disk';
+$TextAdminDiskTotal = 'Size of the data location\'s disk';
+$TextAdminUnknown = 'Unknown';
+$TextAdminWarningsHeading = 'Recent warnings';
+$TextAdminWarningsNote = 'The newest warnings and errors this server logged today and yesterday, newest first, each at the time on the server\'s own clock. Documentation/ERROR_DESCRIPTIONS.txt says what each means and what to do.';
+$TextAdminNoWarnings = 'Nothing was logged as a warning or an error today or yesterday.';
+$TextAdminWarningsUnread = 'Some logfiles could not be read, so what they hold is not shown.';
+$TextAdminTiers = array('warning' => 'Warning', 'error' => 'Error');
+$TextAdminCommandsHeading = 'At the command line';
+$TextAdminCommandsNote = 'Adding or removing an account, making one an administrator\'s or an ordinary user\'s, and giving one a new password are done as root, in the folder HRCloud3 is installed in.';
+$TextAdminCommands = array('add' => 'Add a confirmed account, and show its password once.', 'admin' => 'Make an account an administrator\'s.', 'user' => 'Make an account an ordinary user\'s.',
+  'password' => 'Show a new password once, and end every sign in the account has.', 'remove' => 'Remove an account and every file its user keeps. It asks first.', 'list' => 'List every account.');
+$TextAdminRefresh = 'Draw this page again';
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / What a page says when the server answers, by the outcome the Engine names.
 // / password-short is followed by the fewest characters a password may have, which the page adds.
 $TextOutcomes = array(
@@ -377,5 +468,14 @@ $TextOutcomes = array(
   'compression-set' => 'Saved.',
   'compression-refused' => 'This library does not offer that.',
   'agreement-needed' => 'Read the documents below, and tick that you agree to them, to go on.',
-  'agreement-changed' => 'A document changed while you were reading it. Read it again, and tick that you agree to go on.');
+  'agreement-changed' => 'A document changed while you were reading it. Read it again, and tick that you agree to go on.',
+  'admin-only' => 'Only an administrator can do that.',
+  'account-confirmed' => 'The account is confirmed. It can sign in now.',
+  'account-disabled' => 'The account is disabled, and was signed out everywhere.',
+  'account-enabled' => 'The account is enabled. It can sign in again.',
+  'account-signed-out' => 'The account was signed out everywhere.',
+  'account-unchanged' => 'The account was already like that, so nothing changed.',
+  'account-unknown' => 'There is no such account any more. Draw this page again to see the accounts as they are now.',
+  'account-self' => 'Your own account is changed on the Settings page, or at the command line.',
+  'account-admin' => 'An administrator\'s account is changed only at the command line.');
 // / -----------------------------------------------------------------------------------

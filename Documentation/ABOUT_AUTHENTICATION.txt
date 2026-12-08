@@ -10,11 +10,12 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v4.2.0.
+v5.1.0ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from v5.1.0,
 the terms of service & the privacy policy a user may be asked to agree to, from v5.1.0, the files a signed in user keeps,
-the emails, the administrator's commands & the settings.
+the emails, the administrator's commands & the settings. From HRCloud3 v1.1.2 it documents an administrator's page too, which
+HRCloud3 changed the Engine to give, & --disable & --enable ending every sign in.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
@@ -81,6 +82,14 @@ Over plain HTTP, HRC2-SignIn.js takes up a key the tab kept only on a reload, on
 on a page reached from one of this site's own pages, & never in a tab a page of another site came
 from or still holds, & it forgets any other. A key a tab holds there can still be read by a page of
 another site the tab goes to or that holds it. Serve accounts over HTTPS.
+
+NO PAGE OF ANOTHER SITE MAY HOLD ONE OF THESE PAGES IN A FRAME, FROM HRCLOUD3 v1.1.2.
+Cross-Origin-Opener-Policy reaches the tab a page is in, & not a frame. While accounts are on,
+every response also carries Content-Security-Policy frame-ancestors 'self' & X-Frame-Options
+SAMEORIGIN, so only a page of this site may hold one of its pages in a frame, as HRCloud3's Files
+page does for a download. A site that would show these pages inside a page of its own links to
+them instead. A response that sends a policy of its own later, as a download does, replaces the
+first, & keeps the second.
 
 THE KEY IS PRESENTED WITH EVERY REQUEST & TRADED ON A TIMER.
 Every request the page sends to its own core carries the key, a form, a script's request & an
@@ -273,7 +282,9 @@ Failures are counted for each kind of attempt & each address a request comes fro
 kind is refused from that address until the oldest is that old. The defaults are 5 & 900.
 
   signin    A wrong password. Counted for the account as well, so one account's password cannot be
-            guessed from many addresses at once.
+            guessed from many addresses at once. From v5.1.0 a password a signed in page gives again,
+            to change its own keys, is counted here too, & from HRCloud3 v1.1.2 one an administrator's
+            page gives to change an account.
   register  Every account asked for with a usable username, address & password, made or not.
   code      A wrong code, confirming an address or recovering an account.
   resend    Every code sent again.
@@ -435,8 +446,12 @@ in & its address. It never shows a password, a hash or a key.
 --add makes an account that is confirmed already, & shows a password of 20 characters once.
 --password gives an account a new password, shows it once & ends every sign in made with the old.
 From v5.1.0 it locks the account's encryption keys first, as a reset does.
---disable ends every sign in the account has from its next request, & --enable undoes it.
---admin & --user set the account's role.
+--disable ends every sign in the account has from its next request, & --enable undoes it. From
+HRCloud3 v1.1.2 each moves the account's Generation on, as --password does, so a sign in --disable
+ended stays ended once the account is enabled again. Until then a key that was still in its life
+signed its page in again.
+--admin & --user set the account's role. Neither ends a sign in, so a page signed in before is told
+the role the account has now with its next request.
 --remove asks first, & removes the account & every file its user kept. -y answers yes. From
 v5.1.0 it takes the account's encryption keys away too.
 
@@ -448,7 +463,62 @@ The commands work while accounts are off, so an administrator may prepare accoun
 
 A ROLE is user or admin. A page is told the role of the user it was drawn for. From v4.2.2 an admin's
 page may stage a workflow for every user, with a description in each language, which root installs.
-See --Staging For Every User-- in ABOUT_WORKFLOWS.txt.
+See --Staging For Every User-- in ABOUT_WORKFLOWS.txt. From HRCloud3 v1.1.2 an admin's page may see
+every account & change one that is not an admin's, as --An Administrator's Page-- says.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--An Administrator's Page--
+
+From HRCloud3 v1.1.2 a page signed in as an admin may see every account & confirm, disable or enable one, or
+end every sign in it has, which HRCloud3's Admin page does. Adding & removing an account, its role & a new
+password stay with --account, which root runs.
+
+WHAT IT SEES. describeAccountsForAdministrator() describes every account for the page an application draws
+for a signed in admin, & hands nothing to any other request, which is a WARNING. Each account is
+  Username    As it was made.
+  Role        user or admin.
+  State       active, unconfirmed or disabled, as --account --list says.
+  Address     The address the account keeps.
+  LastSignIn  When it last signed in, 0 for never.
+  Keys        How many encryption keys it has.
+  Locked      How many of them a password it did not choose locked.
+  Recovery    Whether a recovery key could unlock them.
+  KeysRead    Whether its record of keys could be read.
+  You         Whether it is the admin's own.
+in the order of the usernames. Nothing else of a record is handed back: no hash, no sign in, no key, no
+seal, no folder & no record's name. At most 1000 are described, & how many there are is said beside
+them. A record that cannot be read is left out & is a WARNING naming it. The records are listed by the
+Authentication Manager, which the core loads where it is not loaded, & one that cannot be loaded is a
+WARNING, & nothing is shown.
+
+WHAT IT CHANGES. Each change is an action a page sends, with the page's key as SignInKey, the admin's own
+password as SignInPassword & the username of the account it changes as SignInAccount.
+  account-confirm    Confirms the account's address, because the admin vouches for it.
+  account-disable    Disables it, & ends every sign in it has.
+  account-enable     Lets it sign in again. Every sign in it had stays ended.
+  account-signout    Ends every sign in it has. It signs in again with its password.
+disable, enable & signout move the account's Generation on, as a new password does, which is what ends a
+sign in. Nothing is sent to the account's address, as --account sends nothing.
+
+EACH IS CHECKED IN THIS ORDER, & the first that fails is the answer.
+  signed-out           No key, or a key that signs nothing in.
+  credentials-wrong    No password.
+  account-unknown      SignInAccount is not a username.
+  admin-only           The page's account is not an admin's, as its record says now. It is a WARNING, &
+                       the password is never checked or counted, so the page learns nothing of it.
+  too-many             Too many wrong passwords for the account or the address. See --Too Many Attempts--.
+  credentials-wrong    The password is not the admin's. It is counted as signing in counts one.
+  account-unknown      There is no such account.
+  account-self         It is the admin's own account. Their own sign ins end when they change their password.
+  account-admin        It is another admin's, read again under the lock its change is made under. So no page
+                       can lock an admin out, & a page whose password somebody learned cannot lock out the rest.
+  account-unchanged    It already was as asked, & nothing is written. signout always changes an account.
+  account-confirmed, account-disabled, account-enabled & account-signed-out   The change was made.
+  unavailable          The account could not be opened or written, which is a WARNING, or a sanity check failed.
+A reply that names the account changed, or already as asked, carries it as Account, as WHAT IT SEES describes
+one, so the page shows it as it is now. Each change made is a WARNING naming the account, the admin & the
+change, as --account's is.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

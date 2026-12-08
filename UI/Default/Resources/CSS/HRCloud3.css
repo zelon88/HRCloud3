@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.1.1.
+ * v1.1.2.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -15,6 +15,8 @@
  * From v1.1.0 every page sits on a deep surround woven with a fine twill, drawn here as an image of a few lines & nothing else, which
  * is HRCloud3's own, & each card is lit against it, so what a page holds stands out. The taskbar is the color's darkest shade, with
  * the color beneath it. Every pair of a text & what it sits on meets WCAG AA, & every field's edge meets the 3:1 a control needs.
+ * From v1.1.2 the Admin page's tables are drawn as the Files page's table is, from the same rules, without the widths its columns take.
+ * Each scrolls sideways on its own when the page is narrow, in a region a keyboard can reach, & hides none of its columns.
  *
  * <3 Open-Source
  * ----------------------------------------------------------------------------------- */
@@ -333,12 +335,12 @@ h2 { font-size: 1.2rem; }
 .hrc3-selection-count { font-weight: 650; margin-inline-end: 0.5rem; }
 .hrc3-files-scroll { overflow-x: auto; border-radius: 8px; outline: 2px dashed transparent; outline-offset: 4px; }
 .hrc3-files-scroll.hrc3-dropping { outline-color: var(--hrc3-accent); }
-.hrc3-files-table { width: 100%; border-collapse: collapse; }
-.hrc3-files-table caption { text-align: start; color: var(--hrc3-muted); font-size: 0.9rem; padding-block-end: 0.5rem; }
-.hrc3-files-table th, .hrc3-files-table td { text-align: start; padding: 0.5rem 0.6rem; border-block-end: 1px solid var(--hrc3-line); vertical-align: middle; }
-.hrc3-files-table thead th { font-size: 0.85rem; color: var(--hrc3-muted); font-weight: 650; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em; background: var(--hrc3-card-raised); }
-.hrc3-files-table thead th:first-child { border-start-start-radius: 8px; }
-.hrc3-files-table thead th:last-child { border-start-end-radius: 8px; }
+.hrc3-files-table, .hrc3-admin-table { width: 100%; border-collapse: collapse; }
+.hrc3-files-table caption, .hrc3-admin-table caption { text-align: start; color: var(--hrc3-muted); font-size: 0.9rem; padding-block-end: 0.5rem; }
+.hrc3-files-table th, .hrc3-files-table td, .hrc3-admin-table th, .hrc3-admin-table td { text-align: start; padding: 0.5rem 0.6rem; border-block-end: 1px solid var(--hrc3-line); vertical-align: middle; }
+.hrc3-files-table thead th, .hrc3-admin-table thead th { font-size: 0.85rem; color: var(--hrc3-muted); font-weight: 650; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em; background: var(--hrc3-card-raised); }
+.hrc3-files-table thead th:first-child, .hrc3-admin-table thead th:first-child { border-start-start-radius: 8px; }
+.hrc3-files-table thead th:last-child, .hrc3-admin-table thead th:last-child { border-start-end-radius: 8px; }
 .hrc3-files-table .hrc3-choose { width: 2.4rem; padding-inline: 0.5rem; text-align: center; }
 .hrc3-files-table td:nth-child(2) { overflow-wrap: anywhere; min-width: 12rem; }
 .hrc3-files-table td:nth-child(3), .hrc3-files-table td:nth-child(4) { color: var(--hrc3-muted); white-space: nowrap; }
@@ -379,6 +381,32 @@ h2 { font-size: 1.2rem; }
 .hrc3-dialog .hrc3-note { font-weight: 400; font-size: 0.9rem; }
 .hrc3-dialog-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
+/* The Admin page, from v1.1.2. A table keeps each word whole & lets its headings wrap. When the page is too narrow for it, it
+ * scrolls sideways in a region of its own, which a keyboard can reach, & a shade at either edge shows that more lies beyond it. Each
+ * account's actions sit together, each on one line. */
+.hrc3-admin-intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-block-end: 1rem; }
+.hrc3-admin-intro .hrc3-welcome { margin: 0; }
+.hrc3-admin .hrc3-status { margin-block-end: 0.75rem; }
+.hrc3-admin-scroll { overflow-x: auto; border-radius: 8px; background-repeat: no-repeat; background-position: left center, right center, left center, right center; background-size: 2rem 100%, 2rem 100%, 0.85rem 100%, 0.85rem 100%; background-attachment: local, local, scroll, scroll; background-image: linear-gradient(to right, var(--hrc3-card) 40%, transparent), linear-gradient(to left, var(--hrc3-card) 40%, transparent), radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--hrc3-text) 24%, transparent), transparent), radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--hrc3-text) 24%, transparent), transparent); }
+.hrc3-admin-table thead th { white-space: normal; }
+.hrc3-admin-table tbody th { font-weight: 650; }
+.hrc3-admin-table tbody th, .hrc3-admin-table tbody td { overflow-wrap: break-word; }
+.hrc3-admin-table .hrc3-row-actions .hrc3-button { white-space: nowrap; overflow-wrap: normal; }
+.hrc3-admin-table tbody tr:hover { background: var(--hrc3-accent-soft); }
+.hrc3-admin-line { display: block; font-weight: 400; font-size: 0.88rem; }
+.hrc3-admin-gap { margin-block-start: 1rem; }
+.hrc3-badge { display: inline-block; margin-inline-start: 0.35rem; padding: 0 0.5rem; border: 1px solid var(--hrc3-accent); border-radius: 999px; font-size: 0.8rem; font-weight: 650; color: var(--hrc3-accent); background: var(--hrc3-accent-soft); white-space: nowrap; }
+.hrc3-admin-refused { margin: 0.35rem 0 0 0; padding-inline-start: 1.25rem; }
+.hrc3-admin-log { list-style: none; margin: 0.75rem 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.hrc3-admin-log li { padding: 0.45rem 0.75rem; border-radius: 8px; border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-card-raised); overflow-wrap: anywhere; }
+.hrc3-admin-log .hrc3-admin-log-error { border-inline-start: 6px double var(--hrc3-text); }
+.hrc3-admin-tier { font-weight: 700; margin-inline-end: 0.5rem; }
+.hrc3-admin-time { color: var(--hrc3-muted); font-variant-numeric: tabular-nums; }
+.hrc3-admin-text { display: block; margin-block-start: 0.15rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; }
+.hrc3-admin-commands { margin: 0.75rem 0 0 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.hrc3-admin-commands dt code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; padding: 0.15rem 0.45rem; border-radius: 6px; background: var(--hrc3-card-raised); overflow-wrap: anywhere; }
+.hrc3-admin-commands dd { margin: 0.2rem 0 0 0; color: var(--hrc3-muted); }
+
 @media (max-width: 600px) {
   .hrc3-card { padding: 1rem; }
   .hrc3-account { margin-inline-start: 0; }
@@ -386,6 +414,7 @@ h2 { font-size: 1.2rem; }
   .hrc3-files-table td:nth-child(4), .hrc3-files-table th:nth-child(4) { display: none; }
   .hrc3-files-table th, .hrc3-files-table td { padding: 0.4rem 0.35rem; }
   .hrc3-files-table td:nth-child(2) { min-width: 7rem; }
+  .hrc3-admin-table th, .hrc3-admin-table td { padding: 0.4rem 0.35rem; }
   .hrc3-message { max-width: 92%; }
   .hrc3-assistant-head { align-items: flex-start; }
 }

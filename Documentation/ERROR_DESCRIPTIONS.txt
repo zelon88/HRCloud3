@@ -9249,6 +9249,10 @@ WARNINGS ABOUT ACCOUNTS
       From v4.2.1. While accounts are on, every response carries the policy, so a page of another site can neither name a
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
       which is usually a PHP notice shown because display_errors is on. Turn display_errors off, & put right what it printed.
+    WARNING!!! This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers. A page of another site could hold it in a frame.
+      From HRCloud3 v1.1.2. While accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' &
+      X-Frame-Options SAMEORIGIN, so only a page of this site may hold one of its pages in a frame. It is written just after
+      the warning above, for the same reason, & is put right the same way.
   The Authentication Core raises these about a user's own encryption keys, from v5.1.0. ABOUT_AUTHENTICATION.txt says how they are kept.
     WARNING!!! The encryption keys of <USERNAME> could not be opened as they signed in, so what they keep at the user level cannot be read.
       The password signed them in, & what it wraps did not open, or what a new key needs could not be had. PHP's Argon2id could not have
@@ -9291,6 +9295,30 @@ WARNINGS ABOUT ACCOUNTS
       A password reset, or an administrator's --account --password, locked every key of the account, as it always does, & recovery
       keys are forbidden, so every seal made for a recovery key was let go too, & nothing can unlock those keys. The files they seal
       can be deleted & not read. This is what forbidding recovery keys means, & ABOUT_ENCRYPTION.txt says so.
+  The Authentication Core raises these about an administrator's page, from HRCloud3 v1.1.2. ABOUT_AUTHENTICATION.txt says what it sees & changes.
+    WARNING!!! The account <USERNAME> is not an administrator's, & its page asked for what only an administrator may do. It was refused.
+      A page signed in as an account that is not an admin's sent account-confirm, account-disable, account-enable or account-signout.
+      HRCloud3 draws no such page for it, so the page was changed, or the account was made a user's at the command line while it
+      was signed in as an admin. Nothing was changed, & the password it sent was neither checked nor counted. Many of these are
+      somebody trying. Disable the account with  sudo php <ENTRY_POINT> --account --disable <USERNAME>  until it is settled.
+    WARNING!!! The account <USERNAME> was changed by the administrator <ADMINISTRATOR> on a page: <CHANGE>.
+      A record of what an admin's page changed, as --account's is. <CHANGE> is confirm, disable, enable or signout. disable,
+      enable & signout ended every sign in the account had. Nothing was wrong, unless <ADMINISTRATOR> did not do it, in which case
+      somebody holds their password: change it, which ends every sign in they have.
+    WARNING!!! The account <USERNAME> could not be changed by the administrator <ADMINISTRATOR>, because it could not be opened.
+    WARNING!!! The account <USERNAME> could not be changed by the administrator <ADMINISTRATOR>, because it could not be written.
+      The admin's password was right, & the account's record could not be opened, or could not be written whole, so it is as it was.
+      The page is told it could not be done right now. Run  sudo php <ENTRY_POINT> -fp , which gives Accounts to the web server
+      account. A full disk refuses it too.
+    WARNING!!! Every account was asked for by a request whose signed in account is not an administrator's, so it was handed none.
+      The application asked the Engine to describe every account for a page that is not an admin's. HRCloud3 asks only for its
+      Admin page, which it draws for an admin alone, so this is a fault in the application. Report it, with the log around it.
+    WARNING!!! An administrator's page asked for every account, & the Authentication Manager, which lists them, is unavailable, so none were shown.
+      Resources/Engine/Managers/authenticationManager.php is missing or does not report the version this Engine requires, & the
+      warning before this one says which. --account needs it too. Restore it from the matching release.
+    WARNING!!! The account recorded at <FILE_PATH> could not be read, so an administrator's page was not shown it.
+      A file in Accounts/Users named as an account's record is not one this core can read: it is a link, larger than any record,
+      or not a record at all. Every other account is shown. Restore it from a backup, or set it aside if it is not an account's.
   The Email Core raises these, from Resources/Engine/Cores/emailCore.php.
     WARNING!!! The email sender <ADDRESS> set by --Email Sender-- cannot be used, so the host's mail system names the sender.
       --Email Sender-- is not one plain address. The email is still sent, from whatever address the mail system uses.
@@ -9319,7 +9347,8 @@ WARNINGS ABOUT ACCOUNTS
     WARNING!!! Command line invocation. The account <USERNAME> was added by an administrator.
     WARNING!!! Command line invocation. The account <USERNAME> & its files were removed by an administrator.
       A record of what --account changed, kept where the web server logs, beside the sign ins it changed. <CHANGE> is confirm,
-      disable, enable, admin, user or password. Nothing was wrong.
+      disable, enable, admin, user or password. Nothing was wrong. From HRCloud3 v1.1.2 disable & enable end every sign in the
+      account had, as password does.
     WARNING!!! The encryption keys of the removed account <USERNAME> could not be taken away from <FILE_PATH>.
       From v5.1.0. The account & its spaces are gone, & the record of its keys is left. Nothing it sealed is left to open, so the
       record opens nothing. Take it away by hand.
@@ -12400,4 +12429,14 @@ WARNINGS ABOUT HRCLOUD3
       From v1.1.0. HRAI, the assistant on the home page, worked out what a user asked, or did it, & its own sanity check failed, which
       nothing a page sends can cause. The page says it could not be done. Nothing a user asked HRAI is ever logged, so the log around
       this says what failed. Report it, with the log around it.
+    WARNING!!! What the Admin page shows was asked for by a request that is not an administrator's, so it was handed nothing.
+      From v1.1.2. HRCloud3 offers the Admin page to a signed in administrator alone, so only a fault in HRCloud3 could ask for what
+      it shows for anybody else. Report it, with the log around it.
+    WARNING!!! The Engine described the accounts for the Admin page in a way no page can show, so none were shown.
+    WARNING!!! The Engine read the log for the Admin page in a way no page can show, so no warning was shown.
+      From v1.1.2. The Engine's describeAccountsForAdministrator() or recentLogWarnings() handed back what its own sanity check
+      says no page should show, & the page shows the rest. Nothing a page sends can cause either. Report it, with the log around it.
+    WARNING!!! What the Admin page shows could not be gathered in a way it can show, so it shows nothing. The warnings before this one say why.
+      From v1.1.2. administrationData() failed its own sanity check, & the page says what it shows could not be gathered. The
+      warnings before this one say what failed. Report it, with the log around it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

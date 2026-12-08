@@ -11,8 +11,9 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.2.
 // / The home page, from v1.1.0: a welcome, & HRAI, the assistant, which answers what a user asks it.
+// / From v1.1.2 HRAI may name the Admin page, which it opens for an administrator alone.
 // / HRAI's half on the server is in cloudCore.php, & this draws only where its conversation goes & the box a user asks in.
 // / HRC3-Home.js sends each request, & puts each answer in the conversation as text & never as markup, in the words this page hands it.
 // / The conversation is a region with role log, which holds its messages as an ordered list, because a list itself may not be a log.
@@ -42,7 +43,7 @@ $homeFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 $homeSuggestion = '';
 // / The words HRC3-Home.js puts each answer in, & the name each page goes by in the taskbar.
 $homeText = array('you' => $TextAssistantYou, 'name' => $TextAssistantName, 'showInFiles' => $TextAssistantShowInFiles, 'abilities' => $TextAssistantAbilities,
-  'pages' => array('home' => $TextHome, 'apps' => $TextApps, 'files' => $TextFiles, 'settings' => $TextSettings), 'top' => $TextTopOfLibrary, 'sizeUnits' => $TextSizeUnits);
+  'pages' => array('home' => $TextHome, 'apps' => $TextApps, 'files' => $TextFiles, 'settings' => $TextSettings, 'admin' => $TextAdmin), 'top' => $TextTopOfLibrary, 'sizeUnits' => $TextSizeUnits);
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main hrc3-home' id='hrc3Main'>

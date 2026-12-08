@@ -159,6 +159,15 @@ WHAT IS HERE.
                                      the hash a user agrees to, an account made & signed in only once it agrees, agreeing again
                                      once a document changes or once only, a document that cannot be read, what root's -v judges
                                      the web server account may read, & what a wrong password learns, which is nothing new.
+  test_administration-cli.php        What the Engine gives an administrator's page, from HRCloud3 v1.1.2, through the
+                                     Authentication Core's own functions against accounts it makes: the four account actions
+                                     & SignInAccount, the password a page gives again for keys & for administration, refused
+                                     for a user before it is checked or counted, counted & limited for an administrator,
+                                     each change & each refusal, a record made an administrator's between two looks, one that
+                                     cannot be opened or written, every account described & nothing more of one, 1000 at
+                                     most, --account's disable & enable ending sign ins, the newest warnings & errors read
+                                     back out of logfiles it writes, links, a FIFO & a file with two names among them, & the
+                                     policy that keeps every page out of a frame of another site, beside its opener policy.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -175,6 +184,7 @@ v5.0.0, HRCloud3's suites for the Page & Storage Cores, & no example of the kit 
 the Engine's own, from v5.0.0. test_approvals-cli.php is the Engine's own, from v5.1.0. So is test_gate-cli.php, written for
 the Gate Core from the parts of HRConvert2's own gate suite that need none of its gate programs. test_encryption-cli.php &
 test_userkeys-cli.php are the Engine's own, from v5.1.0, HRCloud3's suites for the Encryption Core & for each user's own key.
+test_administration-cli.php is HRCloud3's, from its v1.1.2, for what it changed the Engine to give an administrator's page.
 
 
 WHAT HAS BEEN RUN.
@@ -290,16 +300,33 @@ HRCLOUD3'S OWN.
                                      compresses what it keeps encrypted & one that lets each user choose, uploads to each,
                                      downloads & copies what was written compressed whole & by range, damages a compressed
                                      file's index, has root compress what --storage --encrypt encrypts, & repairs a config.php
-                                     from v1.1.0. It reads
-                                     every version it checks from the tree, the kernel's, the Engine's & each
-                                     core's among them from v1.0.1, so a release changes it only where its checks change. It
-                                     installs, so it runs inside contained-install.sh, from the root of the HRCloud3 tree.
+                                     from v1.1.0. From v1.1.2 it draws the Admin page for an administrator & for nobody else,
+                                     reads what it shows, & has her page confirm, disable, enable & sign out an account through
+                                     the loader, each with her password, & reads the policies every page is sent, & that a page
+                                     something was written before is sent neither & says so. It reads every version it checks
+                                     from the tree, the kernel's, the Engine's & each core's among them from v1.0.1, so a release
+                                     changes it only where its checks change. It installs, so it runs inside
+                                     contained-install.sh, from the root of the HRCloud3 tree.
 
     cd /path/to/HRCloud3
     sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+From the root of the HRCloud3 v1.1.2 tree, on canon v5.1.0 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
+  test_administration-cli.php        50 checks, every one passed, inside contained.sh. Of seventy faults planted in what the
+                                     Engine does from v1.1.2, sixty six failed its first draft. A logfile opened whatever kind
+                                     of file it was has a check of its own now, & fails it, through a stand-in for fopen() that
+                                     notes every file it opens. The other three leave the framing policy or the opener policy
+                                     unasked for, or unwarned of where something was written first, at the call only a page
+                                     reaches, & each failed test_hrcloud3-cli.php's first draft.
+  test_hrcloud3-cli.php              263 checks, every one passed, inside contained-install.sh. Its Part 15 holds the Admin page
+                                     & the policies every page is sent. Of fourteen faults planted in what HRCloud3 & the Admin
+                                     page do from v1.1.2, each failed its first draft.
+  test_userkeys-cli.php              60 checks, every one passed, inside contained.sh.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, test_install-cli.php inside contained-install.sh,
+  2,105 checks with test_administration-cli.php's & test_userkeys-cli.php's.
 
 From the root of the HRCloud3 v1.1.1 tree, on canon v5.1.0 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_storage-cli.php               255 checks, every one passed, inside contained.sh. Its Part 18 holds compression. Of twenty
