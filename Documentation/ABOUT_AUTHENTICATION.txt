@@ -15,7 +15,8 @@ This file documents accounts. Signing in, the key a signed in page holds, regist
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from v5.1.0,
 the terms of service & the privacy policy a user may be asked to agree to, from v5.1.0, the files a signed in user keeps,
 the emails, the administrator's commands & the settings. From HRCloud3 v1.1.2 it documents an administrator's page too, which
-HRCloud3 changed the Engine to give, & --disable & --enable ending every sign in.
+HRCloud3 changed the Engine to give, & --disable & --enable ending every sign in. From HRCloud3 v1.1.3 it documents the
+appearance a signed in user keeps in their account, & the frames HRCloud3 v1.1.2 kept out in full, as GHSA-m3wr-pvgw-v8p9 does.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
@@ -89,7 +90,21 @@ every response also carries Content-Security-Policy frame-ancestors 'self' & X-F
 SAMEORIGIN, so only a page of this site may hold one of its pages in a frame, as HRCloud3's Files
 page does for a download. A site that would show these pages inside a page of its own links to
 them instead. A response that sends a policy of its own later, as a download does, replaces the
-first, & keeps the second.
+first, & keeps the second. Where something was written before the headers, neither is sent, & that
+is a WARNING.
+Until then a page of another site could hold one of these pages in a frame, which GHSA-m3wr-pvgw-v8p9
+describes, published on 12/09/2026. A frame keeps its own window.name through every page it goes
+to, & the sign in script trusted a tab over HTTPS whether or not it was a frame. So that page could
+do either of two things:
+  1. Read the key. A user who signed in inside the frame left the key in the frame's name, & the
+     other site sent the frame to a page of its own, which read the name, & could trade the key to
+     keep the sign in alive.
+  2. Sign the user in as somebody else. The other site named the frame with a key of an account of
+     its own, which the page took up, so whatever the user sent from then on went to that account.
+Only an installation that turned accounts on was exposed. HRCloud3 v1.1.2 & the Engine from canon
+v5.1.1 send both headers. An installation that cannot upgrade at once sends them from its web
+server's configuration instead, or turns accounts off. The fix was released first, & until the
+advisory was published the CHANGELOG said only that every page was sent with one more protection.
 
 THE KEY IS PRESENTED WITH EVERY REQUEST & TRADED ON A TIMER.
 Every request the page sends to its own core carries the key, a form, a script's request & an
@@ -207,6 +222,37 @@ WARNING. Neither change touches the files the account keeps.
 The outcomes a page names are password-changed, address-code-sent, address-unsent &
 address-changed, beside the outcomes signing in already names. Any interface may offer both
 changes. HRCloud3's settings page does.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--The Appearance A Signed In User Keeps--
+
+A SIGNED IN USER MAY KEEP THE INTERFACE, THE LANGUAGE & THE COLOR THEIR PAGES ARE DRAWN IN, FROM
+HRCLOUD3 v1.1.3. Their own page sends the action appearance with its key, & any of SignInInterface,
+SignInLanguage & SignInColor. Each is kept in the account's record, as Appearance, under the
+record's lock, & a choice the page leaves out is kept as it was, so a page may send one choice at a
+time & two sent at once are both kept. It asks for no password, because it changes only how the
+user's own pages look. It is answered
+  appearance-saved      The account keeps every choice the page sent.
+  appearance-invalid    The page sent none, or one that is not a choice beside any that are. Nothing
+                        of any is kept, so a choice is never kept in part.
+  signed-out            The page sent no key, or one that signs nobody in.
+  unavailable           The account could not be read or written, which is a WARNING.
+Each kept is logged as an Op-Act line naming the account & what it keeps.
+
+A CHOICE is 1 to 64 letters, digits, underscores & dashes, sanitized & refused where sanitizing would
+change it. Every name of an interface, code of a language & name of a color the Page Core takes is
+within that, & the Page Core holds each to its own pattern as it draws a page. Whether a choice is
+offered is not judged as it is kept, so the Authentication Core never needs the Page Core. A choice
+an administrator stops offering is passed over without a word, as one a request asks for is, & is
+kept meanwhile, so it is used again once it is offered again.
+
+EVERY PAGE A SIGNED IN USER IS SHOWN IS DRAWN WITH WHAT THEIR ACCOUNT KEEPS, where users may choose
+& it is offered, in place of whatever the request carries, on every tab & device they sign in on. A
+choice the account does not keep is the request's, so a page carries its choices from page to page
+as it always has until its user keeps one. A visitor's page is drawn with what its request carries
+alone. $SignedInAccount names them as Appearance, as accountAppearance() reads them. See ABOUT_PAGES.txt.
+An application whose pages send no appearance draws every page as before.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -527,7 +573,8 @@ change, as --account's is.
   Accounts/salt.php           The accounts salt, made once.
   Accounts/Users/<NAME>.php   One account. Its username, address, password hash & scheme, role,
                               whether it is confirmed or disabled, when it was made & last signed
-                              in, its folder, its generation & how long its files are kept.
+                              in, its folder, its generation & how long its files are kept, & from
+                              HRCloud3 v1.1.3 the appearance it keeps for its pages.
   Accounts/Codes/<NAME>.php   One code. Its purpose, a hash of it, when it expires & its tries.
   Accounts/SignIns/<ID>.php   One sign in. Its account & generation, a fingerprint of the install
                               secret, when it was made & ends, hashes of its current & previous
@@ -644,6 +691,8 @@ IT DEFENDS AGAINST
   says a username is taken, & a fifth wrong code says a code was sent, & both are limited.
   A page of another site naming a tab with a key of its own, or holding a tab & reading its key,
   over HTTPS & on localhost. See --Signing In & The Key A Page Holds--.
+  A page of another site holding one of these pages in a frame, from HRCloud3 v1.1.2, which could
+  read its key, or sign its user in as somebody else, until then. GHSA-m3wr-pvgw-v8p9.
   A key leaking through a log, an address, a Referer header or a cookie, because it is in none.
   A copied key, which ends the sign in the first time both copies are traded.
   A request forged by another site, because a key is never sent by the browser on its own. A page

@@ -26,12 +26,19 @@ HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pa
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.2 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.3 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.3 added:
+- Settings save as you change them. Each says Saved beside it, & goes back where it could not be saved. Only what asks for your password, builds something, or lasts keeps a button.
+- Your interface, language & color are kept in your account, & every page you sign in to, on any tab or device, is drawn with them. A color shows at once, & an interface or a language on your next page, or at once with Show it now.
+- Changing how a library keeps your files asks first, & says what the change does.
+- The tools that test HRCloud3 in a browser, validate its pages, plant faults & test an upgrade are in `Documentation/Build`, so anybody can run them.
 
 What v1.1.2 added:
 - The Admin page, last in the taskbar of an administrator & of nobody else. It shows what your server runs, how its accounts are kept, every account & every library, & the newest warnings in its log. It confirms, disables or enables an account, or signs it out everywhere, each time asking for your password again. Adding & removing an account, making one an administrator's & giving one a new password stay at the command line, & so does every change to an administrator's account, your own included, so no page can lock an administrator out.
 - Disabling an account, on the page or with `--account --disable`, ends every sign in it had for good, & enabling it again revives none.
 - The encrypted format has a name: HRPCrypt.
+- Every page is kept out of a frame of another site while accounts are on. Until then a site that framed a signed in page could read its key, or sign you in as somebody else. This is [GHSA-m3wr-pvgw-v8p9](https://github.com/zelon88/HRProprietary/security/advisories/GHSA-m3wr-pvgw-v8p9), published once the fix had shipped.
 
 What v1.1.1 added:
 - The HRProprietary Engine v5.1.0, which carries every change HRCloud3 made to the Engine through v1.1.0.
@@ -108,6 +115,8 @@ sudo php cloudCore.php --setup
 sudo php cloudCore.php -fp
 sudo php cloudCore.php -v
 ```
+
+A release unpacked from GitHub holds the repository's own `.github` folder. `-fp` leaves it where it is, & `-v` reports the hosted location as KEPT & asks you to move it out of the web root, as it does a `.git` folder. The Apache configuration refuses both meanwhile.
 
 `-h` lists every command. Accounts are added from the command line, & every visitor signs in by default:
 

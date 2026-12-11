@@ -1,8 +1,8 @@
 <?php
-// HRProprietary Engine v5.1.0. The unit suite of the encryption keys the Authentication Core keeps for each user, from v5.1.0, held
-// to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From v5.1.0 it holds the core to what --Recovery Keys--
-// says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the three. From v5.1.0 it holds
-// the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
+// HRProprietary Engine v5.1.0ur, as HRCloud3 v1.1.3 carries it. The unit suite of the encryption keys the Authentication Core keeps for
+// each user, from v5.1.0, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From v5.1.0 it holds the
+// core to what --Recovery Keys-- says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the
+// three. From v5.1.0 it holds the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
 // TestRequireAgreement & TestAgreeAgain stand in for them, in Part 10.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_userkeys-cli.php
@@ -66,7 +66,8 @@ liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenti
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
   'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkSignInPassword', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys', 'readRecoveryKeySetting', 'recoveryKeyPolicy',
-  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement'), array());
+  'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement',
+  'authenticationFieldWasSent', 'appearanceChoiceIsUsable', 'accountAppearance', 'setAccountAppearance'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 

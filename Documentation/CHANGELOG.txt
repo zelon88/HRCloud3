@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.2.
+v1.1.3.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,29 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/10/2026
+v1.1.3 - Settings save as they change, & each account keeps its appearance.
+
+-v1.1.3.
+-Every setting that takes no password & builds nothing saves as it changes, says so beside it, & goes back where it was not saved.
+-One save is in flight for each at a time, & the latest choice wins. No setting is disabled while it saves.
+-A signed in user's interface, language & color are kept in their account. Every page they sign in to is drawn with them.
+-A visitor's are kept in the tab, as before. A color shows at once. An interface or a language shows on the next page, or with Show it now.
+-New appearance action, with SignInInterface, SignInLanguage & SignInColor, in the Authentication Core. It takes the page's key alone.
+-A kept choice that is not offered is passed over without a word, & is used again once it is offered.
+-A library's level is chosen, then changed with Change level, once its dialog says what the change does & is confirmed.
+-Where the browser does not say which button closed that dialog, it was cancelled.
+-The appearance form posts nothing, & its Save button is gone. HRC3-SignIn.js carries the choices in use to each page it goes to.
+-Authentication Core & Page Core changed, & are v5.1.0ur. The Page Core is pinned at v5.1.0ur.
+-v1.1.2's one more protection is GHSA-m3wr-pvgw-v8p9. A site that framed a signed in page could read its key, or sign its user in as somebody else.
+-Interface & English language pack v1.1.3.
+-The appearance action, its warning & GHSA-m3wr-pvgw-v8p9 are documented.
+-The browser check, page validation, suite runner, fault planter, v1.1.3's declared faults, the planter's own calibration & the upgrade test are in Documentation/Build.
+-The browser check judges a frame another site holds by what the browser reports of its refusal, names the browser's version, & checks that dialog's cancel. v1.1.3.json plants a fault in each.
+-test_pages-cli.php & test_administration-cli.php cover the change, & test_hrcloud3-cli.php covers it through the loader.
+-test_userkeys-cli.php lifts the four new functions. test_hrcloud3-cli.php installs the tree without .git & .github.
 
 --------------------
 COMMIT 12/06/2026

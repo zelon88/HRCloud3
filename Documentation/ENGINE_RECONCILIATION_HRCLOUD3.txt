@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.2.
+v1.1.3.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.2 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.3 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -96,11 +96,52 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.1.2 changes the Engine to give an administrator's page every account, & to let it confirm, disable or enable one or end its
-sign ins, to read the newest warnings & errors back out of the log, & to have --account --disable & --enable end every sign in, as
-entered first below. v1.1.1 changed it to compress what a library keeps encrypted, where an administrator turns it on or offers
-it to each user, entered after. Every other file of the Engine's is canon v5.1.0's byte for byte, but for HRCloud3's own lines in
-the two documents above.
+v1.1.3 changes the Engine to keep the interface, the language & the color a signed in user chooses in their account, & to draw
+every page they are signed in to with them, as entered first below. v1.1.2 changed it to give an administrator's page every
+account, & to let it confirm, disable or enable one or end its sign ins, to read the newest warnings & errors back out of the log,
+& to have --account --disable & --enable end every sign in, entered after. v1.1.1 changed it to compress what a library keeps
+encrypted, where an administrator turns it on or offers it to each user, entered after that. Every other file of the Engine's is
+canon v5.1.0's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+APPEARANCE KEPT IN AN ACCOUNT. NEW IN v1.1.3. Resources/Engine/Cores/authenticationCore.php & Resources/Engine/Cores/pageCore.php,
+v5.1.0ur.
+  What. The Authentication Core takes a new action, appearance, & three new fields, SignInInterface, SignInLanguage & SignInColor,
+  of a new kind, choice, as ABOUT_AUTHENTICATION.txt's --The Appearance A Signed In User Keeps-- describes. It takes the page's key
+  alone. New setAccountAppearance() keeps the choices a page sends in the account's record, as Appearance, under its lock, & keeps
+  each the page leaves out as it was. New appearanceChoiceIsUsable() says what a choice may be, new accountAppearance() reads what
+  a record keeps, & new authenticationFieldWasSent() says whether a request sent a field at all, so a request that sends a choice
+  that is not one beside one that is is refused whole, & nothing of either is kept. adoptAuthenticationIdentity() names what the
+  account keeps in $SignedInAccount, as Appearance. The Page Core's new savedPageChoices() reads it, & preparePages() asks for each
+  choice it names in place of the request's where it is offered, so a saved choice stands on the request's rung of each ladder &
+  is held to what the request's is held to. New pageColorsOffered() lists the colors choosePageColor() takes, which it worked out
+  itself until now, so a saved color is judged as choosePageColor() will judge it. A new warning ERROR_DESCRIPTIONS.txt documents
+  says an appearance could not be saved. No function's arguments changed, & nothing any function hands back did. The application
+  pins the Page Core at v5.1.0ur.
+  Why. Justin asked on 12/10/2026 for one way of saving settings, kept as each changes unless that is unsafe, & chose to keep each
+  account's appearance in the account. A choice carried only from page to page was lost to every new tab, bookmark & device, &
+  the sign in page posted the administrator's default over it as the user signed in. Whether a choice is offered stays the Page
+  Core's to judge, so the Authentication Core never loads it, & a choice an administrator stops offering comes back once it is
+  offered again.
+  The reference application. HRConvert2's pages send no appearance action, so no account of its keeps one, & every page it draws
+  is drawn as before, with the choices each request carries.
+  How to take it. Copy the four new functions of the Authentication Core, its changes to authenticationInput(),
+  answerAuthenticationAction() & adoptAuthenticationIdentity(), the two new functions of the Page Core & its changes to
+  choosePageColor() & preparePages() whole, with the warning. Take test_pages-cli.php's Part 9 & test_administration-cli.php's
+  Part 10 with them, & add the four new functions to the lists of what test_administration-cli.php & test_userkeys-cli.php
+  lift, since authenticationInput() & answerAuthenticationAction() now call them. An interface that offers a choice of
+  appearance sends the action, as HRCloud3's settingsGui.php & HRC3-Functions.js do, & one that does not changes nothing.
+  pageColorsOffered() stands alone.
+
+Seen working, in v1.1.3.
+  test_administration-cli.php, 60 checks, has a signed in page keep each choice with its key alone, refuses what is no choice, & a
+  page that sends one beside one that is, keeps each choice a page leaves out as it was, & fails the record's lock & its write
+  through stand-ins. test_pages-cli.php, 67 checks, draws a page with what the account keeps where it is offered, passes over one
+  that is not without a word, & warns of one that is offered & cannot be used. test_hrcloud3-cli.php, 271 checks, does both through
+  php-cgi, & every other suite passed, 2,128 checks with the first, the second & test_userkeys-cli.php's. Faults/v1.1.3.json plants
+  thirteen faults in what the two cores do from v1.1.3, & each failed the check it names. A fourteenth, the record's lock left to the
+  end of its handle, cannot be seen, because PHP frees a lock with the handle that holds it as setAccountAppearance() returns, &
+  Faults/planter-check.json plants it to see the planter say it survived. A browser keeps & shows each choice in every mode, & the
+  upgrade test from v1.1.2 has an account keep a color, & every page it signs in to drawn in it.
 
 ADMINISTRATION. NEW IN v1.1.2. Resources/Engine/Cores/authenticationCore.php, Resources/Engine/Managers/authenticationManager.php
 & Resources/Engine/engine.php, v5.1.0ur, & a comment in Resources/Engine/depends.php, the Engine's half, v5.1.0ur.
@@ -141,6 +182,13 @@ A FRAME OF ANOTHER SITE. NEW IN v1.1.2. Resources/Engine/Cores/authenticationCor
   as a download does, replaces the first & keeps the second. No function's arguments changed.
   Why. Cross-Origin-Opener-Policy reaches the tab a page is in, & not a frame, & a page that may hold a key belongs inside
   this site alone. Found in v1.1.2's review.
+  Published on 12/09/2026 as GHSA-m3wr-pvgw-v8p9, & written in full from HRCloud3 v1.1.3. A frame keeps its own window.name
+  through every page it goes to, & the sign in script trusted a tab over HTTPS whether or not it was a frame. A page of another
+  site that held one of these pages in a frame could read the key a user signed in with inside it, by sending the frame to a page
+  of its own, which read the name, & could trade the key to keep the sign in alive. It could also name the frame with a key of an
+  account of its own, which the page took up, so whatever the user sent from then on went to that account. Only an installation
+  that turned accounts on was exposed. Canon carries this change from v5.1.1, & HRConvert2 from v4.4.3. Until the advisory was
+  published the CHANGELOG said only that every page was sent with one more protection. NCR-0001 in Purple_Team is the record.
   The reference application. HRConvert2 holds none of its own pages in a frame. While accounts are on, a page of another site
   can no longer hold one of its pages in a frame, & a site that showed them in a frame of its own links to them instead.
   How to take it. Copy sendFramingPolicy() & its call whole, with the warning. Take test_administration-cli.php's Part 9 with
@@ -853,9 +901,20 @@ DOCUMENTS & TESTS.
   gains PHP Zlib, NOT YET AUDITED. test_encryption-cli.php's Part 14 & test_storage-cli.php's Part 18 cover the compressed format & compressing
   libraries, & Build/Tests/README.txt says what each covers.
 
+  In v1.1.3, ABOUT_AUTHENTICATION.txt, v5.1.0ur, describes the appearance action under --The Appearance A Signed In User Keeps--,
+  & the frames v1.1.2 kept out in full, as GHSA-m3wr-pvgw-v8p9 does. ABOUT_PAGES.txt, v5.1.0ur, describes a saved choice on the
+  request's rung & pageColorsOffered(). ERROR_DESCRIPTIONS.txt, v3.9.7ur, gains the appearance warning. test_pages-cli.php's
+  Part 9 & test_administration-cli.php's Part 10 cover the change, & Build/Tests/README.txt names HRCloud3's runners, browser
+  check, page validation, fault planter & upgrade test, which v1.1.3 puts in the repository, in Build/Browser, Build/Faults,
+  Build/Upgrade & Build/Tests/run-suites.sh.
+
 STILL TO PROPOSE. Each is entered here in the build that makes it.
   A file shared by a link, or with one other user. The header's domain is kept for it.
   Compressing what a space already holds, where nothing else writes it again.
+  An output folder for contained-install.sh. HRCloud3's browser check saves every page & picture it takes, which must outlast the
+  sandbox, so v1.1.3 carries Build/Browser/contained-out.sh, which is contained-install.sh line for line with one folder bound
+  writable at /mnt/out. Canon's runner could take that folder from an environment variable itself, & refuse every folder of the
+  system as contained-out.sh does, so no application carries a copy that can drift from it.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

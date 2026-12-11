@@ -1,0 +1,58 @@
+{
+ "Product": "HRCloud3",
+ "Release": "v1.1.3",
+ "Base": "The HRCloud3 v1.1.3 tree.",
+ "Note": "The fault planter's own calibration, for plant.py beside this file. Each fault here must come out as its Why says, which is each verdict the planter can give, & the planter must then exit 1, because four of the five are not as declared. A planter that says anything else is not to be trusted with v1.1.3.json. Each is run by test_administration-cli.php, which takes seconds.",
+ "Faults": [
+  {
+   "Id": "P113-01",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    if (!$recordWasRead) releaseAuthenticationRecord($accountHandle);\n    else {\n      $keptAppearance",
+   "Replace": "    if (!$recordWasRead) $accountHandle = $accountHandle;\n    else {\n      $keptAppearance",
+   "Tool": "administration",
+   "Fails": "& so is one whose record could not be read, which is released",
+   "Expect": "kill",
+   "Why": "Must be SURVIVED. PHP frees a record's lock with the handle that holds it, & setAccountAppearance() frees that handle as it returns, so no suite can see the release left out."
+  },
+  {
+   "Id": "P113-02",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "preg_match('/^[A-Za-z0-9_\\-]{1,64}$/D', $choiceValue) === 1",
+   "Replace": "preg_match('/^[A-Za-z0-9_\\-.\\/]{1,64}$/D', $choiceValue) === 1",
+   "Tool": "administration",
+   "Fails": "a check no suite holds",
+   "Expect": "kill",
+   "Why": "Must be KILLED ELSEWHERE. F113-01's fault fails the suite, but not by the check named here, so a list whose words do not match the tool's is seen."
+  },
+  {
+   "Id": "P113-03",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "      $lockedRecord['Appearance'] = $keptAppearance;\n",
+   "Replace": "      $lockedRecord['Appearance'] = accountAppearance($lockedRecord);\n",
+   "Tool": "administration",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "Must be CAUGHT. F113-07's fault, declared as a control, changes what the suite holds, so a fault cannot hide in a list as a control."
+  },
+  {
+   "Id": "P113-04",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "text the Authentication Core has never held",
+   "Replace": "",
+   "Tool": "administration",
+   "Fails": "",
+   "Expect": "kill",
+   "Why": "Must be NOT PLANTED, because the file does not hold the text, & nothing is planted anywhere else."
+  },
+  {
+   "Id": "P113-05",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "$FieldWasSent = (is_string($fieldName) && isset($_POST[$fieldName]) && $_POST[$fieldName] !== '');",
+   "Replace": "$FieldWasSent = (is_string($fieldName) && isset($_POST[$fieldName]));",
+   "Tool": "administration",
+   "Fails": "a field is sent where the request holds it with anything but an empty string",
+   "Expect": "kill",
+   "Why": "Must be KILLED. F113-04's fault as v1.1.3.json declares it, so the same run shows the planter still says a fault was caught by the check named."
+  }
+ ]
+}

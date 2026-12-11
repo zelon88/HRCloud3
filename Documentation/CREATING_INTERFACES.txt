@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.2.
+v1.1.3.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -74,7 +74,8 @@ it is drawn home, & nobody else's taskbar names it.
   launcherGui.php            Apps, which is the App Launcher, & was home until v1.1.0. No app is installed yet.
   filesGui.php               The Files page's shell, which HRC3-Files.js fills, & the dialog it asks in.
   settingsGui.php            The account, changing its password & its address, the rules for organizing
-                             files, from v1.1.0, & the appearance form.
+                             files, from v1.1.0, the appearance card, & from v1.1.3 the dialog that confirms
+                             a change of a library's level.
   adminGui.php               The Admin page, from v1.1.2: what this server runs & how its accounts are kept,
                              every account, every library, the newest warnings, the commands that do what
                              the page does not, & the dialog that asks for the administrator's password.
@@ -143,15 +144,23 @@ tokens, the choices in use & the outcome messages.
                                  required & the user has none. The library asks the Storage Core's
                                  libraries action once the page has begun, draws a group of radio buttons
                                  for each library whose Levels offers more than one, & shows the card only
-                                 where there is one. Choosing sends the level action, & a choice that was
-                                 not saved goes back to the level the library is at.
+                                 where there is one. Until v1.1.3 choosing sent the level action at once.
+                                 From v1.1.3 choosing only chooses, & a button after each group, named by its
+                                 legend, opens hrc3LevelDialog, which says what the change does. Confirming it
+                                 sends the level action, & a choice that was not saved goes back to the level
+                                 the library is at. The button is marked aria-disabled, & is never disabled,
+                                 until another level is chosen & while a change is in flight, so it keeps the
+                                 keyboard's focus. The card's data-hrc3-change holds the button's words, &
+                                 data-hrc3-change-ask, -raise & -lower what the dialog asks & says a higher &
+                                 a lower level does, where {library} & {level} are replaced.
                                  From v1.1.1 its data-hrc3-compress & data-hrc3-compress-note hold the words of
                                  the switch for compressing what a user adds, & where {library} is replaced by
                                  the library's name. The library draws a switch, hrc3Compress<n>, with its note,
                                  hrc3CompressNote<n>, for each library whose Compression is offered, on where its
                                  CompressChosen is, & shows the card where there is a switch or a choice of level.
                                  Turning it sends the compress action, with StorageCompress on or off, & a choice
-                                 that was not saved goes back to what it was.
+                                 that was not saved goes back to what it was. From v1.1.3 it is kept as it changes,
+                                 as HRC3.keepOnChange keeps a setting.
   hrc3LevelsMore                 From v1.1.1. What choosing a level does, drawn hidden, & shown only where a
                                  library offers a choice of level.
   hrc3OrganizeCard               From v1.1.0. The card for the user's rules for organizing files. HRC3.organizeText,
@@ -162,11 +171,33 @@ tokens, the choices in use & the outcome messages.
   hrc3RuleForm                   The form that adds a rule, never sent as a page. hrc3RuleKind, hrc3RuleExtensions,
                                  with hrc3RuleExtensionsLabel, shown for extensions alone, hrc3RuleLibrary &
                                  hrc3RuleFolder are its fields. Extensions are read between commas, spaces & dots.
-  hrc3SmartUpload                The checkbox, drawn as a switch, that organizes what the user uploads.
+  hrc3SmartUpload                The checkbox, drawn as a switch, that organizes what the user uploads. From
+                                 v1.1.3 it is kept as it changes, as HRC3.keepOnChange keeps a setting.
+  hrc3LevelDialog                From v1.1.3. The dialog that confirms a change of a library's level, drawn
+                                 once, with hrc3LevelDialogMessage, hrc3LevelDialogNote & hrc3LevelDialogForm,
+                                 whose two buttons name confirm & cancel as their values. A submit whose button
+                                 the browser does not name closes it as cancel. Its form is never sent.
+  hrc3AppearanceCard             From v1.1.3. The appearance card. Its data-hrc3-keeps is account where the page
+                                 is signed in, & tab where it is not. hrc3AppearanceForm holds a select for each
+                                 of the interface, the language & the color a user may choose between, named
+                                 by data-hrc3-choice, each in a hrc3-choice-row with a status of its own, & is
+                                 never sent. Each is kept as it changes, as HRC3.keepOnChange keeps a setting:
+                                 in the account with the Engine's appearance action, or in the tab, which
+                                 HRC3.go() & HRC3SignIn.go() carry. A color is shown as it is chosen, & put back
+                                 where it was not kept. hrc3AppearanceShow, drawn hidden, is shown once an
+                                 interface or a language is kept, & draws the page again with it.
   hrc3OrganizeStatus             What the Storage Core answered a change to the rules.
 HRC3-Functions.js also fills a sentence's places, chooses a sentence for a number, writes a number of bytes,
 as HRC3.fill(), HRC3.plural() & HRC3.size(), from v1.1.0, & HRC3.go() takes a fragment, which the Files page
 reads after # as the library & the folder to open.
+HRC3.keepOnChange keeps a setting as it changes, from v1.1.3: every setting that asks for no password &
+builds nothing out of several fields. A form that asks for a password, builds something, or does what lasts,
+as changing a level does, keeps a button. One save is in flight for a control at a time, & the latest value
+wins: one chosen while another is in flight is sent once that one is answered, unless the server keeps it
+already. A value the server did not keep puts the control back as the server keeps it, & says why in the
+control's own status. The control is never disabled while it saves, so it keeps the keyboard's focus. A
+page that changed under a choice would take the keyboard's place away, so nothing draws a page again by
+itself.
 
 HRC3-SignIn.js IS THE PAGE'S HALF OF SIGNING IN, & the Engine's Authentication Core is the server's.
 It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js. footer.php starts it as HRC3SignIn.start()
@@ -325,9 +356,14 @@ the password they have now. The address forms are drawn only where this server c
 password changed ends every sign in the account had, this one included. An address is changed once
 the code sent to the new one is entered. ABOUT_AUTHENTICATION.txt describes both.
 
-The appearance form offers the interfaces, the languages & the colors a user may choose between,
+The appearance card offers the interfaces, the languages & the colors a user may choose between,
 each only where there is more than one to choose. An interface that cannot be used is never offered,
-from v1.0.0, & -v says why.
+from v1.0.0, & -v says why. Until v1.1.3 it was a form that posted back to the page, & the choices
+were carried from page to page, in the tab alone. From v1.1.3 a signed in user's choice is kept in
+their account as it is made, & says so, & every page they are signed in to is drawn with it, on every
+tab & device, as ABOUT_AUTHENTICATION.txt's --The Appearance A Signed In User Keeps-- says. A visitor's
+choice is kept in the tab, as before. A color is shown at once. An interface or a language is shown on
+the next page, & the card offers to draw this one again with it now.
 
 The Engine also lets a signed in user choose how long their files are kept, & HRCloud3 does not offer
 it. HRCloud3 keeps a user's files until the user deletes them, & from v1.0.0 its contract offers the
@@ -346,7 +382,10 @@ are forbidden, it says what a reset loses, & draws neither form, & a notice of k
 they are locked for good. A card of its own lets the user choose how each library that offers a choice
 keeps the files in their own space, none, install or user, in the words the language pack gives each.
 The card is drawn hidden, & the script library draws a choice for each library that offers more than one
-level, from the libraries the Storage Core lists, & shows the card only where there is one.
+level, from the libraries the Storage Core lists, & shows the card only where there is one. From v1.1.3 a
+level is changed with the button beside it, once the user confirms what the change does: a higher level
+encrypts what the library holds of theirs the next time they open it in Files, & a lower one keeps only
+what they add from then on at the lower level, & what is encrypted stays encrypted.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

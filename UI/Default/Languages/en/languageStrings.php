@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.2.
+// / v1.1.3.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.1.2';
+$LanguageVersion = 'v1.1.3';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
@@ -287,8 +287,13 @@ $TextChangeAddressNote = 'We email a code to the new address. Your account keeps
 $TextNewAddress = 'New email address';
 $TextSendAddressCode = 'Send a code';
 $TextConfirmAddressButton = 'Confirm';
-$TextSave = 'Save';
 $TextAppearanceHeading = 'Appearance';
+// / From v1.1.3 each choice is kept as it is made, in a signed in user's account & in a visitor's tab, & the button draws the page
+// / again with what was chosen, which is otherwise shown on the next page.
+$TextAppearanceKept = 'Your choices are saved to your account as you make them, and follow you to every page you sign in to.';
+$TextAppearanceTab = 'Your choices apply to this tab only.';
+$TextAppearanceSignIn = 'Sign in to keep them in your account.';
+$TextShowNow = 'Show it now';
 $TextInterface = 'Interface';
 $TextLanguage = 'Language';
 $TextColor = 'Color';
@@ -315,6 +320,12 @@ $TextLevelsHeading = 'How your files are kept';
 $TextLevelsNote = 'Choose how each library keeps the files in your own space.';
 $TextLevelsMore = 'Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.';
 $TextLevelNames = array('none' => 'Not encrypted', 'install' => 'Encrypted with the server\'s key', 'user' => 'Encrypted with your own key');
+// / From v1.1.3 a level is chosen, & then changed with a button, once the user confirms what the change does to the files there.
+// / {library} & {level} are replaced by the page, & {level} is one of the names above.
+$TextLevelChange = 'Change level';
+$TextLevelAsk = 'Change how {library} keeps your files to “{level}”?';
+$TextLevelRaise = 'What {library} holds of yours is encrypted this way the next time you open it in Files.';
+$TextLevelLower = 'Only what you add to {library} from now on is kept this way. What is encrypted now stays encrypted.';
 // / Compressing what a user adds to a library that offers it, from v1.1.1. {library} is replaced by the page.
 $TextCompress = 'Compress what I add to {library}';
 $TextCompressNote = 'Your files take less room, and less of your storage, while the library keeps them encrypted. What you add is compressed from then on, and what is there already stays as it is. The server can tell how far each part of a file shrank, though never what it holds.';
@@ -467,6 +478,11 @@ $TextOutcomes = array(
   'level-refused' => 'That level cannot be chosen for this library.',
   'compression-set' => 'Saved.',
   'compression-refused' => 'This library does not offer that.',
+  'appearance-saved' => 'Saved.',
+  'appearance-saved-next' => 'Saved. You will see it on the next page you open.',
+  'appearance-tab' => 'Changed for this tab.',
+  'appearance-tab-next' => 'This tab shows it on the next page you open.',
+  'appearance-invalid' => 'That cannot be chosen here.',
   'agreement-needed' => 'Read the documents below, and tick that you agree to them, to go on.',
   'agreement-changed' => 'A document changed while you were reading it. Read it again, and tick that you agree to go on.',
   'admin-only' => 'Only an administrator can do that.',

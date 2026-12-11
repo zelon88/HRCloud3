@@ -24,6 +24,8 @@
 // / From HRCloud3 v1.1.2 an administrator's page may see every account, & confirm, disable or enable one, or end every sign in it has,
 // / each change with the administrator's own password again. An administrator's own account & every other administrator's are changed
 // / only at --account, so no page can lock an administrator out. Every page is kept out of a frame of another site from then too.
+// / From HRCloud3 v1.1.3 a signed in user may keep the interface, the language & the color their pages are drawn in, in their account,
+// / which the Page Core draws every page they are signed in to with, where each is still offered.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
 // / have been sent & every incorrect password is a warning in the log.
 // / The application pins it exactly via $RequiredAuthenticationCoreVersion, & the Engine loads it where authentication is on.
@@ -118,6 +120,8 @@ function authenticationSettings() {
 // / agree, as judgeAgreement() reads it. A page is terms or privacy as well, from v5.1.0, which shows one of them.
 // / An action may be account-confirm, account-disable, account-enable or account-signout as well, from HRCloud3 v1.1.2, which an
 // / administrator's page sends with the username of the account it changes as SignInAccount, a username like any other.
+// / An action may be appearance as well, from HRCloud3 v1.1.3, which a user's own page sends with the interface, the language or the
+// / color they chose, each a choice, as appearanceChoiceIsUsable() reads it, sanitized & refused where sanitizing changed it.
 function authenticationInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -140,13 +144,28 @@ function authenticationInput($fieldName, $fieldKind) {
         else if ($fieldKind === 'code' && preg_match('/^[A-HJ-NP-Z2-9]{10}$/', strtoupper($cleanValue)) === 1) list ($InputValue, $InputIsUsable) = array(strtoupper($cleanValue), TRUE);
         else if ($fieldKind === 'key' && preg_match('/^[a-f0-9]{96}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'action' && in_array($cleanValue, array('signin', 'signout', 'register', 'confirm', 'resend', 'recover', 'reset', 'exchange', 'page', 'lifetime', 'password', 'address', 'address-confirm', 'recovery-make', 'recovery-unlock',
-          'account-confirm', 'account-disable', 'account-enable', 'account-signout'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+          'account-confirm', 'account-disable', 'account-enable', 'account-signout', 'appearance'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'page' && in_array($cleanValue, array('signin', 'register', 'confirm', 'recover', 'reset', 'terms', 'privacy'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
         else if ($fieldKind === 'lifetime' && preg_match('/^[0-9]{1,8}$/', $cleanValue) === 1 && in_array((int)$cleanValue, accountFileLifetimes(), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
-        else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
+        else if ($fieldKind === 'agreement' && preg_match('/^[a-f0-9]{64}$/', $cleanValue) === 1) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);
+        else if ($fieldKind === 'choice' && appearanceChoiceIsUsable($cleanValue)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE); } } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $rawValue, $cleanValue, $valueWasCleaned, $fieldName, $fieldKind);
   return array($InputValue, $InputIsUsable); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a request sent one of this core's own fields at all, from HRCloud3 v1.1.3.
+// / Accepts the field's name. Returns TRUE where the request holds it with anything but an empty string, whatever it holds.
+// / An action that takes a field or leaves it, as appearance does, refuses a request that sent one authenticationInput() cannot use,
+// / rather than act as if it had not been sent. Nothing the field holds is read, so it is never logged or kept.
+function authenticationFieldWasSent($fieldName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FieldWasSent = (is_string($fieldName) && isset($_POST[$fieldName]) && $_POST[$fieldName] !== '');
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $fieldName);
+  return $FieldWasSent; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -182,6 +201,38 @@ function accountAddressIsUsable($emailAddress) {
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $candidateAddress, $emailAddress);
   return $AddressIsUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a string may be an interface, a language or a color a user keeps for their pages, from HRCloud3 v1.1.3.
+// / Accepts the choice. Returns TRUE when it may.
+// / A choice is 1 to 64 letters, digits, underscores & dashes. Every name of an interface, code of a language & name of a color
+// / the Page Core takes is within that, & the Page Core holds each to its own pattern, & to what is offered, as it draws a page,
+// / so this core keeps nothing a page could not be drawn with & never needs the Page Core to be loaded.
+function appearanceChoiceIsUsable($choiceValue) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $ChoiceIsUsable = (is_string($choiceValue) && preg_match('/^[A-Za-z0-9_\-]{1,64}$/D', $choiceValue) === 1);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $choiceValue);
+  return $ChoiceIsUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read the interface, the language & the color an account keeps for its pages, from HRCloud3 v1.1.3.
+// / Accepts the account's record. Returns them, keyed Interface, Language & Color, each an empty string where it keeps none it may.
+// / A record that keeps none, keeps something that is not a choice, or was written by an Engine before v1.1.3 keeps none.
+function accountAppearance($accountRecord) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AccountAppearance = array('Interface' => '', 'Language' => '', 'Color' => '');
+  $keptAppearance = array();
+  $choiceName = '';
+  $keptAppearance = (is_array($accountRecord) && isset($accountRecord['Appearance']) && is_array($accountRecord['Appearance'])) ? $accountRecord['Appearance'] : array();
+  foreach (array('Interface', 'Language', 'Color') as $choiceName) if (isset($keptAppearance[$choiceName]) && appearanceChoiceIsUsable($keptAppearance[$choiceName])) $AccountAppearance[$choiceName] = (string)$keptAppearance[$choiceName];
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $keptAppearance, $choiceName, $accountRecord);
+  return $AccountAppearance; }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -2144,6 +2195,45 @@ function setAccountFileLifetime($signInKey, $fileLifetime) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to keep the interface, the language & the color a signed in user chose for their pages, from HRCloud3 v1.1.3.
+// / Accepts the key of the page asking, & the interface, the language & the color, each a choice appearanceChoiceIsUsable() takes, or an
+// / empty string to keep what the account keeps now. Returns what happened, as one of the outcomes the page names.
+// / appearance-saved means the account keeps the choices, appearance-invalid that none was given, signed-out that the key signs
+// / nobody in, & unavailable that the account could not be written. Nothing is written where none was given.
+// / The key is presented & not spent, as every request a page sends presents it, & the account is changed under its lock, so two
+// / choices a page sends at once are both kept. Whether a choice is offered is the Page Core's to judge as it draws a page, so one
+// / an administrator stops offering is passed over until it is offered again, & is kept meanwhile.
+function setAccountAppearance($signInKey, $chosenInterface, $chosenLanguage, $chosenColor) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $AppearanceOutcome = 'signed-out';
+  $accountRecord = $lockedRecord = $keptAppearance = $choicesKept = array();
+  $keyIsValid = $recordWasRead = FALSE;
+  $accountName = $signInId = $accountPath = $choiceName = $choiceValue = '';
+  $accountHandle = NULL;
+  if (!appearanceChoiceIsUsable($chosenInterface) && !appearanceChoiceIsUsable($chosenLanguage) && !appearanceChoiceIsUsable($chosenColor)) $AppearanceOutcome = 'appearance-invalid';
+  else list ($keyIsValid, $accountRecord, $accountName, $signInId) = presentSignInKey($signInKey);
+  if ($keyIsValid) {
+    $AppearanceOutcome = 'unavailable';
+    $accountPath = authenticationRecordPath('Users', $accountName);
+    list ($accountHandle, $recordWasRead, $lockedRecord) = lockAuthenticationRecord($accountPath, FALSE);
+    if (!$recordWasRead) releaseAuthenticationRecord($accountHandle);
+    else {
+      $keptAppearance = accountAppearance($lockedRecord);
+      foreach (array('Interface' => $chosenInterface, 'Language' => $chosenLanguage, 'Color' => $chosenColor) as $choiceName => $choiceValue) if (appearanceChoiceIsUsable($choiceValue)) {
+        $keptAppearance[$choiceName] = (string)$choiceValue;
+        $choicesKept[] = 'the '.strtolower($choiceName).' '.$choiceValue; }
+      $lockedRecord['Appearance'] = $keptAppearance;
+      if (saveAuthenticationRecord($accountHandle, $lockedRecord)) {
+        $AppearanceOutcome = 'appearance-saved';
+        logEntry('The account '.(string)($accountRecord['Username'] ?? '').' keeps '.implode(', ', $choicesKept).' for its pages.'); } }
+    if ($AppearanceOutcome === 'unavailable') warningEntry('The appearance '.(string)($accountRecord['Username'] ?? '').' chose could not be saved, because their account could not be written.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $accountRecord, $lockedRecord, $keptAppearance, $choicesKept, $keyIsValid, $recordWasRead, $accountName, $signInId, $accountPath, $accountHandle, $choiceName, $choiceValue, $signInKey, $chosenInterface, $chosenLanguage, $chosenColor);
+  return $AppearanceOutcome; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to tell the owner of an account it was changed, from v5.0.0.
 // / Accepts the account, as it holds the address the notice goes to, & the sentence that says what was changed. Returns TRUE when it was handed to the mail system.
 // / A notice is how an owner learns of a change somebody else made with their password, so a notice that could not be sent is a warning.
@@ -2512,6 +2602,9 @@ function changeAccountByPage($signInKey, $accountPassword, $accountUsername, $ac
 // / account-confirm, account-disable, account-enable & account-signout change the account SignInAccount names, from HRCloud3 v1.1.2, as
 // / changeAccountByPage() says. Each takes the page's key & the administrator's password, & a reply that names the account changed, or
 // / already as asked, carries what the page may show of it as Account.
+// / appearance keeps the interface, the language & the color a signed in user chose for their pages, from HRCloud3 v1.1.3, each sent
+// / as SignInInterface, SignInLanguage & SignInColor, & any of them left out, as setAccountAppearance() says. A request that sends
+// / none, or one that is not a choice, is answered appearance-invalid, & nothing is kept, so no choice is ever kept in part.
 function answerAuthenticationAction($authenticationAction) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -2522,6 +2615,8 @@ function answerAuthenticationAction($authenticationAction) {
   $actionOutcome = $signInKey = $recoveryText = $typedRecovery = $targetUsername = '';
   $accountUsername = $emailAddress = $accountPassword = $accountCode = $presentedKey = $fileLifetime = $newPassword = '';
   $usernameIsUsable = $addressIsUsable = $passwordIsUsable = $codeIsUsable = $keyIsUsable = $lifetimeIsUsable = $newPasswordIsUsable = $outcomeIsJudged = $changeWasTried = $recoveryIsUsable = $targetIsUsable = FALSE;
+  $chosenInterface = $chosenLanguage = $chosenColor = '';
+  $interfaceIsUsable = $languageIsUsable = $colorIsUsable = $interfaceWasSent = $languageWasSent = $colorWasSent = FALSE;
   $keysUnlocked = 0;
   $authenticationSettings = authenticationSettings();
   list ($accountUsername, $usernameIsUsable) = authenticationInput('SignInUsername', 'username');
@@ -2533,6 +2628,10 @@ function answerAuthenticationAction($authenticationAction) {
   list ($newPassword, $newPasswordIsUsable) = authenticationInput('SignInNewPassword', 'password');
   list ($typedRecovery, $recoveryIsUsable) = authenticationInput('SignInRecoveryKey', 'recovery');
   list ($targetUsername, $targetIsUsable) = authenticationInput('SignInAccount', 'username');
+  list ($chosenInterface, $interfaceIsUsable) = authenticationInput('SignInInterface', 'choice');
+  list ($chosenLanguage, $languageIsUsable) = authenticationInput('SignInLanguage', 'choice');
+  list ($chosenColor, $colorIsUsable) = authenticationInput('SignInColor', 'choice');
+  list ($interfaceWasSent, $languageWasSent, $colorWasSent) = array(authenticationFieldWasSent('SignInInterface'), authenticationFieldWasSent('SignInLanguage'), authenticationFieldWasSent('SignInColor'));
   if ($authenticationAction === 'signin') list ($actionOutcome, $signInKey) = ($usernameIsUsable && $passwordIsUsable) ? signInAccount($accountUsername, $accountPassword) : array('credentials-wrong', '');
   else if ($authenticationAction === 'exchange') list ($actionOutcome, $signInKey) = $keyIsUsable ? exchangeSignInKey($presentedKey) : array('signed-out', '');
   else if ($authenticationAction === 'signout') {
@@ -2596,6 +2695,10 @@ function answerAuthenticationAction($authenticationAction) {
     else {
       $changeWasTried = TRUE;
       list ($actionOutcome, $changedAccount, $outcomeIsJudged) = changeAccountByPage($presentedKey, $accountPassword, $targetUsername, substr($authenticationAction, 8)); } }
+  else if ($authenticationAction === 'appearance') {
+    if (!$keyIsUsable) $actionOutcome = 'signed-out';
+    else if (($interfaceWasSent && !$interfaceIsUsable) or ($languageWasSent && !$languageIsUsable) or ($colorWasSent && !$colorIsUsable) or (!$interfaceIsUsable && !$languageIsUsable && !$colorIsUsable)) $actionOutcome = 'appearance-invalid';
+    else $actionOutcome = setAccountAppearance($presentedKey, $chosenInterface, $chosenLanguage, $chosenColor); }
   else $actionOutcome = 'unavailable';
   // / A change of password or address whose sanity check failed answered with an outcome the page cannot name.
   if ($changeWasTried && !$outcomeIsJudged) {
@@ -2610,6 +2713,7 @@ function answerAuthenticationAction($authenticationAction) {
   // / What an administrator's page may show of the account it changed, from HRCloud3 v1.1.2, so it is shown as it is now.
   if ($actionOutcome !== 'unavailable' && count($changedAccount) > 0) $AuthenticationReply['Account'] = $changedAccount;
   purgeSensitiveMemory($EnableMemoryProtection, $recoveryText, $typedRecovery, $recoveryIsUsable, $keysUnlocked, $agreementDocuments, $agreementHash, $documentsAreWhole, $changedAccount, $targetUsername, $targetIsUsable);
+  purgeSensitiveMemory($EnableMemoryProtection, $chosenInterface, $chosenLanguage, $chosenColor, $interfaceIsUsable, $languageIsUsable, $colorIsUsable, $interfaceWasSent, $languageWasSent, $colorWasSent);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $authenticationSettings, $actionOutcome, $signInKey, $accountUsername, $emailAddress, $accountPassword, $accountCode, $presentedKey, $fileLifetime, $newPassword, $usernameIsUsable, $addressIsUsable, $passwordIsUsable, $codeIsUsable, $keyIsUsable, $lifetimeIsUsable, $newPasswordIsUsable, $outcomeIsJudged, $changeWasTried, $authenticationAction);
   return $AuthenticationReply; }
@@ -2693,6 +2797,8 @@ function sendFramingPolicy() {
 // / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
 // / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
 // / Document, which is the one document asked for & its text where it is offered.
+// / $SignedInAccount holds Appearance, from HRCloud3 v1.1.3, the interface, the language & the color the account keeps for its pages,
+// / as accountAppearance() reads them, which the Page Core draws its pages with where each is offered.
 function adoptAuthenticationIdentity() {
   // / Set variables.
   global $RunningFromCLI, $CurrentUser, $ApacheUser, $SignedInAccount, $SignedInFolder, $EnginePageState, $EnableMemoryProtection;
@@ -2736,7 +2842,8 @@ function adoptAuthenticationIdentity() {
       if ($keyIsValid) list ($folderIsReady, $folderPath) = accountFolderPath($accountRecord);
       if ($keyIsValid && !$folderIsReady) errorEntry('The folder for the files of '.(string)($accountRecord['Username'] ?? '').' could not be made in '.$authenticationSettings['UserLoc'].', so they were not signed in!', 43001, FALSE);
       else if ($keyIsValid) {
-        $SignedInAccount = array('Name' => $accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => $signInId);
+        $SignedInAccount = array('Name' => $accountName, 'Username' => (string)($accountRecord['Username'] ?? ''), 'Role' => (((string)($accountRecord['Role'] ?? '') === 'admin') ? 'admin' : 'user'), 'Folder' => (string)($accountRecord['Folder'] ?? ''), 'SignIn' => $signInId,
+          'Appearance' => accountAppearance($accountRecord));
         $SignedInFolder = $folderPath;
         list ($EnginePageState['SignedIn'], $EnginePageState['Username'], $EnginePageState['Role']) = array(TRUE, $SignedInAccount['Username'], $SignedInAccount['Role']);
         $EnginePageState['FileLifetime'] = in_array((int)($accountRecord['FileLifetime'] ?? 0), accountFileLifetimes(), TRUE) ? (int)($accountRecord['FileLifetime'] ?? 0) : 0;

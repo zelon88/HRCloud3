@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.0.5. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.1.3. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -30,6 +30,8 @@
 // config.php from v1.1.0, which names no --Require Current Dependency Approvals--.
 // From v1.1.2 it draws the Admin page for alice, who is an administrator, & for nobody else, reads what it shows, & has her page confirm,
 // disable, enable & sign out an account through the loader, each with her password, as HRC3-Admin.js sends each.
+// From v1.1.3 alice keeps a color & an interface in her account with her page's key alone, every page she is signed in to is drawn with
+// them whatever its request carries, a visitor's page with none of them, & an interface she kept that is no longer offered is passed over.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -223,7 +225,10 @@ $failedIn = function ($said) { return (preg_match('/([0-9]+) check\(s\) failed\.
 $interfaceRows = array("Installed interfaces\n  Default                     OK, ".$interfaceVersion.", the base\n", "Language packs\n  Default                     1 of 1 OK\n");
 
 list ($madeStatus, $madeSaid) = runCommand(array('mkdir', '-p', $hosted));
-list ($copyStatus, $copySaid) = runCommand(array('cp', '-a', $tree.'/.', $hosted.'/'));
+// A release is unpacked into the hosted location, as README.md says. From v1.1.3 the repository's own .github, & a .git where the tree
+// is a clone, are left out, because -fp keeps either where it finds one, & -v asks for it to be moved out of the web root.
+$releaseNames = array_values(array_diff((array)scandir($tree), array('.', '..', '.git', '.github')));
+list ($copyStatus, $copySaid) = runCommand(array_merge(array('cp', '-a'), array_map(function ($releaseName) use ($tree) { return $tree.'/'.$releaseName; }, $releaseNames), array($hosted.'/')));
 if ($madeStatus !== 0 or $copyStatus !== 0) testStop('HRCloud3 could not be copied to '.$hosted.'. '.$madeSaid.$copySaid);
 if (file_exists($hosted.'/Resources/config.php')) testStop('The tree holds a config.php, which no release ships. Test a tree without one.');
 
@@ -412,7 +417,33 @@ list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page
 check('the appearance form offers each interface that can be used, & never one that cannot', $madeStatus === 0 && $status === 200
   && strpos($page, "<option value='Default' selected>Default</option>") !== FALSE && strpos($page, "<option value='Second'>Second</option>") !== FALSE
   && strpos($page, 'Broken') === FALSE && $complaint === '' && !phpComplained($page), $madeSaid.$page.$complaint);
+// From v1.1.3 each choice of appearance is kept in the signed in user's account as it is made, & every page she is signed in to is drawn with it.
+check('the appearance card keeps each choice in her account as it is made, & posts no form, & a library\'s level is changed only once she confirms it in a dialog',
+  strpos($page, "id='hrc3AppearanceCard' aria-labelledby='hrc3AppearanceHeading' data-hrc3-keeps='account'") !== FALSE && strpos($page, "<select data-hrc3-choice='interface'>") !== FALSE
+  && strpos($page, "<select data-hrc3-choice='color'>") !== FALSE && strpos($page, "<form class='hrc3-form' id='hrc3AppearanceForm' action='about:blank'>") !== FALSE
+  && strpos($page, "name='interface'") === FALSE && strpos($page, "name='color'") === FALSE && strpos($page, "id='hrc3AppearanceShow' hidden>Show it now</button>") !== FALSE
+  && strpos($page, "<dialog class='hrc3-dialog' id='hrc3LevelDialog' aria-labelledby='hrc3LevelDialogMessage' aria-describedby='hrc3LevelDialogNote'>") !== FALSE, $page);
+list ($status, $headers, $colorPage, $colorComplaint) = webRequest('POST', '', array('SignInAction' => 'appearance', 'SignInKey' => $aliceKey, 'SignInColor' => 'dark'));
+list ($status, $headers, $interfacePage, $interfaceComplaint) = webRequest('POST', '', array('SignInAction' => 'appearance', 'SignInKey' => $aliceKey, 'SignInInterface' => 'Second'));
+check('her page keeps a color & an interface in her account, each with the key alone', outcomeIn($colorPage) === 'appearance-saved' && outcomeIn($interfacePage) === 'appearance-saved'
+  && $colorComplaint === '' && $interfaceComplaint === '', $colorPage.$colorComplaint.$interfacePage.$interfaceComplaint);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'interface' => 'Default', 'color' => 'red', 'SignInKey' => $aliceKey));
+check('every page she is signed in to is drawn with them, whatever its request carries', $status === 200 && strpos($page, "data-color='dark'>") !== FALSE
+  && strpos($page, "<option value='Second' selected>Second</option>") !== FALSE && strpos($page, "<option value='dark' selected>Dark</option>") !== FALSE && $complaint === ''
+  && !phpComplained($page), $page.$complaint);
+check('& is logged as drawn with them', webLogSays(array('Built the settings page with the Page Core '.$componentVersions['PageCore'].' for HRCloud3 '.$release.'. Interface Second '.$interfaceVersion
+  .' over Default '.$interfaceVersion.', language en '.$languageVersion.', color dark.')), webLogLinesWith('Built the settings page'));
+list ($status, $headers, $page, $complaint) = webRequest('GET', 'color=red', array());
+check('a visitor\'s page is drawn with the choices its request carries, & none of hers', $status === 200 && strpos($page, "data-color='red'>") !== FALSE
+  && strpos($page, '<title>Sign in - HRCloud3</title>') !== FALSE && $complaint === '', $page.$complaint);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'appearance', 'SignInKey' => $aliceKey, 'SignInColor' => '../dark'));
+check('a choice that is not one is refused', outcomeIn($page) === 'appearance-invalid' && $complaint === '', $page.$complaint);
 rewriteInstalled($configPath, $shippedConfig);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => $aliceKey));
+check('an interface she kept that is no longer offered is passed over without a word, & the color she kept is still hers', $status === 200 && strpos($page, "data-color='dark'>") !== FALSE
+  && strpos($page, 'Second') === FALSE && !webLogSays(array('The interface Second')) && $complaint === '', $page.webLogLinesWith('Second'));
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'appearance', 'SignInKey' => $aliceKey, 'SignInInterface' => 'Default', 'SignInColor' => 'blue'));
+check('& she keeps Default & blue again, as HRCloud3 ships them, in one request', outcomeIn($page) === 'appearance-saved' && $complaint === '', $page.$complaint);
 check('no web request is warned about a served location, because HRCloud3 serves none', !webLogSays(array('No served location is set inside the hosted location')));
 $aliceKey = tradedKey($aliceKey);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'address', 'SignInKey' => $aliceKey, 'SignInPassword' => $alicePassword, 'SignInEmail' => 'alice2@example.org'));
@@ -1220,8 +1251,10 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
 check('the libraries tell bob the level his space in Drive is at, & the levels he may choose', strpos($page,
   '{"Name":"Drive","Kind":"personal","Writable":true,"Purgeable":true,"Level":"none","Levels":["none","install","user"],"Compression":"off","Compresses":false,"CompressChosen":false}') !== FALSE, $page);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'settings', 'SignInKey' => keyFor('bob')));
-check('settings draws the card a choice of level is drawn in, hidden until its script finds one, with each level\'s words, & says nothing of a recovery key being required or forbidden',
-  strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' data-hrc3-compress='Compress what I add to {library}' data-hrc3-compress-note='Your files take less room, and less of your storage, while the library keeps them encrypted. What you add is compressed from then on, and what is there already stays as it is. The server can tell how far each part of a file shrank, though never what it holds.' hidden>") !== FALSE
+check('settings draws the card a choice of level is drawn in, hidden until its script finds one, with each level\'s words & from v1.1.3 what changing one asks & says, & says nothing of a recovery key being required or forbidden',
+  strpos($page, "<section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='0' data-hrc3-level-none='Not encrypted' data-hrc3-level-install='Encrypted with the server&#039;s key' data-hrc3-level-user='Encrypted with your own key' data-hrc3-compress='Compress what I add to {library}' data-hrc3-compress-note='Your files take less room, and less of your storage, while the library keeps them encrypted. What you add is compressed from then on, and what is there already stays as it is. The server can tell how far each part of a file shrank, though never what it holds.'") !== FALSE
+  && strpos($page, "data-hrc3-change='Change level' data-hrc3-change-ask='Change how {library} keeps your files to “{level}”?'") !== FALSE
+  && strpos($page, "data-hrc3-change-raise='What {library} holds of yours is encrypted this way the next time you open it in Files.' data-hrc3-change-lower='Only what you add to {library} from now on is kept this way. What is encrypted now stays encrypted.' hidden>") !== FALSE
   && strpos($page, "<div id='hrc3Levels'></div>") !== FALSE && strpos($page, "<p class='hrc3-note' id='hrc3LevelsMore' hidden>Choosing a higher level encrypts what the library already holds the next time you open it. Choosing a lower one changes only what you add after.</p>") !== FALSE && strpos($page, 'hrc3RecoveryRequired') === FALSE && strpos($page, 'hrc3RecoveryForbidden') === FALSE
   && strpos($page, "data-hrc3-action='recovery-make'") !== FALSE && $complaint === '' && !phpComplained($page), $page);
 // From v1.0.5 each form that asks for a password names the account first, in a field drawn hidden that has no name, so nothing sends it.

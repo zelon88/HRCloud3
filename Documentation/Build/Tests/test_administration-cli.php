@@ -1,8 +1,9 @@
 <?php
-// HRProprietary Engine v5.1.0ur, as HRCloud3 v1.1.2 carries it. The unit suite of what the Engine gives an administrator's page, from
+// HRProprietary Engine v5.1.0ur, as HRCloud3 v1.1.3 carries it. The unit suite of what the Engine gives an administrator's page, from
 // HRCloud3 v1.1.2, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_LOGGING.txt say it has: the account actions an administrator's
 // page sends, the password each asks for again, every account described for that page, --account's disable & enable, the newest
-// warnings & errors read out of the log, & the policy that keeps every page out of a frame of a page of another site.
+// warnings & errors read out of the log, & the policy that keeps every page out of a frame of a page of another site. From HRCloud3
+// v1.1.3 it holds the appearance action, which a user's own page sends to keep their interface, language & color, to the same rules.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_administration-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -74,7 +75,8 @@ liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenti
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',
   'lockKeysOfAccount', 'keepSignInKeys', 'exchangeKeyRing', 'signedInUserKeys', 'checkSignInPassword', 'checkKeyPassword', 'makeAccountRecoveryKey', 'unlockAccountKeys',
   'readRecoveryKeySetting', 'recoveryKeyPolicy', 'describeRecoveryKeys', 'readAgreementDocument', 'agreementDocuments', 'judgeAgreement', 'webAccountMayReadDocument', 'describeAgreement',
-  'describeAccountForAdministrator', 'describeAccountsForAdministrator', 'changeAccountByPage'), array());
+  'describeAccountForAdministrator', 'describeAccountsForAdministrator', 'changeAccountByPage', 'authenticationFieldWasSent', 'appearanceChoiceIsUsable', 'accountAppearance',
+  'setAccountAppearance'), array());
 liftFunctions($authenticationCoreFile, array('createAuthenticationRecord', 'removeAuthenticationRecord', 'spendAccountCode', 'exchangeSignInKey', 'signOutKey', 'writeAccountKeys', 'removeAccountKeys'),
   array('unlink', 'rename'));
 liftFunctions($managerFile, array('listAuthenticationRecords', 'generateAccountPassword', 'changeAccountByAdministrator'), array());
@@ -602,5 +604,73 @@ $openerSent = Frame\sendOpenerPolicy();
 check('where something was written before the headers, neither policy is sent, & each says so', $framingSent === FALSE && $openerSent === FALSE && $sentHeaders === array(),
   json_encode($sentHeaders));
 setHooks(array());
+
+
+// Part 10. A user's own page keeps their interface, language & color in their account, from HRCloud3 v1.1.3, with the page's key alone.
+// A choice is checked for its shape & nothing else, because whether it is offered is the Page Core's to judge as it draws a page.
+$_POST = array('SignInAction' => 'appearance');
+$appearanceIsAction = (authenticationInput('SignInAction', 'action') === array('appearance', TRUE));
+$usableChoices = $refusedChoices = array();
+foreach (array('Default', 'My_Look2', 'pt-BR', 'en', 'night', str_repeat('a', 64)) as $testedChoice) {
+  $_POST = array('SignInColor' => $testedChoice);
+  if (authenticationInput('SignInColor', 'choice') === array($testedChoice, TRUE)) $usableChoices[] = $testedChoice; }
+foreach (array('../Default', 'two words', str_repeat('a', 65), "night\n", '<b>night</b>', 'look.php', '-night', 'night-', "night'", 'ni/ght') as $testedChoice) {
+  $_POST = array('SignInColor' => $testedChoice);
+  if (authenticationInput('SignInColor', 'choice')[1] !== FALSE) $refusedChoices[] = $testedChoice; }
+$_POST = array('SignInColor' => array('night'));
+$listChoice = authenticationInput('SignInColor', 'choice');
+$_POST = array();
+check('appearance is an action a page may send, & a choice is 1 to 64 letters, digits, underscores & dashes that sanitizing leaves as they are', $appearanceIsAction
+  && count($usableChoices) === 6 && count($refusedChoices) === 0 && $listChoice === array('', FALSE), json_encode(array($usableChoices, $refusedChoices)));
+$sentFields = array();
+foreach (array(array(), array('SignInColor' => ''), array('SignInColor' => 'night'), array('SignInColor' => array('night')), array('SignInColor' => '0')) as $testedRequest) {
+  $_POST = $testedRequest;
+  $sentFields[] = authenticationFieldWasSent('SignInColor'); }
+$_POST = array();
+check('a field is sent where the request holds it with anything but an empty string, whatever it holds', $sentFields === array(FALSE, FALSE, TRUE, TRUE, TRUE), json_encode($sentFields));
+check('an account keeps no choice where its record keeps none, keeps something that is no choice, or keeps no list of them', accountAppearance(array('Username' => 'x')) === array('Interface' => '', 'Language' => '', 'Color' => '')
+  && accountAppearance(array('Appearance' => array('Interface' => '../x', 'Language' => array('fr'), 'Color' => 7))) === array('Interface' => '', 'Language' => '', 'Color' => '')
+  && accountAppearance(array('Appearance' => 'night')) === array('Interface' => '', 'Language' => '', 'Color' => '') && accountAppearance('not a record') === array('Interface' => '', 'Language' => '', 'Color' => '')
+  && accountAppearance(array('Appearance' => array('Color' => 'night', 'Extra' => 'x'))) === array('Interface' => '', 'Language' => '', 'Color' => 'night'));
+$erinName = makeAccount('erin', 'erin password one', 'user');
+$erinKey = signedIn('erin', 'erin password one');
+$TestLog = array();
+$colorKept = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInColor' => 'night'));
+$erinRecord = accountOnDisk($erinName);
+check('a signed in page keeps a color with its key alone, & the account keeps it, & nothing else of it', ($colorKept['Outcome'] ?? '') === 'appearance-saved'
+  && ($erinRecord['Appearance'] ?? NULL) === array('Interface' => '', 'Language' => '', 'Color' => 'night') && logHolds('Op-Act: The account erin keeps the color night for its pages.')
+  && recordIsFree($erinName), json_encode(array($colorKept, $erinRecord['Appearance'] ?? NULL)).implode("\n", $TestLog));
+$languageKept = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInLanguage' => 'fr'));
+$allKept = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInInterface' => 'Night', 'SignInLanguage' => 'pt-BR'));
+check('a choice the page does not send is kept as it was, & two sent at once are kept together', ($languageKept['Outcome'] ?? '') === 'appearance-saved' && ($allKept['Outcome'] ?? '') === 'appearance-saved'
+  && (accountOnDisk($erinName)['Appearance'] ?? NULL) === array('Interface' => 'Night', 'Language' => 'pt-BR', 'Color' => 'night') && signsIn($erinKey), json_encode(accountOnDisk($erinName)['Appearance'] ?? NULL));
+$erinBefore = accountTextOnDisk($erinName);
+$TestLog = array();
+$noneSent = pageAsks('appearance', array('SignInKey' => $erinKey));
+$badSent = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInColor' => 'Not a color!'));
+$partBad = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInColor' => 'dark', 'SignInLanguage' => '../fr'));
+$listSent = pageAsks('appearance', array('SignInKey' => $erinKey, 'SignInInterface' => array('Night')));
+check('a page that sends no choice, or one that is not a choice beside one that is, is appearance-invalid, & nothing of either is kept', ($noneSent['Outcome'] ?? '') === 'appearance-invalid'
+  && ($badSent['Outcome'] ?? '') === 'appearance-invalid' && ($partBad['Outcome'] ?? '') === 'appearance-invalid' && ($listSent['Outcome'] ?? '') === 'appearance-invalid'
+  && accountTextOnDisk($erinName) === $erinBefore && !logHolds('WARNING!!!'), json_encode(array($noneSent, $badSent, $partBad, $listSent)));
+$noKeySent = pageAsks('appearance', array('SignInColor' => 'dark'));
+$strangerKey = pageAsks('appearance', array('SignInKey' => str_repeat('ab', 48), 'SignInColor' => 'dark'));
+check('a page that sends no key, or one that signs nobody in, is signed-out, & no account is touched', ($noKeySent['Outcome'] ?? '') === 'signed-out' && ($strangerKey['Outcome'] ?? '') === 'signed-out'
+  && accountTextOnDisk($erinName) === $erinBefore, json_encode(array($noKeySent, $strangerKey)));
+check('setAccountAppearance() given no choice is appearance-invalid before the key is presented', setAccountAppearance(str_repeat('ab', 48), '', '', '') === 'appearance-invalid'
+  && setAccountAppearance($erinKey, '', '../fr', array()) === 'appearance-invalid' && accountTextOnDisk($erinName) === $erinBefore);
+liftFunctionsInto('Kept', $authenticationCoreFile, array('setAccountAppearance'), array());
+standInFor('Kept', array('lockAuthenticationRecord', 'saveAuthenticationRecord'));
+$TestLog = array();
+setHooks(array('saveAuthenticationRecord' => function ($arguments) { releaseAuthenticationRecord($arguments[0]); return array('answer', FALSE); }));
+$unwrittenAppearance = Kept\setAccountAppearance($erinKey, '', '', 'dark');
+check('an appearance that cannot be written is unavailable, is a warning, & the account is as it was', $unwrittenAppearance === 'unavailable' && accountTextOnDisk($erinName) === $erinBefore
+  && logHolds('WARNING!!! The appearance erin chose could not be saved, because their account could not be written.') && recordIsFree($erinName), $unwrittenAppearance.implode("\n", $TestLog));
+$TestLog = array();
+setHooks(array('lockAuthenticationRecord' => function ($arguments) { $locked = call_user_func_array('lockAuthenticationRecord', $arguments); return array('answer', array($locked[0], FALSE, array())); }));
+$unreadAppearance = Kept\setAccountAppearance($erinKey, '', '', 'dark');
+setHooks(array());
+check('& so is one whose record could not be read, which is released', $unreadAppearance === 'unavailable' && accountTextOnDisk($erinName) === $erinBefore
+  && logHolds('WARNING!!! The appearance erin chose could not be saved, because their account could not be written.') && recordIsFree($erinName), $unreadAppearance.implode("\n", $TestLog));
 
 finish('test_administration');

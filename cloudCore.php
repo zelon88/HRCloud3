@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.1.2.
+// / v1.1.3.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -68,7 +68,7 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.1.2';
+  $HRCloud3Version = 'v1.1.3';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
@@ -95,16 +95,16 @@ function verifyInstallation() {
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
   $RequiredEventCoreVersion = 'v4.3.1';
   $RequiredEventCoreVersion = ltrim($RequiredEventCoreVersion, 'vV');
-  $RequiredPageCoreVersion = 'v5.0.0';
+  $RequiredPageCoreVersion = 'v5.1.0ur';
   $RequiredPageCoreVersion = ltrim($RequiredPageCoreVersion, 'vV');
   $RequiredStorageCoreVersion = 'v5.1.0ur';
   $RequiredStorageCoreVersion = ltrim($RequiredStorageCoreVersion, 'vV');
   $RequiredEncryptionCoreVersion = 'v5.1.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.1.2';
+  $RequiredInterfaceVersion = 'v1.1.3';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.1.2';
+  $RequiredLanguageVersion = 'v1.1.3';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the

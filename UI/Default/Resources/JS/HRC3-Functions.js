@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.1.
+// / v1.1.3.
 // / The Default interface's script library. footer.php starts it on every page, with the values the page supplies.
 // / A button naming a page in data-hrc3-go posts to it, carrying the session, the interface, the language & the color in use, so a
 // / user's choices follow them from page to page. Where accounts are on, HRC3-SignIn.js adds the key to every post.
@@ -26,6 +26,13 @@
 // / From v1.1.1 the card for how each library keeps a user's files draws a switch for each library that offers to compress what they add,
 // / which sends the Storage Core's compress action, & says what it answered. A choice that was not saved goes back to what it was. What
 // / choosing a level does is said only where a library offers one.
+// / From v1.1.3 every setting that asks for no password & builds nothing out of several fields is kept as it changes, as keepOnChange()
+// / says, & says so in its own status: the interface, the language & the color, each switch for compressing, & the switch that organizes
+// / uploads. A signed in user's interface, language & color are kept in their account, & a visitor's in the tab. A color is shown at
+// / once, & an interface or a language on the next page, with a button that draws it now, because a page that changed under a choice
+// / would take the keyboard's place away. A library's level is chosen, & then changed with its button, once the user confirms what the
+// / change does, because what it does to the files there lasts. Where the browser does not say which button closed the dialog, it was
+// / cancelled.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
 // /
 // / <3 Open-Source
@@ -38,6 +45,7 @@ var HRC3 = {
   messages: {},
   pendingAddress: '',
   levelsAsked: false,
+  levelAsked: null,
   organizeText: null,
   librariesReply: null,
   librariesWaiting: null,
@@ -94,6 +102,49 @@ var HRC3 = {
     if (!status) return;
     status.textContent = (outcome === '') ? '' : (this.messages[outcome] || this.messages['no-answer'] || '');
     status.hidden = (status.textContent === '');
+  },
+
+  // / Keep a control's value as it changes, from v1.1.3. One save is in flight for a control at a time, & the latest value wins: a value
+  // / chosen while one is in flight is sent once that one is answered, unless the server keeps it already. A value the server did not keep
+  // / puts the control back to the last value it did keep, & says why. The control is never disabled while it saves, because a control
+  // / that is disabled loses the keyboard's focus, & the user may go on choosing.
+  // / options.read() reads the value & options.write(value) sets it. options.send(value, onReply) sends a value & hands onReply the
+  // / outcome & the value the server kept, or nothing where it kept the value sent. options.kept names the outcomes that mean it was kept,
+  // / & options.say(outcome) says one, or nothing for ''. options.onChange(value) runs as the user chooses, options.onKept(value) once the
+  // / latest value is kept, & options.onLost(value) once the control is put back to one. Each is optional but read, write, send & say.
+  // / What it knows is kept on the control as hrc3Keeping, so what draws the control again can tell whether a save is in flight.
+  keepOnChange: function (control, options) {
+    var state = { kept: options.read(), wanted: options.read(), sending: false };
+    var send, settle;
+    control.hrc3Keeping = state;
+    send = function (value) {
+      state.sending = true;
+      options.say('');
+      options.send(value, function (outcome, keptValue) { settle(value, outcome, keptValue); });
+    };
+    settle = function (sentValue, outcome, keptValue) {
+      var wasKept = (options.kept.indexOf(outcome) >= 0);
+      state.sending = false;
+      if (outcome === 'signed-out' && typeof HRC3SignIn !== 'undefined') { HRC3SignIn.end('signed-out'); return; }
+      if (wasKept) state.kept = (typeof keptValue === 'undefined') ? sentValue : keptValue;
+      // / The user chose again while this value was in flight. The latest is sent, unless it is what the server keeps now.
+      if (state.wanted !== sentValue) {
+        if (state.wanted !== state.kept) send(state.wanted);
+        return;
+      }
+      if (state.kept !== state.wanted) {
+        options.write(state.kept);
+        state.wanted = state.kept;
+        if (options.onLost) options.onLost(state.kept);
+      }
+      if (wasKept && options.onKept) options.onKept(state.kept);
+      options.say(outcome);
+    };
+    control.addEventListener('change', function () {
+      state.wanted = options.read();
+      if (options.onChange) options.onChange(state.wanted);
+      if (!state.sending) send(state.wanted);
+    });
   },
 
   // / Send one of the Engine's account actions with the page's key, & act on what it answers.
@@ -225,8 +276,20 @@ var HRC3 = {
     });
   },
 
+  // / Make a status that says what a setting's save answered, which a screen reader reads out as it changes.
+  makeStatus: function () {
+    var status = document.createElement('p');
+    status.className = 'hrc3-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('data-hrc3-status', '');
+    status.hidden = true;
+    return status;
+  },
+
   // / Draw one library's switch for compressing what its user adds, from v1.1.1, with the note that says what it does & a status that
-  // / says what choosing answered. It is on where the user chose it.
+  // / says what choosing answered. It is on where the user chose it. From v1.1.3 it is kept as it changes, as keepOnChange() says, &
+  // / the Storage Core's compress action says which it keeps.
   drawCompression: function (card, library, number) {
     var self = this;
     var row = document.createElement('div');
@@ -234,63 +297,54 @@ var HRC3 = {
     var input = document.createElement('input');
     var words = document.createElement('span');
     var note = document.createElement('p');
-    var status = document.createElement('p');
+    var libraryName = String(library.Name || '');
     row.className = 'hrc3-switch-row hrc3-compress-row';
     label.className = 'hrc3-switch';
     input.type = 'checkbox';
     input.id = 'hrc3Compress' + number;
     input.checked = (library.CompressChosen === true);
     input.setAttribute('aria-describedby', 'hrc3CompressNote' + number);
-    input.addEventListener('change', function () { self.chooseCompression(row, input, String(library.Name || '')); });
-    words.textContent = this.fill(card.getAttribute('data-hrc3-compress') || '', { library: String(library.Name || '') });
+    words.textContent = this.fill(card.getAttribute('data-hrc3-compress') || '', { library: libraryName });
     label.appendChild(input);
     label.appendChild(words);
     note.className = 'hrc3-note';
     note.id = 'hrc3CompressNote' + number;
     note.textContent = card.getAttribute('data-hrc3-compress-note') || '';
-    status.className = 'hrc3-status';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.setAttribute('data-hrc3-status', '');
-    status.hidden = true;
     row.appendChild(label);
     row.appendChild(note);
-    row.appendChild(status);
+    row.appendChild(this.makeStatus());
+    this.keepOnChange(input, {
+      read: function () { return input.checked; },
+      write: function (value) { input.checked = (value === true); },
+      send: function (value, onReply) {
+        self.storage([['StorageAction', 'compress'], ['StorageLibrary', libraryName], ['StorageCompress', value ? 'on' : 'off']], function (reply) {
+          var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
+          if (outcome === 'compression-set') onReply(outcome, String(reply.Chosen || '') === 'on');
+          else onReply(outcome);
+        });
+      },
+      kept: ['compression-set'],
+      say: function (outcome) { self.say(row, outcome); }
+    });
     return row;
   },
 
-  // / Send whether to compress what the user adds to a library, from v1.1.1, & say what was answered. A choice that was not saved goes
-  // / back to what it was.
-  chooseCompression: function (row, input, library) {
-    var self = this;
-    var wanted = input.checked;
-    input.disabled = true;
-    this.say(row, '');
-    this.storage([['StorageAction', 'compress'], ['StorageLibrary', library], ['StorageCompress', wanted ? 'on' : 'off']], function (reply) {
-      var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
-      input.disabled = false;
-      input.checked = (outcome === 'compression-set') ? (String(reply.Chosen || '') === 'on') : !wanted;
-      if (outcome === 'signed-out' && typeof HRC3SignIn !== 'undefined') { HRC3SignIn.end('signed-out'); return; }
-      self.say(row, outcome);
-    });
-  },
-
-  // / Draw one library's choice, as a group of radio buttons named for the library, & a status that says what choosing answered.
+  // / Draw one library's choice, as a group of radio buttons named for the library, a button that changes its level & a status that says
+  // / what changing answered. From v1.1.3 choosing a level only chooses it, & the button changes the library's level once the user has
+  // / confirmed what the change does, as askLevel() asks, because what it does to the files there lasts. The button is named for the
+  // / library, & pressing it does nothing until another level is chosen, as markLevelButton() says.
   drawLevel: function (card, library, number) {
     var self = this;
     var choice = document.createElement('div');
     var group = document.createElement('fieldset');
     var legend = document.createElement('legend');
-    var status = document.createElement('p');
+    var button = document.createElement('button');
+    var libraryName = String(library.Name || '');
     choice.className = 'hrc3-form';
     group.className = 'hrc3-levels';
-    legend.textContent = String(library.Name || '');
+    legend.id = 'hrc3LevelName' + number;
+    legend.textContent = libraryName;
     group.appendChild(legend);
-    status.className = 'hrc3-status';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.setAttribute('data-hrc3-status', '');
-    status.hidden = true;
     choice.setAttribute('data-hrc3-level', String(library.Level || ''));
     library.Levels.forEach(function (level) {
       var label = document.createElement('label');
@@ -299,28 +353,80 @@ var HRC3 = {
       input.name = 'hrc3Level' + number;
       input.value = String(level);
       input.checked = (String(level) === String(library.Level));
-      input.addEventListener('change', function () { if (input.checked) self.chooseLevel(choice, String(library.Name || ''), input.value); });
+      input.addEventListener('change', function () { self.say(choice, ''); self.markLevelButton(choice); });
       label.appendChild(input);
       label.appendChild(document.createTextNode(' ' + (card.getAttribute('data-hrc3-level-' + level) || level)));
       group.appendChild(label);
     });
+    button.type = 'button';
+    button.className = 'hrc3-button';
+    button.textContent = card.getAttribute('data-hrc3-change') || '';
+    button.setAttribute('aria-describedby', legend.id);
+    button.addEventListener('click', function () {
+      var chosen = choice.querySelector('input[type="radio"]:checked');
+      if (button.getAttribute('aria-disabled') === 'true' || !chosen) return;
+      self.askLevel(card, choice, libraryName, String(chosen.value));
+    });
     choice.appendChild(group);
-    choice.appendChild(status);
+    choice.appendChild(button);
+    choice.appendChild(this.makeStatus());
+    this.markLevelButton(choice);
     return choice;
   },
 
+  // / Say whether a library's button would change its level, which it would where a level other than the library's is chosen & no change
+  // / is in flight. One that would not is marked aria-disabled, & is not disabled, so the keyboard's focus stays on it once a change it
+  // / sent is answered.
+  markLevelButton: function (choice) {
+    var button = choice.querySelector('button');
+    var chosen = choice.querySelector('input[type="radio"]:checked');
+    var ready = (!!chosen && chosen.value !== choice.getAttribute('data-hrc3-level') && choice.getAttribute('data-hrc3-sending') !== '1');
+    if (button) button.setAttribute('aria-disabled', ready ? 'false' : 'true');
+  },
+
+  // / Ask the user to confirm a change of a library's level, in the settings page's dialog, saying what the change does: a higher level
+  // / encrypts what the library holds of theirs the next time they open it in Files, & a lower one keeps only what they add from then on
+  // / at the lower level. What is said is the card's, & the levels are ranked none, install, user.
+  askLevel: function (card, choice, library, level) {
+    var dialog = document.getElementById('hrc3LevelDialog');
+    var ranks = ['none', 'install', 'user'];
+    var raising = (ranks.indexOf(level) > ranks.indexOf(String(choice.getAttribute('data-hrc3-level') || '')));
+    var values = { library: library, level: card.getAttribute('data-hrc3-level-' + level) || level };
+    if (!dialog) return;
+    document.getElementById('hrc3LevelDialogMessage').textContent = this.fill(card.getAttribute('data-hrc3-change-ask') || '', values);
+    document.getElementById('hrc3LevelDialogNote').textContent = this.fill(card.getAttribute(raising ? 'data-hrc3-change-raise' : 'data-hrc3-change-lower') || '', values);
+    this.levelAsked = { choice: choice, library: library, level: level };
+    dialog.returnValue = '';
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  },
+
+  // / The level dialog closed. A change the user confirmed is sent, & anything else leaves the level chosen as they left it.
+  answerLevel: function () {
+    var dialog = document.getElementById('hrc3LevelDialog');
+    var asked = this.levelAsked;
+    this.levelAsked = null;
+    if (!dialog || !asked || dialog.returnValue !== 'confirm') return;
+    this.chooseLevel(asked.choice, asked.library, asked.level);
+  },
+
   // / Send the level chosen for a library, & say what was answered. One that was not saved puts the choice back as the library is.
+  // / Its levels cannot be chosen while it is in flight, & its button does nothing.
   chooseLevel: function (choice, library, level) {
     var self = this;
     var card = document.getElementById('hrc3LevelsCard');
     var inputs = choice.querySelectorAll('input[type="radio"]');
     inputs.forEach(function (input) { input.disabled = true; });
+    choice.setAttribute('data-hrc3-sending', '1');
+    this.markLevelButton(choice);
     this.say(choice, '');
     this.storage([['StorageAction', 'level'], ['StorageLibrary', library], ['StorageLevel', level]], function (reply) {
       var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
       var now = (outcome === 'level-set') ? String(reply.Level || level) : String(choice.getAttribute('data-hrc3-level') || '');
       inputs.forEach(function (input) { input.disabled = false; input.checked = (input.value === now); });
       choice.setAttribute('data-hrc3-level', now);
+      choice.removeAttribute('data-hrc3-sending');
+      self.markLevelButton(choice);
       if (outcome === 'signed-out' && typeof HRC3SignIn !== 'undefined') { HRC3SignIn.end('signed-out'); return; }
       if (outcome === 'level-set' && now === 'user' && card && card.getAttribute('data-hrc3-needs-recovery') === '1') outcome = 'level-set-recovery';
       self.say(choice, outcome);
@@ -376,7 +482,15 @@ var HRC3 = {
     });
     list.hidden = (rules.length === 0);
     if (empty) empty.hidden = (rules.length > 0);
-    if (smart) { smart.checked = (reply.SmartUpload === true); smart.disabled = false; }
+    // / The switch shows what the server keeps, unless the user changed it & it is being kept, as keepOnChange() keeps it.
+    if (smart) {
+      smart.disabled = false;
+      if (!smart.hrc3Keeping) smart.checked = (reply.SmartUpload === true);
+      else if (!smart.hrc3Keeping.sending && smart.hrc3Keeping.wanted === smart.hrc3Keeping.kept) {
+        smart.checked = (reply.SmartUpload === true);
+        smart.hrc3Keeping.kept = smart.hrc3Keeping.wanted = smart.checked;
+      }
+    }
   },
 
   // / Send a change to the rules, say what it answered, & draw them as the answer says they are now.
@@ -414,13 +528,19 @@ var HRC3 = {
         if (outcome === 'rule-added') { folder.value = ''; extensions.value = ''; }
       });
     });
-    smart.addEventListener('change', function () {
-      var wanted = smart.checked;
-      smart.disabled = true;
-      self.changeRules([['StorageAction', 'smart-upload'], ['StorageSmartUpload', wanted ? 'on' : 'off']], function (outcome) {
-        smart.disabled = false;
-        if (outcome !== 'smart-upload-set') smart.checked = !wanted;
-      });
+    // / From v1.1.3 the switch is kept as it changes, as keepOnChange() says, & the Storage Core's answer says which it keeps.
+    this.keepOnChange(smart, {
+      read: function () { return smart.checked; },
+      write: function (value) { smart.checked = (value === true); },
+      send: function (value, onReply) {
+        self.storage([['StorageAction', 'smart-upload'], ['StorageSmartUpload', value ? 'on' : 'off']], function (reply) {
+          var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
+          if (outcome === 'smart-upload-set' && typeof reply.SmartUpload === 'boolean') onReply(outcome, reply.SmartUpload);
+          else onReply(outcome);
+        });
+      },
+      kept: ['smart-upload-set'],
+      say: function (outcome) { self.sayOrganize(outcome); }
     });
     this.libraries(function (reply) {
       if (!reply || !Array.isArray(reply.Libraries)) return;
@@ -440,11 +560,54 @@ var HRC3 = {
     });
   },
 
+  // / Keep each of the interface, the language & the color the settings page offers as it is chosen, from v1.1.3, as keepOnChange() says.
+  // / Where the page is signed in each is kept in the account, with the Engine's appearance action, & otherwise in this tab alone, which
+  // / every page it goes to carries. A color is shown as it is chosen, & put back with the choice where it was not kept. An interface &
+  // / a language are shown on the next page, & the card's button draws this page again now. Nothing draws the page again by itself.
+  drawAppearance: function () {
+    var self = this;
+    var card = document.getElementById('hrc3AppearanceCard');
+    var form = document.getElementById('hrc3AppearanceForm');
+    var show = document.getElementById('hrc3AppearanceShow');
+    var fields = { interface: 'SignInInterface', language: 'SignInLanguage', color: 'SignInColor' };
+    var inAccount;
+    if (!card || !form) return;
+    inAccount = (card.getAttribute('data-hrc3-keeps') === 'account');
+    form.addEventListener('submit', function (event) { event.preventDefault(); });
+    form.querySelectorAll('select[data-hrc3-choice]').forEach(function (select) {
+      var choice = select.getAttribute('data-hrc3-choice');
+      var row = select.closest('.hrc3-choice-row') || form;
+      if (!Object.prototype.hasOwnProperty.call(fields, choice)) return;
+      self.keepOnChange(select, {
+        read: function () { return select.value; },
+        write: function (value) { select.value = value; },
+        send: function (value, onReply) {
+          var key = (typeof HRC3SignIn !== 'undefined' && typeof HRC3SignIn.presentable === 'function') ? HRC3SignIn.presentable() : '';
+          if (!inAccount) { onReply('appearance-tab'); return; }
+          if (!key) { onReply('signed-out'); return; }
+          HRC3SignIn.ask([['SignInAction', 'appearance'], ['SignInKey', key], [fields[choice], value]], function (reply) { onReply(reply ? String(reply.Outcome || '') : 'no-answer'); });
+        },
+        kept: ['appearance-saved', 'appearance-tab'],
+        // / An interface & a language say they show on the next page, & a color says only that it was kept, because it shows already.
+        say: function (outcome) { self.say(row, (choice !== 'color' && (outcome === 'appearance-saved' || outcome === 'appearance-tab')) ? outcome + '-next' : outcome); },
+        onChange: function (value) { if (choice === 'color') document.documentElement.setAttribute('data-color', value); },
+        onKept: function (value) {
+          self.choices[choice] = value;
+          if (choice !== 'color' && show) show.hidden = false;
+        },
+        onLost: function (value) { if (choice === 'color') document.documentElement.setAttribute('data-color', value); }
+      });
+    });
+    if (show) show.addEventListener('click', function () { self.go('settings', []); });
+  },
+
   // / Begin. options carries endpoint, tokens, choices & messages. Every button & form the page drew is bound here.
   // / An account form is caught on the document as it is submitted, before anything else hears of it, so it is only ever sent by
   // / act() & never posted as a page. footer.php starts this library before the sign in library, whose own listener comes after.
   start: function (options) {
     var self = this;
+    var levelDialog = document.getElementById('hrc3LevelDialog');
+    var levelForm = document.getElementById('hrc3LevelDialogForm');
     this.endpoint = options.endpoint || this.endpoint;
     this.tokens = options.tokens || this.tokens;
     this.choices = options.choices || this.choices;
@@ -459,6 +622,16 @@ var HRC3 = {
       event.stopImmediatePropagation();
       self.act(form);
     }, true);
+    // / The level dialog's form is checked by the browser & never sent, from v1.1.3. The button that sent it decides how it closes.
+    // / Where the browser does not say which button sent it, the dialog closes as cancel, so only Confirm ever changes a level.
+    if (levelDialog && levelForm) {
+      levelForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        levelDialog.close((event.submitter && event.submitter.value) ? event.submitter.value : 'cancel');
+      });
+      levelDialog.addEventListener('close', function () { self.answerLevel(); });
+    }
+    this.drawAppearance();
     // / The libraries are asked once the sign in library has begun, because the request carries the page's key.
     if (document.getElementById('hrc3LevelsCard')) setTimeout(function () { self.drawLevels(); }, 0);
     if (document.getElementById('hrc3OrganizeCard')) setTimeout(function () { self.drawOrganize(); }, 0);
