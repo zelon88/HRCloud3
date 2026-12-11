@@ -87,7 +87,8 @@ WHAT IS HERE.
   test_pages-cli.php                 The Page Core, from v5.0.0, against interfaces it writes: names, the contract's pages &
                                      assets, the interface, language & color ladders, inheritance from the base, exact versions,
                                      building a page, the interfaces a page offers, the provenance log, component markers & what
-                                     -v reports.
+                                     -v reports. From HRCloud3 v1.1.3, the interface, the language & the color a signed in account
+                                     keeps, on the request's rung of each ladder, & the colors an interface offers.
   test_storage-cli.php               The Storage Core, from v5.0.0, against libraries it makes:
                                      names, folders, ranges, the libraries an administrator lists & every one refused, spaces &
                                      who may write them, links that lead out of a space, nothing replaced, copies, the quota &
@@ -167,7 +168,9 @@ WHAT IS HERE.
                                      cannot be opened or written, every account described & nothing more of one, 1000 at
                                      most, --account's disable & enable ending sign ins, the newest warnings & errors read
                                      back out of logfiles it writes, links, a FIFO & a file with two names among them, & the
-                                     policy that keeps every page out of a frame of another site, beside its opener policy.
+                                     policy that keeps every page out of a frame of another site, beside its opener policy. From
+                                     HRCloud3 v1.1.3, the appearance a user's own page keeps in their account, with its key alone,
+                                     each choice it may send, & a record that cannot be read or written.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -303,7 +306,9 @@ HRCLOUD3'S OWN.
                                      from v1.1.0. From v1.1.2 it draws the Admin page for an administrator & for nobody else,
                                      reads what it shows, & has her page confirm, disable, enable & sign out an account through
                                      the loader, each with her password, & reads the policies every page is sent, & that a page
-                                     something was written before is sent neither & says so. It reads every version it checks
+                                     something was written before is sent neither & says so. From v1.1.3 a user keeps a color &
+                                     an interface in her account, every page she is signed in to is drawn with them whatever it
+                                     carries, a visitor's with none of them, & one no longer offered is passed over. It reads every version it checks
                                      from the tree, the kernel's, the Engine's & each core's among them from v1.0.1, so a release
                                      changes it only where its checks change. It installs, so it runs inside
                                      contained-install.sh, from the root of the HRCloud3 tree.
@@ -313,6 +318,75 @@ HRCLOUD3'S OWN.
 
 test_starter-cli.php needs the kit's Starter, which HRCloud3 does not carry, so it is run from the kit. Every other suite is run from
 the root of the HRCloud3 tree, as the Starter's assembly runs them.
+
+HRCLOUD3'S RUNNERS, BROWSER CHECK, PAGE VALIDATION, FAULT PLANTER & UPGRADE TEST, IN THE REPOSITORY FROM v1.1.3.
+Each is HRCloud3's own, runs from the root of the HRCloud3 tree, & says at its top what it does, what it needs & how it reports.
+None removes anything. Each writes only into the results folder it is handed, which must exist, & which each keeps apart, but for
+plant.py, which also writes each fault into the copy of the tree it is handed, & writes that file back as it was.
+
+  Tests/run-suites.sh                Runs the suites named, or every one but test_starter-cli.php, each in the runner it needs, & writes
+                                     each one's log & a line of summary.txt naming its exit status, its time & its last line.
+    sudo bash Documentation/Build/Tests/run-suites.sh <results folder> [suite ...]
+
+  Browser/browsercheck.py            The browser check. browsercheck.sh installs HRCloud3 inside Browser/contained-out.sh, which is
+  Browser/browsercheck.sh            contained-install.sh with one folder bound writable at /mnt/out, adds an administrator & a user,
+  Browser/contained-out.sh           & runs browsercheck.py, which drives every page in headless Chrome as they would: signing in &
+  Browser/shownames.php              out, settings, Files at the level the mode names, rules, the Admin page, & from v1.1.3 each
+  Browser/run-browsers.sh            setting kept as it changes & a level changed through its dialog. Every request is answered by
+                                     php-cgi as the web server account, & a request for any other site is refused. It saves each
+                                     page as it was sent, & a picture of each step, & holds what each step leaves on the disk to
+                                     what the documents say, opening every sealed name with shownames.php, which uses sodium alone.
+                                     run-browsers.sh runs it once for each mode, none, install, user, choice, compress & mark.
+                                     It needs Python 3 with Playwright, & Chrome or Chromium, named by HRC3_CHROME where it is set.
+    sudo bash Documentation/Build/Browser/run-browsers.sh <results folder> [mode ...]
+
+  Browser/validate-pages.sh          Validates every page the browser check saved with vnu, the Nu Html Checker, errors alone. It
+                                     needs Java & vnu.jar, named by HRC3_VNU where it is set.
+    bash Documentation/Build/Browser/validate-pages.sh <results folder>
+
+  Faults/plant.py                    The fault planter, which calibrates every tool above. It plants each fault a declared list names
+  Faults/v1.1.3.json                 into a copy of the tree, one at a time, runs the tool that must catch it, puts the file back as it
+  Faults/planter-check.json          was, & says KILLED only where the check the list names failed. A control, which changes only a
+                                     comment, must survive, so a planter or a runner that calls anything a failure is seen to.
+                                     v1.1.3.json declares the faults v1.1.3 was calibrated with. planter-check.json calibrates the
+                                     planter itself: each of its five faults must come out as its Why says, one for each verdict the
+                                     planter gives, & the planter must then exit 1.
+    sudo python3 -I -B Documentation/Build/Faults/plant.py <copy of the tree> Documentation/Build/Faults/v1.1.3.json <results folder> [id ...]
+
+  Upgrade/upgrade-cli.php            The upgrade test, from the release before to this one, which each release changes to begin at the
+                                     one before it. It installs the older tree, uses it as an administrator & a user would, unpacks
+                                     the newer over it as README.md says, & holds what each kept to what it should be.
+    sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Upgrade/upgrade-cli.php <v1.1.2 tree> <v1.1.3 tree>
+
+From the root of the HRCloud3 v1.1.3 tree, made from a git archive of 8509e30 with the second delivery's drop-in unpacked over it, on
+canon v5.1.0 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0, each suite by its own command, & every fault planted by
+Faults/plant.py from Faults/v1.1.3.json. The browser was Chrome for Testing 153.0.8010.12, driven by Playwright 1.63.0:
+  test_administration-cli.php        60 checks, every one passed, inside contained.sh. Its Part 10 holds the appearance action. F113-01
+                                     to F113-08, planted in it, each failed the check it names. One more, the record's lock left to the
+                                     end of its handle, cannot be seen, because PHP frees a lock with the handle that holds it as
+                                     setAccountAppearance() returns, & it is planter-check.json's P113-01.
+  test_pages-cli.php                 67 checks, every one passed, inside contained.sh. Its Part 9 holds a kept choice on the request's
+                                     rung. F113-11 to F113-14 each failed the check it names, & the control, C113-01, passed.
+  test_userkeys-cli.php              60 checks, every one passed, inside contained.sh. F113-15 failed the check it names.
+  test_hrcloud3-cli.php              271 checks, every one passed, inside contained-install.sh. Its Part 8 holds the appearance through
+                                     php-cgi. F113-10 failed the check it names.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, 2,128 checks with test_administration-cli.php's,
+  test_pages-cli.php's & test_userkeys-cli.php's. run-suites.sh gave every count again, with test_install-cli.php inside
+  contained-install.sh.
+  The browser check passed in every mode, none with 206 checks, install 212, user 240, choice 270, compress 224 & mark 206, & vnu
+  found no error in the 308 pages they saved. F113-20 to F113-28, planted in the settings page, & F113-31, in its level dialog,
+  each failed the check it names, F113-30, a block drawn inside a button, failed vnu, & the control, C113-02, passed. With both
+  headers taken out of sendFramingPolicy(), F113-32, the framing step failed in each of the six modes, & in none did anything else.
+  The upgrade test from v1.1.2, 11 checks, every one passed. F113-29 failed the check it names.
+  planter-check.json's five faults came out SURVIVED, KILLED ELSEWHERE, CAUGHT, NOT PLANTED & KILLED, as each says it must, & the
+  planter exited 1.
+  The planter's first run, on a draft of this tree, found faults in the tools themselves, each fixed before this run: the planter
+  read the suite pages as vnu's pages:<mode>, & two faults ended the browser check with an exception before the check they name
+  ran, because Playwright will not press a button marked aria-disabled. Writing planter-check.json found that the planter's
+  summary counted a fault it could not plant as planted, which is fixed too.
+  The first delivery's framing step looked for the frame by its name & a chrome-error: address. Chrome for Testing 158 gives a
+  frame it refused neither, so the step failed with the protection & without it. From the second delivery it judges what the
+  browser reports of the refusal, & every run names the browser it used.
 
 From the root of the HRCloud3 v1.1.2 tree, on canon v5.1.0 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0:
   test_administration-cli.php        50 checks, every one passed, inside contained.sh. Of seventy faults planted in what the

@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.1.2.
+ * v1.1.3.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -215,6 +215,10 @@ h2 { font-size: 1.2rem; }
 .hrc3-levels { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .hrc3-levels legend { padding: 0; margin-block-end: 0.4rem; font-weight: 600; }
 .hrc3-form .hrc3-levels label { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
+/* From v1.1.3 each choice of appearance has its own status under it, which says whether it was kept, & the button that shows a choice
+ * at once sits below them. */
+.hrc3-choice-row { display: flex; flex-direction: column; gap: 0.4rem; }
+.hrc3-appearance-show { margin-block-start: 1rem; }
 /* A notice that something needs the user, & a recovery key shown once, from v1.0.3. The key is set large & spaced, so it is copied out
  * by hand without a character mistaken for another, & breaks only between its groups. */
 .hrc3-warning { margin: 0 0 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; border-inline-start: 4px solid var(--hrc3-accent); background: var(--hrc3-card-raised); }
@@ -238,6 +242,10 @@ h2 { font-size: 1.2rem; }
 .hrc3-button:hover { background-color: var(--hrc3-accent-strong); }
 .hrc3-button:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3); }
 .hrc3-button:disabled { opacity: 0.6; cursor: progress; }
+/* From v1.1.3 a button that would do nothing yet is marked aria-disabled, & keeps the keyboard's focus, as a disabled one would not. */
+.hrc3-button[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
+.hrc3-button[aria-disabled='true']:hover { background-color: var(--hrc3-accent); }
+.hrc3-button-quiet[aria-disabled='true']:hover { background-color: var(--hrc3-card); }
 .hrc3-button-quiet { background-color: var(--hrc3-card); background-image: none; color: var(--hrc3-accent); border-color: var(--hrc3-accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .hrc3-button-quiet:hover { background-color: var(--hrc3-accent-soft); }
 .hrc3-button-small { padding: 0.22rem 0.6rem; font-size: 0.85rem; font-weight: 600; border-radius: 8px; }

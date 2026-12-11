@@ -1,0 +1,298 @@
+{
+ "Product": "HRCloud3",
+ "Release": "v1.1.3",
+ "Base": "The HRCloud3 v1.1.3 tree.",
+ "Note": "The faults v1.1.3 was calibrated with, planted by plant.py beside this file. F113-01 to F113-14 are planted in what the Engine does from v1.1.3, F113-15 where test_userkeys-cli.php, which v1.1.3 changed, must catch it, F113-20 to F113-28 in what the settings page does, F113-29 for the upgrade test, which needs HRC3_OLD_TREE to name the v1.1.2 tree, & F113-30 in a page vnu validates. F113-31 & F113-32 came with the second delivery: F113-31 in the level dialog, & F113-32 in the framing policy, whose browser check must fail with both of its headers taken out. C113-01 & C113-02 are controls, which must survive. F113-09 was taken out once it was seen to change nothing: PHP frees a record's lock with the handle that holds it, & setAccountAppearance() frees that handle as it returns, so leaving out its release cannot be seen.",
+ "Faults": [
+  {
+   "Id": "F113-01",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "preg_match('/^[A-Za-z0-9_\\-]{1,64}$/D', $choiceValue) === 1",
+   "Replace": "preg_match('/^[A-Za-z0-9_\\-.\\/]{1,64}$/D', $choiceValue) === 1",
+   "Tool": "administration",
+   "Fails": "an account keeps no choice where its record keeps none, keeps something that is no choice",
+   "Expect": "kill",
+   "Why": "A choice may hold dots & slashes, so an account keeps a path where it should keep a name."
+  },
+  {
+   "Id": "F113-02",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "else if ($fieldKind === 'choice' && appearanceChoiceIsUsable($cleanValue))",
+   "Replace": "else if ($fieldKind === 'choice')",
+   "Tool": "administration",
+   "Fails": "appearance is an action a page may send, & a choice is 1 to 64 letters",
+   "Expect": "kill",
+   "Why": "A choice a page sends is held to nothing but sanitizing, so one longer than any name is kept."
+  },
+  {
+   "Id": "F113-03",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "'account-signout', 'appearance'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);",
+   "Replace": "'account-signout'), TRUE)) list ($InputValue, $InputIsUsable) = array($cleanValue, TRUE);",
+   "Tool": "administration",
+   "Fails": "appearance is an action a page may send, & a choice is 1 to 64 letters",
+   "Expect": "kill",
+   "Why": "appearance is no action a page may send, so no appearance is ever kept."
+  },
+  {
+   "Id": "F113-04",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "$FieldWasSent = (is_string($fieldName) && isset($_POST[$fieldName]) && $_POST[$fieldName] !== '');",
+   "Replace": "$FieldWasSent = (is_string($fieldName) && isset($_POST[$fieldName]));",
+   "Tool": "administration",
+   "Fails": "a field is sent where the request holds it with anything but an empty string",
+   "Expect": "kill",
+   "Why": "An empty field counts as sent, so a page that leaves a choice empty is refused."
+  },
+  {
+   "Id": "F113-05",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "($languageWasSent && !$languageIsUsable) or ",
+   "Replace": "",
+   "Tool": "administration",
+   "Fails": "a page that sends no choice, or one that is not a choice beside one that is, is appearance-invalid",
+   "Expect": "kill",
+   "Why": "A language that is no choice, sent beside a color that is one, is passed over, & the color is kept in part."
+  },
+  {
+   "Id": "F113-06",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "      $keptAppearance = accountAppearance($lockedRecord);\n",
+   "Replace": "      $keptAppearance = array('Interface' => '', 'Language' => '', 'Color' => '');\n",
+   "Tool": "administration",
+   "Fails": "a choice the page does not send is kept as it was, & two sent at once are kept together",
+   "Expect": "kill",
+   "Why": "Keeping one choice forgets the others the account kept."
+  },
+  {
+   "Id": "F113-07",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "      $lockedRecord['Appearance'] = $keptAppearance;\n",
+   "Replace": "      $lockedRecord['Appearance'] = accountAppearance($lockedRecord);\n",
+   "Tool": "administration",
+   "Fails": "a signed in page keeps a color with its key alone",
+   "Expect": "kill",
+   "Why": "The account is written as it was, & the page is told its choice was saved."
+  },
+  {
+   "Id": "F113-08",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    if ($AppearanceOutcome === 'unavailable') warningEntry(",
+   "Replace": "    if ($AppearanceOutcome === 'never') warningEntry(",
+   "Tool": "administration",
+   "Fails": "an appearance that cannot be written is unavailable, is a warning",
+   "Expect": "kill",
+   "Why": "An account that could not be written says nothing in the log."
+  },
+  {
+   "Id": "F113-10",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "          'Appearance' => accountAppearance($accountRecord));",
+   "Replace": "          'Appearance' => array());",
+   "Tool": "hrcloud3",
+   "Fails": "every page she is signed in to is drawn with them, whatever its request carries",
+   "Expect": "kill",
+   "Why": "A signed in request names no appearance, so no page is drawn with what the account keeps."
+  },
+  {
+   "Id": "F113-11",
+   "File": "Resources/Engine/Cores/pageCore.php",
+   "Find": "in_array($savedChoices['Interface'], $pageSettings['SupportedInterfaces'], TRUE)) ? $savedChoices['Interface'] : $requestedInterface;",
+   "Replace": "in_array($savedChoices['Interface'], $pageSettings['SupportedInterfaces'], TRUE)) ? $requestedInterface : $requestedInterface;",
+   "Tool": "pages",
+   "Fails": "each choice the account keeps is drawn with, in place of the request's",
+   "Expect": "kill",
+   "Why": "The interface an account keeps is passed over for the request's."
+  },
+  {
+   "Id": "F113-12",
+   "File": "Resources/Engine/Cores/pageCore.php",
+   "Find": "$savedChoices['Language'] !== '' && isset($pageSettings['SupportedLanguages'][$savedChoices['Language']])",
+   "Replace": "$savedChoices['Language'] !== ''",
+   "Tool": "pages",
+   "Fails": "a kept choice that is not offered is passed over without a word, & the request's is used",
+   "Expect": "kill",
+   "Why": "A language the account keeps is asked for where it is not offered, so the default is drawn in place of the request's."
+  },
+  {
+   "Id": "F113-13",
+   "File": "Resources/Engine/Cores/pageCore.php",
+   "Find": "  if (count($OfferedColors) === 0) $OfferedColors = (array)($interfaceRecord['Colors'] ?? array());\n",
+   "Replace": "",
+   "Tool": "pages",
+   "Fails": "& every one the interface offers where the list names none of them",
+   "Expect": "kill",
+   "Why": "Where the administrator names no color an interface offers, none is offered, though a page is drawn in one."
+  },
+  {
+   "Id": "F113-14",
+   "File": "Resources/Engine/Cores/pageCore.php",
+   "Find": "if (interfaceNameIsUsable($keptAppearance['Interface'] ?? '')) $SavedChoices['Interface']",
+   "Replace": "if (is_string($keptAppearance['Interface'] ?? NULL)) $SavedChoices['Interface']",
+   "Tool": "pages",
+   "Fails": "a kept choice that could name no interface, language or color is no choice",
+   "Expect": "kill",
+   "Why": "An interface an account keeps is not held to what may name one."
+  },
+  {
+   "Id": "F113-15",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "in_array($configuredPolicy, array('offered', 'required', 'forbidden'), TRUE)",
+   "Replace": "in_array($configuredPolicy, array('offered', 'forbidden'), TRUE)",
+   "Tool": "userkeys",
+   "Fails": "--Recovery Keys-- is read as offered, required or forbidden, & anything else is offered",
+   "Expect": "kill",
+   "Why": "An administrator who requires recovery keys is read as offering them, so a user seals what a reset would lose before they have one."
+  },
+  {
+   "Id": "F113-20",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "        if (state.wanted !== state.kept) send(state.wanted);",
+   "Replace": "        if (false) send(state.wanted);",
+   "Tool": "browser:none",
+   "Fails": "choosing red, green & purple at once sends red, & purple once red is answered",
+   "Expect": "kill",
+   "Why": "A choice made while another is being kept is never sent, so the first wins & the latest is lost."
+  },
+  {
+   "Id": "F113-21",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "        options.write(state.kept);\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "a color the server never kept goes back to the one it keeps",
+   "Expect": "kill",
+   "Why": "A choice the server did not keep is left showing, as though it were kept."
+  },
+  {
+   "Id": "F113-22",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "        onChange: function (value) { if (choice === 'color') document.documentElement.setAttribute('data-color', value); },",
+   "Replace": "        onChange: function (value) { },",
+   "Tool": "browser:none",
+   "Fails": "choosing dark shows it at once",
+   "Expect": "kill",
+   "Why": "A color is kept but not shown until a page is drawn again."
+  },
+  {
+   "Id": "F113-23",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "      input.addEventListener('change', function () { self.say(choice, ''); self.markLevelButton(choice); });",
+   "Replace": "      input.addEventListener('change', function () { self.chooseLevel(choice, libraryName, input.value); });",
+   "Tool": "browser:choice",
+   "Fails": "Cancel & Escape send nothing",
+   "Expect": "kill",
+   "Why": "Choosing a level changes it at once, as before v1.1.3, so an arrow key changes how a library keeps her files."
+  },
+  {
+   "Id": "F113-24",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "    if (!dialog || !asked || dialog.returnValue !== 'confirm') return;",
+   "Replace": "    if (!dialog || !asked) return;",
+   "Tool": "browser:choice",
+   "Fails": "Cancel & Escape send nothing",
+   "Expect": "kill",
+   "Why": "Cancelling the dialog changes the level all the same."
+  },
+  {
+   "Id": "F113-25",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "    if (button) button.setAttribute('aria-disabled', ready ? 'false' : 'true');",
+   "Replace": "    if (button) { button.setAttribute('aria-disabled', ready ? 'false' : 'true'); button.disabled = !ready; }",
+   "Tool": "browser:choice",
+   "Fails": "the keyboard's focus is on the button once the dialog closes, & stays there",
+   "Expect": "kill",
+   "Why": "The button is disabled once its change is answered, which takes the keyboard's focus away."
+  },
+  {
+   "Id": "F113-26",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "    var raising = (ranks.indexOf(level) > ranks.indexOf(",
+   "Replace": "    var raising = (ranks.indexOf(level) < ranks.indexOf(",
+   "Tool": "browser:choice",
+   "Fails": "choosing install sends nothing, & the dialog asks",
+   "Expect": "kill",
+   "Why": "The dialog says a raise does what a lowering does."
+  },
+  {
+   "Id": "F113-27",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "      kept: ['smart-upload-set'],",
+   "Replace": "      kept: ['smart-upload-saved'],",
+   "Tool": "browser:none",
+   "Fails": "organizing uploads is turned on",
+   "Expect": "kill",
+   "Why": "The switch that organizes uploads goes back to off though the server kept it on."
+  },
+  {
+   "Id": "F113-28",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "      kept: ['compression-set'],",
+   "Replace": "      kept: ['compression-saved'],",
+   "Tool": "browser:compress",
+   "Fails": "turning it on says",
+   "Expect": "kill",
+   "Why": "The switch that compresses what she adds goes back to off though the server kept it on."
+  },
+  {
+   "Id": "F113-29",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "          'Appearance' => accountAppearance($accountRecord));",
+   "Replace": "          'Appearance' => array());",
+   "Tool": "upgrade",
+   "Fails": "once she keeps green, every page she is signed in to is green whatever it carries",
+   "Expect": "kill",
+   "Why": "An installation upgraded from v1.1.2 keeps a choice, & draws no page with it."
+  },
+  {
+   "Id": "F113-30",
+   "File": "UI/Default/settingsGui.php",
+   "Find": "id='hrc3AppearanceShow' hidden><?php echo htmlspecialchars($TextShowNow, ENT_QUOTES, 'UTF-8'); ?></button>",
+   "Replace": "id='hrc3AppearanceShow' hidden><div><?php echo htmlspecialchars($TextShowNow, ENT_QUOTES, 'UTF-8'); ?></div></button>",
+   "Tool": "pages:none",
+   "Fails": "not allowed as child of element “button”",
+   "Expect": "kill",
+   "Why": "The settings page draws a block inside a button, which HTML does not allow, & no check of the browser's sees."
+  },
+  {
+   "Id": "F113-31",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "levelDialog.close((event.submitter && event.submitter.value) ? event.submitter.value : 'cancel');",
+   "Replace": "levelDialog.close((event.submitter && event.submitter.value) ? event.submitter.value : 'confirm');",
+   "Tool": "browser:choice",
+   "Fails": "a submit whose button the browser does not name closes the dialog as cancel, & sends nothing",
+   "Expect": "kill",
+   "Why": "A submit whose button the browser does not name confirms the change, so in a browser without SubmitEvent.submitter, such as Chromium before 81, Cancel changes her level."
+  },
+  {
+   "Id": "F113-32",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    header('Content-Security-Policy: frame-ancestors \\'self\\'');\n    header('X-Frame-Options: SAMEORIGIN');\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "a page of another site that holds the sign in page in a frame is refused it",
+   "Expect": "kill",
+   "Why": "sendFramingPolicy() sends neither header, so a page of another site may hold any page in a frame, as GHSA-m3wr-pvgw-v8p9 describes."
+  },
+  {
+   "Id": "C113-01",
+   "File": "Resources/Engine/Cores/pageCore.php",
+   "Find": "// / A function to read the interface, the language & the color the signed in user's account keeps for their pages, from HRCloud3 v1.1.3.",
+   "Replace": "// / A function to read the interface, the language & the color the signed in user's account keeps, from HRCloud3 v1.1.3.",
+   "Tool": "pages",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. A comment changes nothing a suite can see, so the suite passes, & the planter says it survived."
+  },
+  {
+   "Id": "C113-02",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": "  // / Make a status that says what a setting's save answered, which a screen reader reads out as it changes.",
+   "Replace": "  // / Make a status that says what a save answered.",
+   "Tool": "browser:none",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. A comment changes nothing the browser check can see, so it passes, & the planter says it survived."
+  }
+ ]
+}

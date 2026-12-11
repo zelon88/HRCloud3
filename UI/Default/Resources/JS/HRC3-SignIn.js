@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.3.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js, with its names changed & its endpoint & window.name prefix handed in by the
 // / page rather than written here. Saving how long files are kept moved to HRC3-Functions.js, with the rest of the settings page.
@@ -24,6 +24,8 @@
 // / From v1.1.0 a form whose account must agree to this server's terms of service & privacy policy shows what engineGui.php drew for
 // / it, with the hash the Engine answered, & keeps the password typed into it, so ticking the box & sending it again is all that is left.
 // / A box that is not ticked is never sent.
+// / From v1.1.3 a page it goes to carries the interface, the language & the color in use, as HRC3-Functions.js carries them, where it
+// / is not told which, because a visitor's settings page keeps them in the tab without drawing a page again.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -226,10 +228,14 @@ var HRC3SignIn = {
     }, true);
   },
 
-  // / Go to a page by posting to it, carrying the session, the key & any fields given.
+  // / Go to a page by posting to it, carrying the session, the key & any fields given. From v1.1.3 it carries the interface, the language &
+  // / the color HRC3-Functions.js has in use as well, each the fields given do not name, so a choice made in this tab follows it. What is
+  // / posted is read before what an address names.
   go: function (address, fields) {
     var form = document.createElement('form');
     var all = [['Token1', this.tokens.Token1 || ''], ['Token2', this.tokens.Token2 || '']].concat(fields || []);
+    var named = all.map(function (field) { return field[0]; });
+    if (typeof HRC3 !== 'undefined' && HRC3.choices) ['interface', 'language', 'color'].forEach(function (name) { if (named.indexOf(name) < 0 && HRC3.choices[name]) all.push([name, String(HRC3.choices[name])]); });
     form.method = 'post';
     form.action = address || this.endpoint;
     form.style.display = 'none';

@@ -11,11 +11,11 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.1.
+// / v1.1.3.
 // / The settings page: the signed in user's account, & the interface, language & color they see.
 // / The Engine's file lifetime is not offered, because HRCloud3 keeps a user's files until the user deletes them.
 // / Each account form names the Engine's action in data-hrc3-action, & HRC3-Functions.js sends it with the page's key & says what the
-// / Engine answered in the form's status. The appearance form is an ordinary form, which posts back to this page with the choices.
+// / Engine answered in the form's status. Until v1.1.3 the appearance form was an ordinary form, which posted back to this page.
 // / A form an administrator turned off is not drawn, & neither is one this server cannot carry out, as changing an address without email.
 // / A user's own encryption key has a card of its own, from v1.0.3, drawn where they have a key or a library here is at the user level.
 // / It makes a recovery key, which the Engine hands back once & HRC3-Functions.js shows in the box below the form, & unlocks the keys a
@@ -31,6 +31,10 @@
 // / & draws each rule in the words this page hands it. Its form is never sent, & names about:blank as where it would go.
 // / From v1.1.1 the card that lets the user choose how each library keeps their files draws a switch, too, for each library that offers
 // / to compress what they add, in the words this page hands it, & says what choosing a level does only where a library offers one.
+// / From v1.1.3 every setting that asks for no password & builds nothing is kept as it is changed, & says so in a status of its own, as
+// / HRC3-Functions.js keeps it. The appearance card's choices are kept in a signed in user's account, & in the tab otherwise, & its
+// / form is never sent. A library's level is changed with a button of its own, once the user confirms the change in the dialog drawn
+// / below the card, which says what the change does to the files the library holds.
 // / It reads $PageData, $PageChoices, $InterfaceToUse, $LanguageToUse, $ColorToUse, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -115,12 +119,24 @@ $settingsOrganizeText = array('kinds' => $TextRuleKinds, 'extensionsWhat' => $Te
         <p class='hrc3-note'><?php echo htmlspecialchars($TextNoEmail, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php } ?>
       </section>
-      <section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='<?php echo ($settingsPolicy === 'required' && !$settingsRecovery) ? '1' : '0'; ?>'<?php foreach ((array)$TextLevelNames as $settingsLevel => $settingsName) { ?> data-hrc3-level-<?php echo htmlspecialchars((string)$settingsLevel, ENT_QUOTES, 'UTF-8'); ?>='<?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?>'<?php } ?> data-hrc3-compress='<?php echo htmlspecialchars($TextCompress, ENT_QUOTES, 'UTF-8'); ?>' data-hrc3-compress-note='<?php echo htmlspecialchars($TextCompressNote, ENT_QUOTES, 'UTF-8'); ?>' hidden>
+      <section class='hrc3-card' id='hrc3LevelsCard' aria-labelledby='hrc3LevelsHeading' data-hrc3-needs-recovery='<?php echo ($settingsPolicy === 'required' && !$settingsRecovery) ? '1' : '0'; ?>'<?php foreach ((array)$TextLevelNames as $settingsLevel => $settingsName) { ?> data-hrc3-level-<?php echo htmlspecialchars((string)$settingsLevel, ENT_QUOTES, 'UTF-8'); ?>='<?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?>'<?php } ?> data-hrc3-compress='<?php echo htmlspecialchars($TextCompress, ENT_QUOTES, 'UTF-8'); ?>' data-hrc3-compress-note='<?php echo htmlspecialchars($TextCompressNote, ENT_QUOTES, 'UTF-8'); ?>'
+          data-hrc3-change='<?php echo htmlspecialchars($TextLevelChange, ENT_QUOTES, 'UTF-8'); ?>' data-hrc3-change-ask='<?php echo htmlspecialchars($TextLevelAsk, ENT_QUOTES, 'UTF-8'); ?>'
+          data-hrc3-change-raise='<?php echo htmlspecialchars($TextLevelRaise, ENT_QUOTES, 'UTF-8'); ?>' data-hrc3-change-lower='<?php echo htmlspecialchars($TextLevelLower, ENT_QUOTES, 'UTF-8'); ?>' hidden>
         <h2 id='hrc3LevelsHeading'><?php echo htmlspecialchars($TextLevelsHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
         <p class='hrc3-note'><?php echo htmlspecialchars($TextLevelsNote, ENT_QUOTES, 'UTF-8'); ?></p>
         <p class='hrc3-note' id='hrc3LevelsMore' hidden><?php echo htmlspecialchars($TextLevelsMore, ENT_QUOTES, 'UTF-8'); ?></p>
         <div id='hrc3Levels'></div>
       </section>
+      <dialog class='hrc3-dialog' id='hrc3LevelDialog' aria-labelledby='hrc3LevelDialogMessage' aria-describedby='hrc3LevelDialogNote'>
+        <form class='hrc3-form' id='hrc3LevelDialogForm' action='about:blank'>
+          <p id='hrc3LevelDialogMessage'></p>
+          <p class='hrc3-note' id='hrc3LevelDialogNote'></p>
+          <div class='hrc3-dialog-buttons'>
+            <button type='submit' class='hrc3-button' value='confirm'><?php echo htmlspecialchars($TextLevelChange, ENT_QUOTES, 'UTF-8'); ?></button>
+            <button type='submit' class='hrc3-button hrc3-button-quiet' value='cancel' formnovalidate><?php echo htmlspecialchars($TextCancel, ENT_QUOTES, 'UTF-8'); ?></button>
+          </div>
+        </form>
+      </dialog>
       <?php if ($settingsOrganize) { ?>
       <section class='hrc3-card' id='hrc3OrganizeCard' aria-labelledby='hrc3OrganizeHeading'>
         <h2 id='hrc3OrganizeHeading'><?php echo htmlspecialchars($TextOrganizeHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
@@ -191,47 +207,48 @@ $settingsOrganizeText = array('kinds' => $TextRuleKinds, 'extensionsWhat' => $Te
       <?php } ?>
       <?php } ?>
       <?php if ($settingsHasChoices) { ?>
-      <section class='hrc3-card' aria-labelledby='hrc3AppearanceHeading'>
+      <section class='hrc3-card' id='hrc3AppearanceCard' aria-labelledby='hrc3AppearanceHeading' data-hrc3-keeps='<?php echo $settingsSignedIn ? 'account' : 'tab'; ?>'>
         <h2 id='hrc3AppearanceHeading'><?php echo htmlspecialchars($TextAppearanceHeading, ENT_QUOTES, 'UTF-8'); ?></h2>
-        <form class='hrc3-form' action='cloudCore.php' method='post'>
-          <input type='hidden' name='page' value='settings'>
-          <input type='hidden' name='Token1' value='<?php echo htmlspecialchars((string)($PageData['Tokens']['Token1'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>'>
-          <input type='hidden' name='Token2' value='<?php echo htmlspecialchars((string)($PageData['Tokens']['Token2'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>'>
+        <p class='hrc3-note'><?php echo htmlspecialchars(($settingsSignedIn ? $TextAppearanceKept : $TextAppearanceTab.(!empty($settingsState['Enabled']) ? ' '.$TextAppearanceSignIn : '')), ENT_QUOTES, 'UTF-8'); ?></p>
+        <form class='hrc3-form' id='hrc3AppearanceForm' action='about:blank'>
           <?php if (count((array)($PageChoices['Interfaces'] ?? array())) > 1) { ?>
-          <label><?php echo htmlspecialchars($TextInterface, ENT_QUOTES, 'UTF-8'); ?>
-            <select name='interface'>
-              <?php foreach ((array)$PageChoices['Interfaces'] as $settingsChoice) { ?>
-              <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $InterfaceToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?></option>
-              <?php } ?>
-            </select>
-          </label>
-          <?php } else { ?>
-          <input type='hidden' name='interface' value='<?php echo htmlspecialchars((string)$InterfaceToUse, ENT_QUOTES, 'UTF-8'); ?>'>
+          <div class='hrc3-choice-row'>
+            <label><?php echo htmlspecialchars($TextInterface, ENT_QUOTES, 'UTF-8'); ?>
+              <select data-hrc3-choice='interface'>
+                <?php foreach ((array)$PageChoices['Interfaces'] as $settingsChoice) { ?>
+                <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $InterfaceToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php } ?>
+              </select>
+            </label>
+            <p class='hrc3-status' role='status' aria-live='polite' data-hrc3-status hidden></p>
+          </div>
           <?php } ?>
           <?php if (count((array)($PageChoices['Languages'] ?? array())) > 1) { ?>
-          <label><?php echo htmlspecialchars($TextLanguage, ENT_QUOTES, 'UTF-8'); ?>
-            <select name='language'>
-              <?php foreach ((array)$PageChoices['Languages'] as $settingsChoice => $settingsName) { ?>
-              <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>' lang='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $LanguageToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?></option>
-              <?php } ?>
-            </select>
-          </label>
-          <?php } else { ?>
-          <input type='hidden' name='language' value='<?php echo htmlspecialchars((string)$LanguageToUse, ENT_QUOTES, 'UTF-8'); ?>'>
+          <div class='hrc3-choice-row'>
+            <label><?php echo htmlspecialchars($TextLanguage, ENT_QUOTES, 'UTF-8'); ?>
+              <select data-hrc3-choice='language'>
+                <?php foreach ((array)$PageChoices['Languages'] as $settingsChoice => $settingsName) { ?>
+                <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>' lang='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $LanguageToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)$settingsName, ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php } ?>
+              </select>
+            </label>
+            <p class='hrc3-status' role='status' aria-live='polite' data-hrc3-status hidden></p>
+          </div>
           <?php } ?>
           <?php if (count((array)($PageChoices['Colors'] ?? array())) > 1) { ?>
-          <label><?php echo htmlspecialchars($TextColor, ENT_QUOTES, 'UTF-8'); ?>
-            <select name='color'>
-              <?php foreach ((array)$PageChoices['Colors'] as $settingsChoice) { ?>
-              <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $ColorToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)($TextColorNames[$settingsChoice] ?? $settingsChoice), ENT_QUOTES, 'UTF-8'); ?></option>
-              <?php } ?>
-            </select>
-          </label>
-          <?php } else { ?>
-          <input type='hidden' name='color' value='<?php echo htmlspecialchars((string)$ColorToUse, ENT_QUOTES, 'UTF-8'); ?>'>
+          <div class='hrc3-choice-row'>
+            <label><?php echo htmlspecialchars($TextColor, ENT_QUOTES, 'UTF-8'); ?>
+              <select data-hrc3-choice='color'>
+                <?php foreach ((array)$PageChoices['Colors'] as $settingsChoice) { ?>
+                <option value='<?php echo htmlspecialchars((string)$settingsChoice, ENT_QUOTES, 'UTF-8'); ?>'<?php echo ($settingsChoice === $ColorToUse) ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)($TextColorNames[$settingsChoice] ?? $settingsChoice), ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php } ?>
+              </select>
+            </label>
+            <p class='hrc3-status' role='status' aria-live='polite' data-hrc3-status hidden></p>
+          </div>
           <?php } ?>
-          <button type='submit' class='hrc3-button'><?php echo htmlspecialchars($TextSave, ENT_QUOTES, 'UTF-8'); ?></button>
         </form>
+        <button type='button' class='hrc3-button hrc3-button-quiet hrc3-appearance-show' id='hrc3AppearanceShow' hidden><?php echo htmlspecialchars($TextShowNow, ENT_QUOTES, 'UTF-8'); ?></button>
       </section>
       <?php } ?>
     </main>
