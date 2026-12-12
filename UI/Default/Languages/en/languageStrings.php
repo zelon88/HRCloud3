@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.3.
+// / v1.1.4.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,13 +37,13 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.1.3';
+$LanguageVersion = 'v1.1.4';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
 // / What each page is called, in the title of the window.
-$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'apps' => 'Apps', 'files' => 'Files', 'settings' => 'Settings', 'admin' => 'Admin');
+$TextPageTitles = array('engine' => 'Sign in', 'home' => 'Home', 'apps' => 'Apps', 'files' => 'Files', 'settings' => 'Settings', 'admin' => 'Admin', 'app' => 'App');
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -61,9 +61,19 @@ $TextSignedInAs = 'Signed in as';
 
 // / -----------------------------------------------------------------------------------
 // / The Apps page, which is the App Launcher, from v1.1.0. It was the home page until then.
+// / From v1.1.4 each app is a tile, & the page says so where no app can be opened, which its administrator's log says why.
 $TextLauncherHeading = 'Apps';
-$TextNoApps = 'No apps are installed yet.';
-$TextAppsNote = 'Each app installed on this server will be a tile here.';
+$TextNoApps = 'No app can be opened right now.';
+$TextAppsNote = 'This server\'s administrator can see why in its log.';
+$TextAppsLabel = 'Your apps';
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / The page that frames one app, from v1.1.4. The app draws everything inside its frame itself.
+$TextAppMissing = 'That app is not here.';
+$TextAppMissingNote = 'It may have been removed, or this server may not offer it.';
+$TextAppNotFramed = 'This app could not be opened safely, so it was not opened.';
+$TextBackToApps = 'Back to Apps';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -234,6 +244,7 @@ $TextFileOutcomes = array(
   'rule-added' => 'The rule was added.',
   'rule-removed' => 'The rule was removed.',
   'smart-upload-set' => 'Saved.',
+  'written' => 'Saved.',
   'no-rules' => 'You have no rules yet. Add them in Settings, under Organize your files.',
   'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------

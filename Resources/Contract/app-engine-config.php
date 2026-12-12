@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v1.1.2.
+// / v1.1.4.
 // / HRCloud3's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -121,11 +121,19 @@ $EngineSettingDefaults = array(
 // / read, never required & never enumerated, however it got there. HRCloud3 accepts none yet.
 $EngineAcceptedPipelines = array();
 
+// / The apps this application accepts & the exact version each must report, from v1.1.4.
+// / This is an allowlist too. A folder under Resources/Apps that is not named here is never read, however it got there. Each is a
+// / folder of files a browser runs, which the Engine's App Core serves into a sandboxed frame of the app page, & an app's manifest says
+// / what it may ask that page for. Notes is HRCloud3's first. See Documentation/ABOUT_APPS.txt.
+$EngineAcceptedApps = array(
+  'Notes' => 'v1.0.0');
+
 // / The pages HRCloud3 draws through the Engine's Page Core, each as the components it is drawn from, in order.
 // / Every interface in UI carries these, or takes them from Default, which every other inherits from & falls back to.
 // / engine is the page the Engine names, such as signing in, home is the welcome & HRAI, from v1.1.0, apps is the App Launcher, which
 // / was home until v1.1.0, files is the user's libraries, from v1.0.0, & settings is the user's own. admin is an administrator's, from
-// / v1.1.2, which cloudCore.php offers to an administrator alone.
+// / v1.1.2, which cloudCore.php offers to an administrator alone. app is the page that frames one app, from v1.1.4, which the App
+// / Launcher opens, & which gives the app all of the page below the taskbar.
 // / See Documentation/ABOUT_PAGES.txt & Documentation/CREATING_INTERFACES.txt.
 $EnginePages = array(
   'engine' => array('header.php', 'engineGui.php', 'footer.php'),
@@ -133,7 +141,8 @@ $EnginePages = array(
   'apps' => array('header.php', 'taskbar.php', 'launcherGui.php', 'footer.php'),
   'files' => array('header.php', 'taskbar.php', 'filesGui.php', 'footer.php'),
   'settings' => array('header.php', 'taskbar.php', 'settingsGui.php', 'footer.php'),
-  'admin' => array('header.php', 'taskbar.php', 'adminGui.php', 'footer.php'));
+  'admin' => array('header.php', 'taskbar.php', 'adminGui.php', 'footer.php'),
+  'app' => array('header.php', 'taskbar.php', 'appGui.php', 'footer.php'));
 
 // / The files a page links, by the name a page reads each address under, & where each is inside an interface.
 // / An address names the interface the file was found in, so a browser's error in one names its interface.
@@ -145,6 +154,7 @@ $EngineInterfaceAssets = array(
   'Files' => 'Resources/JS/HRC3-Files.js',
   'Home' => 'Resources/JS/HRC3-Home.js',
   'Admin' => 'Resources/JS/HRC3-Admin.js',
+  'Apps' => 'Resources/JS/HRC3-Apps.js',
   'Icon' => 'Resources/Image/favicon.svg');
 
 // / The folder of the application whose static files a browser fetches, & the types those are.

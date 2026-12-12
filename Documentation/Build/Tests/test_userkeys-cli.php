@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.0ur, as HRCloud3 v1.1.3 carries it. The unit suite of the encryption keys the Authentication Core keeps for
+// HRProprietary Engine v5.1.4ur, as HRCloud3 v1.1.4 carries it. The unit suite of the encryption keys the Authentication Core keeps for
 // each user, from v5.1.0, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_ENCRYPTION.txt say they have. From v5.1.0 it holds the
 // core to what --Recovery Keys-- says, as TestRecoveryKeys stands in for it: offered, required, forbidden & a value that is none of the
 // three. From v5.1.0 it holds the core to the terms of service & the privacy policy an administrator may ask a user to agree to, as TestTermsFile, TestPrivacyFile,
@@ -706,6 +706,48 @@ check('an agreement is sixty four lowest case hexadecimal digits & nothing else'
 $_POST = array();
 $TestRequireAgreement = FALSE;
 $TestTermsFile = $TestPrivacyFile = '';
+
+// Part 11. An administrator disabling an account, & enabling it again, ends every sign in it had, from v5.1.1, as -h says --account
+// --disable does. Both move the account's Generation on, as a new password does, so a key held before either revives nothing.
+liftFunctions($tree.'/Resources/Engine/Managers/authenticationManager.php', array('changeAccountByAdministrator'), array());
+list ($TestRequireAgreement, $TestTermsFile, $TestPrivacyFile) = array(FALSE, '', '');
+makeAccount('victor', 'victor password one');
+list ($victorOutcome, $victorKey) = signIn('victor', 'victor password one');
+$liveBefore = presentSignInKey($victorKey)[0];
+$generationBefore = (int)(accountByUsername('victor')[1]['Generation'] ?? 1);
+list ($victorDisabled) = changeAccountByAdministrator('victor', 'disable');
+$liveWhileDisabled = presentSignInKey($victorKey)[0];
+list ($victorEnabled) = changeAccountByAdministrator('victor', 'enable');
+$liveAfterEnable = presentSignInKey($victorKey)[0];
+$victorRecord = accountByUsername('victor')[1];
+check('disabling an account & enabling it again ends every sign in it had, & moves its Generation on once for each',
+  $liveBefore === TRUE && $victorDisabled === TRUE && $liveWhileDisabled === FALSE && $victorEnabled === TRUE && $liveAfterEnable === FALSE
+  && (int)($victorRecord['Generation'] ?? 0) === $generationBefore + 2 && empty($victorRecord['Disabled']),
+  json_encode(array($victorOutcome, $liveBefore, $victorDisabled, $liveWhileDisabled, $victorEnabled, $liveAfterEnable, $generationBefore, $victorRecord['Generation'] ?? NULL)));
+list ($againOutcome, $againKey) = signIn('victor', 'victor password one');
+check('an account enabled again signs in anew', presentSignInKey($againKey)[0] === TRUE, (string)$againOutcome);
+
+// Part 12. Every page is kept out of a frame of a page of another site, from v5.1.1, beside its opener policy. Both functions are lifted
+// into Frame, where a stand-in for header() notes every header sent, & one for headers_sent() says whether something was written.
+liftFunctionsInto('Frame', $authenticationCoreFile, array('sendFramingPolicy', 'sendOpenerPolicy'), array());
+standInFor('Frame', array('header', 'headers_sent'));
+list ($sentHeaders, $somethingWritten) = array(array(), FALSE);
+setHooks(array('header' => function ($arguments) { $GLOBALS['sentHeaders'][] = (string)$arguments[0]; return array('answer', NULL); },
+  'headers_sent' => function () { return array('answer', $GLOBALS['somethingWritten']); }));
+$framingSent = Frame\sendFramingPolicy();
+$openerSent = Frame\sendOpenerPolicy();
+check('a page is sent Content-Security-Policy frame-ancestors \'self\' & X-Frame-Options SAMEORIGIN, & then its opener policy, & nothing more',
+  $framingSent === TRUE && $openerSent === TRUE && $sentHeaders === array('Content-Security-Policy: frame-ancestors \'self\'', 'X-Frame-Options: SAMEORIGIN', 'Cross-Origin-Opener-Policy: same-origin'),
+  json_encode($sentHeaders));
+list ($sentHeaders, $somethingWritten) = array(array(), TRUE);
+$framingSent = Frame\sendFramingPolicy();
+$openerSent = Frame\sendOpenerPolicy();
+check('where something was written before the headers, neither policy is sent, & each returns FALSE', $framingSent === FALSE && $openerSent === FALSE && $sentHeaders === array(),
+  json_encode($sentHeaders));
+setHooks(array());
+check('every request the core judges is sent the framing policy right after its opener policy, & is warned of where it could not be',
+  preg_match('/if \(!sendOpenerPolicy\(\)\) warningEntry\([^\n]*\);\n\s*if \(!sendFramingPolicy\(\)\) warningEntry\(\'This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers\. A page of another site could hold it in a frame\.\'\);\n/',
+  (string)file_get_contents($authenticationCoreFile)) === 1);
 
 check('nothing was ever logged as an error but the one record of keys this suite damaged on purpose, & the one it kept from being written',
   count(preg_grep('/^ERROR!!! (?!43004|43003, The encryption keys of gina could not be written)/', $TestLog)) === 0, implode("\n", $TestLog));

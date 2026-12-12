@@ -5374,8 +5374,8 @@ ERROR DESCRIPTION
   The update target supplied is neither a recognized keyword nor a valid version number.
   Three targets are accepted & nothing else is.
   'latest' installs the newest tagged release.
-  'edge' installs the current state of the master branch, which is not a release & carries
-  whatever version stamp master happens to hold.
+  'edge' installs the current state of the default branch, which is not a release & carries
+  whatever version stamp that branch happens to hold.
   A version of the form v3.6.8 installs exactly that tag.
   The version pattern is strict. Three numbers separated by dots, with an optional leading v.
   A partial version such as v3.6 is refused, because it names a series rather than a release.
@@ -9231,9 +9231,11 @@ WARNINGS ABOUT ACCOUNTS
       the web server account. A full disk refuses it too.
     WARNING!!! The appearance <USERNAME> chose could not be saved, because their account could not be written.
       From HRCloud3 v1.1.3. A signed in user's page kept the interface, the language or the color they chose in their account, &
-      their account could not be read or changed. Their page says it could not be done right now, & puts the choice back as their
-      account keeps it, & their pages are drawn as before. Run -fp as root, which gives Accounts to the web server account. A full
-      disk refuses it too.
+      their account could not be read or changed. Their page says it could not be done right now, & puts the choice back. Where the
+      account could not be opened, locked or read, it is left as it was, & their pages are drawn as before. Run -fp as root, which
+      gives Accounts to the web server account. A full disk refuses it too, & can end the write part way. The Engine empties an
+      account's record before it writes it, so a write ended part way leaves a record the Engine cannot read, & nobody can sign in
+      to the account until its record is put back, such as from a backup.
     WARNING!!! The password of <USERNAME> could not be changed, because their account could not be written.
       From v5.0.0. A signed in user gave the password they have & a new one, & their account could not be changed. They are
       told it could not be done right now, & the password they had still signs in. Run -fp as root, which gives Accounts to the
@@ -9255,7 +9257,7 @@ WARNINGS ABOUT ACCOUNTS
       tab with a key of its own nor hold a tab & read its key. Something was printed before the Engine judged the request,
       which is usually a PHP notice shown because display_errors is on. Turn display_errors off, & put right what it printed.
     WARNING!!! This page was sent without a policy that keeps it out of a frame of another site, because something was written before its headers. A page of another site could hold it in a frame.
-      From HRCloud3 v1.1.2. While accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' &
+      From v5.1.1. While accounts are on, every response carries Content-Security-Policy frame-ancestors 'self' &
       X-Frame-Options SAMEORIGIN, so only a page of this site may hold one of its pages in a frame. It is written just after
       the warning above, for the same reason, & is put right the same way.
   The Authentication Core raises these about a user's own encryption keys, from v5.1.0. ABOUT_AUTHENTICATION.txt says how they are kept.
@@ -10408,6 +10410,11 @@ WARNINGS ABOUT LIBRARIES
       The upload was whole & could not be given its name, though nothing had the name. The disk may keep no second name for a file
       & refused a rename too, or something mounted inside the library stands between the two. The upload is taken away & the
       user is told it did not finish.
+    WARNING!!! A file written to the library <LIBRARY> could not be put in place of the file it was written over from <PATH>.
+      From HRCloud3 v1.1.4. A write over a file that is there was whole in the space's incoming folder, & the file it was written over
+      was still there, & the rename that puts one in place of the other was refused. Something mounted inside the library may stand
+      between the two. What was written is taken away, the file it would have replaced is as it was, & the page is told it did not
+      finish. Documentation/ABOUT_APPS.txt says how an app writes.
     WARNING!!! A file could not be sent, because something was written before its headers.
       A download must be the first & only thing a request writes. Something the application or a PHP setting wrote came first, so
       nothing was sent & the browser is answered in JSON instead. It is a fault in the application or in PHP's configuration.
@@ -10685,6 +10692,9 @@ WARNINGS ABOUT ENCRYPTION
     WARNING!!! An upload to the library <LIBRARY> could not be encrypted into <PATH>, so it was not kept.
       The upload arrived whole & could not be encrypted into the space's incoming folder, usually because the disk is full or the
       web server account cannot write the folder. Nothing was kept, & the user is told the upload did not finish.
+    WARNING!!! A file written to the library <LIBRARY> could not be encrypted into <PATH>, so it was not written.
+      From HRCloud3 v1.1.4. The same as the warning above, for a write over a file that is there. The file it would have replaced is as
+      it was, & the page is told it did not finish.
     WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it could not be read.
     WARNING!!! The file <PATH> needs the data key <KEY>, which is not the one in Secrets, so it was not copied.
       The file's library records a key that is not the data key here, which encrypted it. The data key was replaced, or the library
@@ -10847,6 +10857,47 @@ WARNINGS ABOUT ENCRYPTION
       cannot be read until that key is restored, which would leave the files the key here encrypted unread.
     WARNING!!! A storage command was refused for an unauthorized user.
       --storage is root's & the web server account's, because every library is that account's.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNINGS ABOUT APPS
+  A warning carries no error number & never halts anything. Each says what happened & what was done about it.
+  Every one of these is from HRCloud3 v1.1.4, which brought the App Core. The App Core raises no numbered error, & no block is reserved
+  for it. A request for an app's file that cannot be answered is answered 404, 403 or 405, & is no warning, because any request may ask
+  for anything. Documentation/ABOUT_APPS.txt says what an app is & how one is served.
+  The App Core raises these, from Resources/Engine/Cores/appCore.php.
+    WARNING!!! The application's list of accepted apps is not a list, so no app was accepted.
+    WARNING!!! The application's list of accepted apps names <NAME>, which is not a plain name. It was refused.
+    WARNING!!! The application's list of accepted apps pins <NAME> to something that is not a version. It was refused.
+      The list is $EngineAcceptedApps, which Resources/Contract/app-engine-config.php sets. A name is a capital letter & up to 31 letters &
+      digits, & a version is v & three numbers. A bad entry costs that entry & nothing else.
+    WARNING!!! The app <NAME> was refused, because <REASON>.
+      The application accepts the app, & its folder, Resources/Apps/<NAME>, cannot be served, so it is not offered & none of its files is
+      sent. It is said once a request that asks for it, & -v says the same in its Apps section. <REASON> is one of these.
+        Resources/Apps is not a folder. Its folder is not there, or is a link or a file. Put the app's folder back from the release.
+        It holds a file, a link or a folder no app may hold, which it names, or more than an app may. An app holds folders & html, js,
+        css, json, svg, png, webp & woff2 files, & nothing else, at most 256 of them, each of at most 8 MiB & 64 MiB in all, in folders
+        at most 8 deep. Each folder's index.html is passed over. Take out what it names, or put the app back from the release.
+        Its folder, or one in it, cannot be read. The web server account must be able to read the installation.
+        It has no manifest, or its manifest is a link, a folder or larger than 16 KiB.
+        Its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon & Permissions once &
+        nothing else. Its manifest names another app. It reports a version the application does not require. Its manifest's Title,
+        Description, Author or License is not text an app may show. Its Entry is not a page, or its Icon not a picture, an app may hold.
+        It asks for something no app may have, or asks twice. Its manifest names a page or an icon it does not hold.
+      An app the application pins at another version is one that was changed or replaced since its release. Put back the release's.
+    WARNING!!! A page that frames an app was drawn after its headers were sent, so it could not be sent the policy that keeps its frames on this site, & no app was framed.
+      Something the application or a PHP setting wrote before the page began. The page says the app could not be opened safely, &
+      offers the way back to the App Launcher. It is a fault in the application or in PHP's configuration.
+    WARNING!!! One of an app's files could not be sent, because something was written before its headers.
+      An app's file must be the first & only thing a request writes, so it is never sent without the policy that keeps it in a sandbox.
+      It is a fault in the application or in PHP's configuration.
+  The Engine raises these, from answerAppWhenAsked() in Resources/Engine/engine.php.
+    WARNING!!! An app's file was asked for & the App Core could not be loaded, so it was answered unavailable. Run -v to see why.
+      The application pins an App Core, & Resources/Engine/Cores/appCore.php is missing or reports another version. The frame that asked
+      is answered 503 in one sentence, & never a page of the application. -v names the App Core's line. Put it back from the release.
+    WARNING!!! One of an app's files was not sent whole.
+      The App Core opened the file & wrote less of it than it holds, usually because the browser went away while it was sent.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 

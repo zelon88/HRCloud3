@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!--
+  Notes, HRCloud3's first app, v1.0.0, from HRCloud3 v1.1.4. Copyright on 12/11/2026 by Justin Grimes, www.github.com/zelon88.
+  This project is protected by the GNU GPLv3 Open-Source license. https://www.gnu.org/licenses/gpl-3.0.html
+  The page the app page frames. notes.js fills it, & every file it names is named as ?App=Notes&AppFile=, which the Engine's App Core serves.
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<link rel="stylesheet" href="?App=Notes&amp;AppFile=notes.css">
+</head>
+<body>
+<div class="notes" id="notes" hidden>
+  <nav class="notes-side" aria-label="Your notes">
+    <button type="button" class="notes-button" id="notesNew">New note</button>
+    <label class="notes-search">
+      <span class="notes-hidden-text">Search your notes</span>
+      <input type="search" id="notesSearch" placeholder="Search" autocomplete="off" spellcheck="false">
+    </label>
+    <ul class="notes-list" id="notesList"></ul>
+    <p class="notes-quiet" id="notesEmpty" hidden></p>
+    <p class="notes-quiet notes-where" id="notesWhere" hidden></p>
+  </nav>
+  <section class="notes-editor" aria-label="Note">
+    <p class="notes-quiet notes-pick" id="notesPick">Choose a note, or make a new one.</p>
+    <div class="notes-sheet" id="notesSheet" hidden>
+      <div class="notes-head">
+        <label class="notes-title">
+          <span class="notes-hidden-text">Title</span>
+          <input type="text" id="notesTitle" maxlength="100" autocomplete="off">
+        </label>
+        <button type="button" class="notes-button notes-button-quiet" id="notesDelete">Delete</button>
+      </div>
+      <div class="notes-confirm" id="notesConfirm" role="group" aria-labelledby="notesConfirmText" hidden>
+        <span id="notesConfirmText">Move this note to the trash?</span>
+        <button type="button" class="notes-button" id="notesConfirmYes">Move to trash</button>
+        <button type="button" class="notes-button notes-button-quiet" id="notesConfirmNo">Keep it</button>
+      </div>
+      <label class="notes-body">
+        <span class="notes-hidden-text">Note</span>
+        <textarea id="notesBody" spellcheck="true"></textarea>
+      </label>
+    </div>
+    <p class="notes-status" id="notesStatus" role="status" aria-live="polite"></p>
+  </section>
+</div>
+<div class="notes-blocked" id="notesBlocked" hidden>
+  <p id="notesBlockedText"></p>
+</div>
+<script src="?App=Notes&amp;AppFile=notes.js"></script>
+</body>
+</html>

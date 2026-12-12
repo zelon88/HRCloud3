@@ -13,7 +13,7 @@
 // / that carries it.
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.1.4ur.
 // / The Engine. It provides the environment an application runs in.
 // / The application pins it exactly via $RequiredEngineVersion.
 // / Error block 35000 through 35019 is reserved. 35000 is the direct load guard every component shares, the kernel's included.
@@ -44,7 +44,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, The
 
 // / -----------------------------------------------------------------------------------
 // / The version of this Engine. Read by the application WITHOUT executing this file.
-$EngineVersion = 'v5.1.0ur';
+$EngineVersion = 'v5.1.4ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -633,9 +633,9 @@ function printApprovalSection() {
 // / It was the application's showVersionInfo until v4.2.4. Without an Engine, the kernel's showKernelVersionReport prints a short report instead.
 function showVersionReport() {
   // / Set variables.
-  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
+  global $EngineActive, $Verbose, $DependsManifest, $KernelVersion, $ApacheUser, $RequiredKernelVersion, $RequiredEngineVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $RequiredAppCoreVersion, $ManagerSocketDir, $InstLoc, $HostedLoc, $ApplicationLoc, $ServerRootDir, $EngineApplicationVersion, $ConfigVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $PipelineCoreActive, $ApplicationName, $DirSep, $Lol, $RunningInContainer, $RunningAsRoot, $CurrentUser, $EnableMemoryProtection, $EnableResourceAwareness, $RequireResourceAwareness, $ResourceAwarenessActive, $TotalResourceBudget, $ReserveResourcePercentage, $MaxConcurrentWorkers, $MaxExpectedRuntime, $ConvertTemp, $MaintainHTAccess, $EngineVersion, $HostArchitecture, $HostMachineString, $EnvironmentManagerMayRepair, $EnablePerConversionLimits, $Pipelines, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $EnableAutoUpdates, $EngineReportProvider, $EngineSettingNames, $RequiredPageCoreVersion, $RequiredGateCoreVersion, $GateCoreActive, $RequireCurrentDependencyApprovals;
   $VersionInfoDisplayed = FALSE;
-  $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = FALSE;
+  $pageCoreIsPinned = $pageCoreIsLoaded = $storageIsOffered = $storageCoreIsLoaded = $appsAreOffered = $appCoreIsLoaded = FALSE;
   $reportFunction = $applicationVersion = $apacheConfigName = '';
   $reportSections = array();
   $pipelineIsOffered = $approvalRecordWasRead = FALSE;
@@ -676,6 +676,10 @@ function showVersionReport() {
   // / They come before the application's own sections, so a report provider need not describe its interfaces.
   // / An application that offers libraries has the Engine report each, from v5.0.0, after its interfaces. It is loaded where
   // / accounts are off as well, so a library that is wrong is said before anybody signs in to it.
+  // / An application that offers apps has the Engine report each, from v5.1.4ur, which HRCloud3 v1.1.4 brought, after its libraries.
+  $appsAreOffered = appsAreOffered();
+  if ($appsAreOffered) list ($appCoreIsLoaded) = loadAppCore();
+  if ($appCoreIsLoaded && function_exists('appReportSections')) $reportSections['SectionsAfterSwitchedOff'] = array_merge(appReportSections(), (array)$reportSections['SectionsAfterSwitchedOff']);
   $storageIsOffered = storageIsOffered();
   if ($storageIsOffered) list ($storageCoreIsLoaded) = loadStorageCore(TRUE);
   if ($storageCoreIsLoaded && function_exists('storageReportSections')) $reportSections['SectionsAfterSwitchedOff'] = array_merge(storageReportSections(), (array)$reportSections['SectionsAfterSwitchedOff']);
@@ -729,6 +733,8 @@ function showVersionReport() {
   if (isset($RequiredGateCoreVersion) && is_string($RequiredGateCoreVersion) && trim($RequiredGateCoreVersion) !== '') $componentChecks['Gate Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'gateCore.php', 'GateCoreVersion'), $RequiredGateCoreVersion);
   // / The Encryption Core is reported only where the application pins it as well, from v5.1.0.
   if (encryptionIsOffered()) $componentChecks['Encryption Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'encryptionCore.php', 'EncryptionCoreVersion'), $RequiredEncryptionCoreVersion);
+  // / The App Core is reported only where the application pins it, from v5.1.4ur, which HRCloud3 v1.1.4 brought, as the Gate Core is.
+  if ($appsAreOffered) $componentChecks['App Core'] = array(readComponentVersion('Engine'.$DirSep.'Cores'.$DirSep.'appCore.php', 'AppCoreVersion'), $RequiredAppCoreVersion);
   foreach ($componentChecks as $componentName => $componentPair) {
     if (ltrim((string)$componentPair[0], 'vV') === ltrim((string)$componentPair[1], 'vV')) print('  '.str_pad($componentName, 28).'OK, '.ltrim((string)$componentPair[0], 'vV').$Lol);
     else {
@@ -973,7 +979,7 @@ function showVersionReport() {
   print($Lol);
   $VersionInfoDisplayed = TRUE;
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
+  purgeSensitiveMemory($EnableMemoryProtection, $pageCoreIsPinned, $pageCoreIsLoaded, $storageIsOffered, $storageCoreIsLoaded, $appsAreOffered, $appCoreIsLoaded, $engineManifestVersion, $acceptedEngineManifest, $reportFunction, $applicationVersion, $apacheConfigName, $reportSections, $listenerIsAsked, $secretRows, $secretRow, $secretGroupWasFound, $manifestEntry, $serviceEntry, $servicePath, $choiceIsPresent, $choiceVersion, $choiceStatus, $choiceOutput, $choicePath, $choiceOrigin, $sandboxLauncher, $treeIsServed, $pipelineKindCounts, $pipelineKindLabels, $pipelineKind, $pipelineKindCount, $pipelineRecord, $pipelineIsOffered, $pipelineName, $unmetRequirements, $lackingApprovals, $approvalRecordWasRead, $offerReasons, $manifestVersion, $disabledFeatures, $disabledFeature, $misplacedRoots, $hostedStatus, $hostedDetail, $setupVersion, $hostedWritten, $hostedRemoved, $setupIsAvailable, $scriptIsValid, $scriptStatus, $scriptDisplayStatus, $scriptDetail, $bwrapBinary, $listenerStatus, $listenerIsRunning, $socketMode, $componentChecks, $componentPair, $componentName, $failureCount, $maintainHtaccess, $apacheConfigIsInstalled, $dataIsProtected, $exposureStatus, $exposureDetail, $requiredProfiles, $launcherMakesUserNamespace, $identityIsOwn, $identityFlags, $identityReason, $eventCoreState, $eventCoreVersion, $eventCoreNotice, $acceptedEnvironmentCore, $environmentPinned, $environmentFound, $gateReports, $gateReport);
   return $VersionInfoDisplayed; }
 // / -----------------------------------------------------------------------------------
 // / A function to check that this host can actually do the work, without changing it.
@@ -1274,7 +1280,7 @@ function getAcceptedManagers() {
     'resourceManager.php' => 'v5.0.0',
     'workerManager.php' => 'v4.0.8',
     'requestManager.php' => 'v4.1.3',
-    'authenticationManager.php' => 'v5.1.0ur');
+    'authenticationManager.php' => 'v5.1.1');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedManagers is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -1310,7 +1316,7 @@ function getAcceptedEnvironmentCore() {
   global $EnableMemoryProtection;
   $AcceptedEnvironmentCore = array();
   $AcceptedEnvironmentCore = array(
-    'environmentCore.php' => 'v4.3.3');
+    'environmentCore.php' => 'v5.1.2');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AcceptedEnvironmentCore is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection);
@@ -2571,6 +2577,61 @@ function answerStorageWhenAsked() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether this application offers apps, from v5.1.4ur, which HRCloud3 v1.1.4 brought.
+// / Accepts nothing. Returns TRUE where it pins an App Core, as an application that pins a Gate Core offers the gate.
+// / Which apps it offers is its contract's to say, in $EngineAcceptedApps, & the App Core's getAcceptedApps() reads them.
+function appsAreOffered() {
+  // / Set variables.
+  global $RequiredAppCoreVersion;
+  $AppsAreOffered = (isset($RequiredAppCoreVersion) && is_string($RequiredAppCoreVersion) && trim($RequiredAppCoreVersion) !== '');
+  return $AppsAreOffered; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to load the App Core, which serves the apps the application offers, from v5.1.4ur, which HRCloud3 v1.1.4 brought.
+// / Accepts nothing. Returns whether it is loaded. It is loaded once, at the version the application pins, as every Engine core is, &
+// / verifyCoreComponent() names what was refused & why. An application that offers no apps never loads it.
+function loadAppCore() {
+  // / Set variables.
+  global $RequiredAppCoreVersion, $AppCoreActive, $EnableMemoryProtection;
+  $appCoreVersion = '';
+  if (!isset($AppCoreActive) or !is_bool($AppCoreActive)) $AppCoreActive = FALSE;
+  if (!$AppCoreActive && appsAreOffered()) list ($AppCoreActive, $appCoreVersion) = verifyCoreComponent('App Core', 'Engine'.DIRECTORY_SEPARATOR.'Cores'.DIRECTORY_SEPARATOR.'appCore.php', 'AppCoreVersion', (string)$RequiredAppCoreVersion);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $appCoreVersion);
+  return array($AppCoreActive); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to answer a request for one of an app's files, from v5.1.4ur, which HRCloud3 v1.1.4 brought.
+// / Accepts nothing. Returns answered where it was answered, & an empty string where the request did not ask or apps are not offered.
+// / A request asks by naming AppFile in its address, & is answered by the App Core with the file or why it was not sent, signed in or
+// / not, because an app's files are code, as an interface's are, & hold nothing of anybody's. An App Core that could not be loaded is
+// / answered 503 in one sentence of plain text, so a frame never shows a page of the application in place of an app. The sanity check
+// / answerAppFileRequest() hands back is consumed here, & one that fails is a warning, because the file was not sent whole.
+function answerAppWhenAsked() {
+  // / Set variables.
+  global $RunningFromCLI, $EnableMemoryProtection;
+  $EngineAnswer = '';
+  $appCoreIsLoaded = $answerIsJudged = FALSE;
+  if ($RunningFromCLI !== TRUE && isset($_GET['AppFile']) && appsAreOffered()) {
+    list ($appCoreIsLoaded) = loadAppCore();
+    if ($appCoreIsLoaded && function_exists('answerAppFileRequest')) list ($EngineAnswer, $answerIsJudged) = answerAppFileRequest();
+    else {
+      $EngineAnswer = 'answered';
+      warningEntry('An app\'s file was asked for & the App Core could not be loaded, so it was answered unavailable. Run -v to see why.');
+      if (!headers_sent()) {
+        http_response_code(503);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('X-Content-Type-Options: nosniff'); }
+      print('This app is unavailable. Its administrator\'s log says why.'.PHP_EOL); }
+    if ($appCoreIsLoaded && !$answerIsJudged) warningEntry('One of an app\'s files was not sent whole.'); }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  purgeSensitiveMemory($EnableMemoryProtection, $appCoreIsLoaded, $answerIsJudged);
+  return $EngineAnswer; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to sweep the trash & the unfinished uploads of every library, where libraries are on & a sweep is due, from v5.0.0.
 // / Accepts the fewest seconds since the last sweep. Returns how many entries were removed.
 // / Only a web request served as the web server account sweeps, because the libraries are that account's, as sweepAccountsWhenDue()
@@ -2738,11 +2799,12 @@ function noteEvent($eventFacts) {
 // / Accepts nothing. Returns an empty string when the application serves it, page when the Engine names a page of its own to draw in place
 // / of the application's, or answered when the Engine wrote the whole answer, in which case the application draws nothing & runs nothing.
 // / Only the Authentication Core answers anything. Where accounts are off, every request is the application's, exactly as it was.
+// / From v5.1.4ur, which HRCloud3 v1.1.4 brought, the App Core answers a request for one of an app's files too, as answerAppWhenAsked() says.
 // / $EnginePageState is what a page may show about the Engine's part of a request, & says Enabled FALSE where accounts are off.
 function answerEngineRequest() {
   // / Set variables.
   global $RunningFromCLI, $TransportedWorkerIdentity, $EnginePageState, $EnableMemoryProtection;
-  $EngineAnswer = $storageAnswer = '';
+  $EngineAnswer = $storageAnswer = $appAnswer = '';
   $authenticationIsLoaded = $emailIsLoaded = FALSE;
   $EnginePageState = array('Enabled' => FALSE, 'SignedIn' => FALSE, 'Username' => '', 'Role' => '', 'Page' => '');
   list ($authenticationIsLoaded, $emailIsLoaded) = loadAuthenticationCores(FALSE);
@@ -2761,11 +2823,15 @@ function answerEngineRequest() {
   // / A page that asks a library for something is answered here, from v5.0.0, once the request is known to be signed in or not.
   // / It is answered even where a visitor must sign in first, so its script reads signed-out rather than a page, & a request one of the
   // / Authentication Core's actions answered never reaches a library. Libraries are swept from here as accounts are.
+  // / A request for one of an app's files is answered here as well, from v5.1.4ur, which HRCloud3 v1.1.4 brought, before a library is
+  // / asked anything, & even where a visitor must sign in first, because an app's files are code & hold nothing of anybody's.
+  if ($EngineAnswer !== 'answered') $appAnswer = answerAppWhenAsked();
+  if ($appAnswer !== '') $EngineAnswer = $appAnswer;
   if ($authenticationIsLoaded && $EngineAnswer !== 'answered') $storageAnswer = answerStorageWhenAsked();
   if ($storageAnswer !== '') $EngineAnswer = $storageAnswer;
   if ($authenticationIsLoaded && $RunningFromCLI !== TRUE) sweepStorageWhenDue(600);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
-  purgeSensitiveMemory($EnableMemoryProtection, $authenticationIsLoaded, $emailIsLoaded, $storageAnswer);
+  purgeSensitiveMemory($EnableMemoryProtection, $authenticationIsLoaded, $emailIsLoaded, $storageAnswer, $appAnswer);
   return $EngineAnswer; }
 // / -----------------------------------------------------------------------------------
 
@@ -7019,7 +7085,7 @@ function showHelpInfo() {
   print('Update targets'.$Lol);
   print('  -u                          Install the target set in config.php.'.$Lol);
   print('  -u=latest                   Install the newest tagged release.'.$Lol);
-  print('  -u=edge                     Install the current state of the master branch.'.$Lol);
+  print('  -u=edge                     Install the current state of the default branch.'.$Lol);
   print('                              Not a release. Its version may match no release.'.$Lol);
   print('  -u=v#.#.#                   Install that tagged release, such as v3.6.8.'.$Lol);
   print('                              A partial version, such as v3.6, is refused.'.$Lol);
@@ -7991,7 +8057,8 @@ function runEngineCleanCommand($cliTarget) {
 // / Returns the versions keyed by path, & whether every matching file declared one, in that order.
 // / SCRIPT_VERSION is read the way a shell script declares it. Every other name is read the
 // / way a PHP file declares it, at the start of a line, so a version quoted in a comment is
-// / never mistaken for a declaration.
+// / never mistaken for a declaration. From v5.1.4ur, which HRCloud3 v1.1.4 brought, AppVersion is read as an app's manifest
+// / names its Version, which is JSON, & which the App Core holds to naming it once.
 function readDeclaredVersions($sourcePattern, $versionName) {
   // / Set variables.
   global $InstLoc, $EnableMemoryProtection;
@@ -8003,6 +8070,8 @@ function readDeclaredVersions($sourcePattern, $versionName) {
   // / refused. Both come from the contract, & neither ever needs to.
   if (strpos((string)$sourcePattern, '..') === FALSE && preg_match('/^\w+$/', (string)$versionName) === 1) {
     $versionPattern = ($versionName === 'SCRIPT_VERSION') ? '/^SCRIPT_VERSION="v?([0-9]+\.[0-9]+\.[0-9]+(?:u?r)?)"/m' : '/^\s*\$'.$versionName.'\s*=\s*\'v?([0-9]+\.[0-9]+\.[0-9]+(?:u?r)?)\';/m';
+    // / An app's manifest is JSON, from v5.1.4ur, which HRCloud3 v1.1.4 brought, & names its Version once, as the App Core holds it to.
+    if ($versionName === 'AppVersion') $versionPattern = '/"Version"\s*:\s*"v?([0-9]+\.[0-9]+\.[0-9]+(?:u?r)?)"/';
     $sourcePaths = glob(rtrim((string)$InstLoc, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.ltrim((string)$sourcePattern, DIRECTORY_SEPARATOR));
     if (is_array($sourcePaths) && !empty($sourcePaths)) $EveryFileDeclares = TRUE;
     if (is_array($sourcePaths)) foreach ($sourcePaths as $sourcePath) {
@@ -8080,17 +8149,19 @@ function pinLinePattern($pinStyle, $pinKey) {
 // /   getAcceptedEnvironmentCore() the Environment Core.
 // /   $EngineAcceptedPipelines in the contract pins each pipeline.
 // /   $EngineAcceptedSharedModules in the contract pins each shared module.
+// /   $EngineAcceptedApps in the contract pins each app, from v5.1.4ur, which HRCloud3 v1.1.4 brought, & each reads its
+// /   version from its manifest, app.json.
 // / The Engine knows where its own components live, so the contract names only the
 // / application's, & an entry there can never redirect a pin the Engine owns.
 function listEnginePins() {
   // / Set variables.
-  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EngineAcceptedGates, $EnableMemoryProtection;
+  global $InstLoc, $DirSep, $EnginePinSources, $EngineAcceptedPipelines, $EngineAcceptedSharedModules, $EngineAcceptedGates, $EngineAcceptedApps, $EnableMemoryProtection;
   $EnginePins = array();
   $EntryPinsReadable = FALSE;
   $engineSources = $pinSources = $pinMatches = $pinMatch = array();
   $entryPath = $entryContents = $enginePath = $contractFile = $pinKey = $pinVersion = '';
   $engineSources = array('KernelVersion' => 'Resources/Kernel/kernel.php', 'EngineVersion' => 'Resources/Engine/engine.php', 'SetupCoreVersion' => 'Resources/Engine/Cores/setupCore.php',
-    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCoreVersion' => 'Resources/Engine/Cores/encryptionCore.php', 'GateCoreVersion' => 'Resources/Engine/Cores/gateCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
+    'DependencyCoreVersion' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCoreVersion' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCoreVersion' => 'Resources/Engine/Cores/workflowCore.php', 'AuthenticationCoreVersion' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCoreVersion' => 'Resources/Engine/Cores/emailCore.php', 'EventCoreVersion' => 'Resources/Engine/Cores/eventCore.php', 'PageCoreVersion' => 'Resources/Engine/Cores/pageCore.php', 'StorageCoreVersion' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCoreVersion' => 'Resources/Engine/Cores/encryptionCore.php', 'GateCoreVersion' => 'Resources/Engine/Cores/gateCore.php', 'AppCoreVersion' => 'Resources/Engine/Cores/appCore.php', 'ConfigScript' => 'Documentation/Build/'.engineApplicationSlug().'-setup.sh');
   $pinSources = array_merge((isset($EnginePinSources) && is_array($EnginePinSources)) ? $EnginePinSources : array(), $engineSources);
   $entryPath = $InstLoc.$DirSep.engineApplicationEntryPoint();
   $enginePath = $InstLoc.$DirSep.'Resources'.$DirSep.'Engine'.$DirSep.'engine.php';
@@ -8115,6 +8186,9 @@ function listEnginePins() {
   // / Each gate program the application accepts is pinned in its contract, as a shared module is, from v5.1.0.
   if (isset($EngineAcceptedGates) && is_array($EngineAcceptedGates)) foreach ($EngineAcceptedGates as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
     'Label' => 'Gate '.$pinKey, 'Pinned' => ltrim($pinVersion, 'vV'), 'Pattern' => 'Resources/Pipelines/Gates/'.basename($pinKey), 'Name' => 'GateProgramVersion');
+  // / Each app the application accepts is pinned in its contract, from v5.1.4ur, which HRCloud3 v1.1.4 brought, & reads its version from its manifest.
+  if (isset($EngineAcceptedApps) && is_array($EngineAcceptedApps)) foreach ($EngineAcceptedApps as $pinKey => $pinVersion) $EnginePins[] = array('File' => $contractFile, 'Style' => 'entry', 'Key' => $pinKey,
+    'Label' => 'App '.$pinKey, 'Pinned' => ltrim((string)$pinVersion, 'vV'), 'Pattern' => 'Resources/Apps/'.basename((string)$pinKey).'/app.json', 'Name' => 'AppVersion');
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $engineSources, $pinSources, $pinMatches, $pinMatch, $entryPath, $entryContents, $enginePath, $contractFile, $pinKey, $pinVersion);
   return array($EnginePins, $EntryPinsReadable); }

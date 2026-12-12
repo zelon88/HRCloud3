@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.0ur.
+v5.1.4ur.
 This file documents the Storage Core, which keeps what signed in users store in libraries an administrator names. It describes a
 library, a user's space in one, the names a request may use, what a page may ask a library for & what it is answered, a download,
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
@@ -258,6 +258,7 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageRuleExtensions        For extensions, up to 16, each 1 to 16 lowest case letters & digits, joined by dashes.
   StorageRuleIndex             A rule's place, 0 to 31, in the order the rules are tried.
   StorageSmartUpload           on or off, whether what the user uploads is organized as it arrives.
+  StorageWriteMode             new or over, how a write keeps its file, from HRCloud3 v1.1.4.
 
   Action       Fields it uses                              Answered with
   libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
@@ -284,6 +285,11 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            too, & a name the walk would seal lets Convert again in the same way.
   folder       Library, Folder, NewName                    made
   upload       Library, Folder, WhenTaken, Upload[]        uploaded or partly-uploaded, Stored & Refused
+  write        Library, Folder, Name, WriteMode, Upload[]  written, from HRCloud3 v1.1.4, where its one file is kept under Name, in a
+                                                           personal space alone. new keeps it where nothing has the name, & exists
+                                                           where something has. over renames it over the file that has the name,
+                                                           whole, & missing where nothing has it. Never organized by the user's
+                                                           rules. action-invalid in a shared library. See ABOUT_APPS.txt.
   download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
   rename       Library, Folder, Name, NewName              renamed
   move         Library, Folder, Name, DestinationFolder    moved, within one library

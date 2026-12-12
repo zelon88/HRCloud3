@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.3.
+// / v1.1.4.
 // / The Default interface's script library. footer.php starts it on every page, with the values the page supplies.
 // / A button naming a page in data-hrc3-go posts to it, carrying the session, the interface, the language & the color in use, so a
 // / user's choices follow them from page to page. Where accounts are on, HRC3-SignIn.js adds the key to every post.
@@ -33,6 +33,9 @@
 // / would take the keyboard's place away. A library's level is chosen, & then changed with its button, once the user confirms what the
 // / change does, because what it does to the files there lasts. Where the browser does not say which button closed the dialog, it was
 // / cancelled.
+// / From v1.1.4 a button that names an app in data-hrc3-app as well carries it as App, so a tile of the App Launcher opens the app page
+// / with its app, & an account action a form names is sent as HRC3-SignIn.js's changeKeys() sends one, once a trade of the key under way
+// / is done, so unlocking with a recovery key unlocks what the page shows.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
 // /
 // / <3 Open-Source
@@ -161,7 +164,8 @@ var HRC3 = {
     if (typedAddress) this.pendingAddress = typedAddress.value;
     if (button) button.disabled = true;
     this.say(form, '');
-    HRC3SignIn.ask(fields, function (reply) {
+    // / From v1.1.4 it is sent once a trade of the key under way is done, & no trade is begun until it is answered, as changeKeys() says.
+    HRC3SignIn.changeKeys(fields, function (reply) {
       var outcome = reply ? String(reply.Outcome || '') : 'no-answer';
       var confirmForm = document.getElementById('hrc3AddressConfirm');
       var addressForm = document.querySelector("form[data-hrc3-action='address']");
@@ -613,7 +617,7 @@ var HRC3 = {
     this.choices = options.choices || this.choices;
     this.messages = options.messages || {};
     document.querySelectorAll('[data-hrc3-go]').forEach(function (button) {
-      button.addEventListener('click', function () { self.go(button.getAttribute('data-hrc3-go'), []); });
+      button.addEventListener('click', function () { self.go(button.getAttribute('data-hrc3-go'), button.hasAttribute('data-hrc3-app') ? [['App', button.getAttribute('data-hrc3-app')]] : []); });
     });
     document.addEventListener('submit', function (event) {
       var form = event.target;

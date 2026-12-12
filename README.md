@@ -22,11 +22,17 @@
 
 ---
 
-HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher, Files, settings & an Admin page for administrators.
+HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher with its first app, Notes, Files, settings & an Admin page for administrators.
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.3 is HRCloud3 on the HRProprietary Engine v5.1.0, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.4 is HRCloud3 on the HRProprietary Engine v5.1.4, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators, & apps, each in a sandbox of its own, of which Notes is the first. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.4 added:
+- Apps. Each app is a tile on the Apps page, & opens in a sandboxed frame of a page of its own. An app runs in your browser alone, can reach nothing itself, & keeps what it keeps in a folder of yours, `Apps` & then its name, in your own library, where your quota, encryption & the trash hold for it as for anything of yours.
+- Notes, the first app. Each note is a text file in `Apps/Notes`, kept as you write it.
+- The HRProprietary Engine v5.1.4, whose dependency approvals run to 01/01/2028, the Engine's own Bubblewrap & Tar among them. Two in the Model pipeline's record, MeshLab & PyMeshLab, still end on 01/01/2027, & HRCloud3 runs no pipeline.
+- `-u=edge` installs the repository's default branch, whatever it is named.
 
 What v1.1.3 added:
 - Settings save as you change them. Each says Saved beside it, & goes back where it could not be saved. Only what asks for your password, builds something, or lasts keeps a button.
@@ -101,7 +107,7 @@ The prototype that held this repository until v0.9.7 is retired. Its notes are k
 
 Roughly in this order:
 - Compressing what a library already holds.
-- Apps for the App Launcher, sandboxed & first party, such as Notes & Media.
+- More apps for the App Launcher, sandboxed & first party, such as Media, & installing one an administrator enables.
 - A Home of your own, with shortcuts & workflows pinned to it, & an HRAI that does more.
 - Sharing, friends & teams.
 
@@ -200,6 +206,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 | [`ABOUT_AUTHENTICATION.txt`](Documentation/ABOUT_AUTHENTICATION.txt) | Accounts, each user's own key, recovery keys, & the terms of service & privacy policy. |
 | [`ABOUT_STORAGE.txt`](Documentation/ABOUT_STORAGE.txt) | Libraries, the Files page, the trash, search & the rules that organize files. |
 | [`ABOUT_ENCRYPTION.txt`](Documentation/ABOUT_ENCRYPTION.txt) | Encrypted libraries & sealed names, the data key, each user's own key & choice, recovery keys & what they protect. |
+| [`ABOUT_APPS.txt`](Documentation/ABOUT_APPS.txt) | Apps, the sandbox each runs in, what one may ask for, Notes & how to write one. |
 | [`CREATING_INTERFACES.txt`](Documentation/CREATING_INTERFACES.txt) | HRCloud3's interfaces & how to make one. |
 | [`ABOUT_PAGES.txt`](Documentation/ABOUT_PAGES.txt) | How the Engine's Page Core builds a page. |
 | [`ABOUT_ENGINE_CONTRACT.txt`](Documentation/ABOUT_ENGINE_CONTRACT.txt) | What HRCloud3 supplies to the Engine. |

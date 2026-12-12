@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.1.3.
+ * v1.1.4.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -17,6 +17,8 @@
  * the color beneath it. Every pair of a text & what it sits on meets WCAG AA, & every field's edge meets the 3:1 a control needs.
  * From v1.1.2 the Admin page's tables are drawn as the Files page's table is, from the same rules, without the widths its columns take.
  * Each scrolls sideways on its own when the page is narrow, in a region a keyboard can reach, & hides none of its columns.
+ * From v1.1.4 each app is a tile of the App Launcher, & the app page gives its app's frame all of the page below the taskbar. The frame's
+ * edge is the page's, so the app draws everything inside it, in the colors HRC3-Apps.js hands it.
  *
  * <3 Open-Source
  * ----------------------------------------------------------------------------------- */
@@ -178,6 +180,19 @@ h2 { font-size: 1.2rem; }
 .hrc3-empty, .hrc3-note { color: var(--hrc3-muted); }
 .hrc3-launcher { min-height: 6rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 1rem; }
 .hrc3-launcher .hrc3-empty-state { grid-column: 1 / -1; }
+
+/* The App Launcher's tiles, from v1.1.4, each a button with the app's icon, its title & what it is. */
+.hrc3-launcher-apps { list-style: none; margin: 0; padding: 0; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.hrc3-launcher-item { display: flex; }
+.hrc3-app-tile { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 100%; padding: 1.1rem 0.85rem; font: inherit; text-align: center; color: var(--hrc3-text); background: var(--hrc3-card-raised); border: 1px solid var(--hrc3-line); border-radius: var(--hrc3-radius); cursor: pointer; }
+.hrc3-app-tile:hover { background: var(--hrc3-accent-soft); border-color: var(--hrc3-accent); }
+.hrc3-app-icon { width: 3rem; height: 3rem; }
+.hrc3-app-title { font-weight: 700; overflow-wrap: anywhere; }
+.hrc3-app-description { color: var(--hrc3-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+
+/* The app page, from v1.1.4, whose app has all of the page below the taskbar. */
+.hrc3-app-main { width: 100%; margin: 0; display: flex; flex-direction: column; }
+.hrc3-app-frame { flex: 1 1 auto; width: 100%; min-height: 28rem; border: 0; display: block; background: var(--hrc3-card); }
 
 /* A page that has nothing to show yet, from v1.1.0. */
 .hrc3-empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem; }
@@ -428,5 +443,5 @@ h2 { font-size: 1.2rem; }
 }
 
 @media (forced-colors: active) {
-  .hrc3-button, .hrc3-nav-button[aria-current='page'], .hrc3-message-you, .hrc3-switch input[type='checkbox']:checked { forced-color-adjust: auto; border: 1px solid ButtonText; }
+  .hrc3-button, .hrc3-nav-button[aria-current='page'], .hrc3-message-you, .hrc3-switch input[type='checkbox']:checked, .hrc3-app-tile { forced-color-adjust: auto; border: 1px solid ButtonText; }
 }

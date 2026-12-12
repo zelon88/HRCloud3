@@ -25,6 +25,49 @@ What the Engine itself needs is Resources/Engine/depends.php, & --setup installs
 
 
 --------------------
+COMMIT 12/10/2026
+v5.1.4 - Approvals. WO-0003's dependency approvals are renewed to 01/01/2028.
+
+-v5.1.4.
+-No part of the Engine changed, & no code.
+-Bubblewrap, ClamAV, ScanCore, Assimp, NumPy 3.14, Python 3.14, pip 3.14, OpenSCAD, FFMPEG, ImageMagick, Inkscape, LibreOffice, Calibre, Tesseract, Poppler Utils, Dia, 7-Zip, RAR, Tar, Zip, PHP Zip, Genisoimage & Syslinux Utils are renewed to 01/01/2028, in every record that names each.
+-Genisoimage, Syslinux Utils & the p7zip-full package have their final approval. Purple_Team MN-0003, WO-0004 & WO-0005.
+-PyMeshLab is approved through 01/01/2027 only, & MeshLab is not renewed.
+-72 sections in 28 records. 42 replace approvals given on 11/02, 11/04 & 11/05, & 30 are first approvals.
+-Their answers are written anew, all but pip 3.14's 3f, & each approval carries its conditions. Purple_Team WO-0003.
+
+--------------------
+COMMIT 12/09/2026
+v5.1.3 - bisect.sh. Canon carries the sandbox probe its documents cite.
+
+-v5.1.3.
+-No part of the Engine changed.
+-Documentation/Build/bisect.sh, from HRConvert2, byte for byte. It keeps its stamp, v4.0.0. Purple_Team NCR-0009.
+-ABOUT_NETWORK_ISOLATION.txt says what bisect.sh does: stages added to a narrow base, not one permission removed at a time.
+
+--------------------
+COMMIT 12/08/2026
+v5.1.2 - Edge. -u=edge installs the default branch, whatever its name.
+
+-v5.1.2.
+-The Environment Core fetches -u=edge from archive/HEAD, the default branch. It fetched master, which HRProtect lacks.
+-Purple_Team NCR-0004 & WO-0002.
+-engine.php pins the Environment Core at v5.1.2. Both examples pin the Engine & the Setup Core at v5.1.2, & test_starter-cli.php expects all three.
+-The Setup Core, the Engine's config-template.php, -h & the documents say the default branch, not master.
+-test_install-cli.php holds it.
+
+--------------------
+COMMIT 12/07/2026
+v5.1.1 - Accounts. A disabled account's sign ins end, & one more protection for signed in pages.
+
+-v5.1.1.
+-Disabling or enabling an account ends every sign in it had, as -h says. The Authentication Manager moves the account's Generation on.
+-One more protection for signed in pages, in the Authentication Core.
+-Both found by HRCloud3.
+-engine.php pins the Authentication Manager at v5.1.1. Both examples pin the Engine & the Authentication Core at v5.1.1.
+-test_userkeys-cli.php holds both.
+
+--------------------
 COMMIT 12/04/2026
 v5.1.0 - Canon's own fixes. A timer says how it last ran, a refresh keeps what it cannot write, & a release that retires code installs.
 

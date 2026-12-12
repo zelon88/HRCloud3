@@ -1,0 +1,11 @@
+{
+  "Name": "Notes",
+  "Version": "v1.0.0",
+  "Title": "Notes",
+  "Description": "Write notes, kept in your own library.",
+  "Author": "Justin Grimes",
+  "License": "GPLv3",
+  "Entry": "notes.html",
+  "Icon": "icon.svg",
+  "Permissions": ["storage"]
+}

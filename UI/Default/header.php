@@ -11,9 +11,10 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.4.
 // / The start of every page: the document, its head & the opening of its body. footer.php closes both.
 // / From v1.1.0 a page that shows the terms of service or the privacy policy is titled for it.
+// / From v1.1.4 the app page is titled for the app it frames, by the title its manifest gives it.
 // / It links the icon, the stylesheet & the script library by the addresses the Page Core worked out, & the sign in library only
 // / where accounts are on. Each address names the interface its file came from, so an error a browser reports names it too.
 // / It reads $InterfaceAssets, $LanguageToUse, $ColorToUse, $PageName, $PageData, $EnginePageState & the language pack, & no request.
@@ -39,6 +40,7 @@ $headerDirection = (isset($LanguageDirection) && $LanguageDirection === 'rtl') ?
 $headerTitle = (isset($TextPageTitles[$PageName]) ? $TextPageTitles[$PageName].' - ' : '').(string)($PageData['Application'] ?? '');
 $headerReading = ($PageName === 'engine' && isset($EnginePageState['Page']) && in_array($EnginePageState['Page'], array('terms', 'privacy'), TRUE)) ? (string)$EnginePageState['Page'] : '';
 if ($headerReading !== '') $headerTitle = ($headerReading === 'terms' ? $TextTermsOfService : $TextPrivacyPolicy).' - '.(string)($PageData['Application'] ?? '');
+if ($PageName === 'app' && isset($PageData['App']['Title']) && is_string($PageData['App']['Title'])) $headerTitle = $PageData['App']['Title'].' - '.(string)($PageData['Application'] ?? '');
 // / -----------------------------------------------------------------------------------
 ?>
 <!DOCTYPE html>

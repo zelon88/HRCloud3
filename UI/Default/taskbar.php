@@ -11,10 +11,11 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.2.
+// / v1.1.4.
 // / The bar at the top of every page but the Engine's: the application's name, a button for each page a user may go to, & the account.
 // / From v1.1.0 Apps, the App Launcher, is a page of its own, between Home & Files.
 // / From v1.1.2 Admin is last, & is drawn only for an administrator, because cloudCore.php names it among the pages for nobody else.
+// / From v1.1.4 the app page has no button of its own, & Apps is the page it is on, because the App Launcher opened it.
 // / A button names its page in data-hrc3-go, & HRC3-Functions.js posts to it, carrying the session, the interface, the language & the color.
 // / The account is the user's name & Sign out for a user who is signed in, & Sign in for a visitor where accounts are on. HRC3-SignIn.js
 // / binds both by their ids, & writes in hrc3SignInBar why a sign in ended. Where accounts are off, the account is not drawn at all.
@@ -45,7 +46,7 @@ $taskbarPage = $taskbarLabel = '';
       <span class='hrc3-brand'><?php echo htmlspecialchars((string)($PageData['Application'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
       <nav class='hrc3-nav' aria-label='<?php echo htmlspecialchars($TextMainNavigation, ENT_QUOTES, 'UTF-8'); ?>'>
         <?php foreach ($taskbarPages as $taskbarPage => $taskbarLabel) if (in_array($taskbarPage, (array)($PageData['Pages'] ?? array()), TRUE)) { ?>
-        <button type='button' class='hrc3-nav-button' data-hrc3-go='<?php echo $taskbarPage; ?>'<?php echo ($taskbarPage === $PageName) ? " aria-current='page'" : ''; ?>><?php echo htmlspecialchars($taskbarLabel, ENT_QUOTES, 'UTF-8'); ?></button>
+        <button type='button' class='hrc3-nav-button' data-hrc3-go='<?php echo $taskbarPage; ?>'<?php echo ($taskbarPage === $PageName or ($taskbarPage === 'apps' && $PageName === 'app')) ? " aria-current='page'" : ''; ?>><?php echo htmlspecialchars($taskbarLabel, ENT_QUOTES, 'UTF-8'); ?></button>
         <?php } ?>
       </nav>
       <?php if (!empty($taskbarState['Enabled'])) { ?>

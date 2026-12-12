@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.1.3. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.1.4. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -32,6 +32,8 @@
 // disable, enable & sign out an account through the loader, each with her password, as HRC3-Admin.js sends each.
 // From v1.1.3 alice keeps a color & an interface in her account with her page's key alone, every page she is signed in to is drawn with
 // them whatever its request carries, a visitor's page with none of them, & an interface she kept that is no longer offered is passed over.
+// From v1.1.4 the App Launcher draws Notes, the app page frames it in a sandbox, the loader answers each of Notes's files to whoever asks,
+// & an app's page only into a frame of this site, & bob keeps a file through the Storage Core's write action, new & over one that is there.
 // It reads every version it checks from the tree's own files.
 // Mail is handed to a stand-in in the scratch folder that keeps every message, so nothing leaves the machine.
 // It removes nothing of its own. config.php, the contract, the base interface's version file & a trash record are changed only in the
@@ -67,7 +69,8 @@ $componentVersions = array();
 foreach (array('Kernel' => 'Resources/Kernel/kernel.php', 'Engine' => 'Resources/Engine/engine.php', 'SetupCore' => 'Resources/Engine/Cores/setupCore.php',
   'DependencyCore' => 'Resources/Engine/Cores/dependencyCore.php', 'PipelineCore' => 'Resources/Engine/Cores/pipelineCore.php', 'WorkflowCore' => 'Resources/Engine/Cores/workflowCore.php',
   'AuthenticationCore' => 'Resources/Engine/Cores/authenticationCore.php', 'EmailCore' => 'Resources/Engine/Cores/emailCore.php', 'PageCore' => 'Resources/Engine/Cores/pageCore.php',
-  'StorageCore' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCore' => 'Resources/Engine/Cores/encryptionCore.php', 'EventCore' => 'Resources/Engine/Cores/eventCore.php')
+  'StorageCore' => 'Resources/Engine/Cores/storageCore.php', 'EncryptionCore' => 'Resources/Engine/Cores/encryptionCore.php', 'EventCore' => 'Resources/Engine/Cores/eventCore.php',
+  'AppCore' => 'Resources/Engine/Cores/appCore.php')
   as $componentName => $componentFile) {
   $componentVersions[$componentName] = $declaredIn($componentFile, $componentName.'Version');
   if ($componentVersions[$componentName] === '' or $declaredIn('cloudCore.php', 'Required'.$componentName.'Version') !== $componentVersions[$componentName])
@@ -217,7 +220,7 @@ $coreRows = array("  Setup Core                  OK, ".$componentVersions['Setup
   "  Pipeline Core               OK, ".$componentVersions['PipelineCore']."\n", "  Workflow Core               OK, ".$componentVersions['WorkflowCore']."\n",
   "  Authentication Core         OK, ".$componentVersions['AuthenticationCore']."\n", "  Email Core                  OK, ".$componentVersions['EmailCore']."\n",
   "  Page Core                   OK, ".$componentVersions['PageCore']."\n", "  Storage Core                OK, ".$componentVersions['StorageCore']."\n",
-  '  '.str_pad('Encryption Core', 28).'OK, '.$componentVersions['EncryptionCore']."\n",
+  '  '.str_pad('Encryption Core', 28).'OK, '.$componentVersions['EncryptionCore']."\n", '  '.str_pad('App Core', 28).'OK, '.$componentVersions['AppCore']."\n",
   "  Event Core                  OK, ".$componentVersions['EventCore']."\n");
 $noPipelines = "  Pipelines                   NONE, this application accepts none\n";
 // Counts what -v says failed, which it says only where something did.
@@ -286,11 +289,11 @@ list ($status, $said) = hrcloud3($hosted, array('-fp'));
 check('-fp installs HRCloud3 into Application in the data location, & runs the installed copy\'s -fp', $status === 0
   && preg_match('#  Installed   Installed [0-9]+ file\(s\) from /var/www/html/HRProprietary/HRCloud3 into /DATA/HRCloud3/Application\.\n#', $said) === 1
   && strpos($said, "  Running     /DATA/HRCloud3/Application/cloudCore.php -fp\n") !== FALSE && !phpComplained($said), $said);
-check('the installed copy publishes the loader & the interface\'s 16 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 16 other file\(s\)\.\n#', $said) === 1
+check('the installed copy publishes the loader & the interface\'s 17 files a browser fetches', preg_match('#  Published   Wrote 1 & removed [0-9]+ name\(s\)\. Serves the loader & 17 other file\(s\)\.\n#', $said) === 1
   && namesIn($hosted) === array('DATA', 'UI', 'cloudCore.php'), implode(' ', namesIn($hosted)));
 $hostedInterface = namesBeneath($hosted.'/UI');
 check('the hosted location holds the stylesheet, the scripts & the icon, & no component, pack or other PHP file', count(preg_grep('/\.php$/', $hostedInterface)) === 0
-  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'HRC3-Home.js', 'HRC3-Admin.js', 'favicon.svg'), $hostedInterface)) === 8, implode(' ', $hostedInterface));
+  && count(array_intersect(array('HRCloud3.css', 'HRC3-Functions.js', 'HRC3-SignIn.js', 'HRC3-SignInTimer.js', 'HRC3-Files.js', 'HRC3-Home.js', 'HRC3-Admin.js', 'HRC3-Apps.js', 'favicon.svg'), $hostedInterface)) === 9, implode(' ', $hostedInterface));
 clearstatcache();
 check('the installation is whole, & root\'s', is_file($installed.'/cloudCore.php') && is_file($installed.'/Resources/Engine/engine.php') && is_file($installed.'/Resources/config.php')
   && is_file($installed.'/Documentation/CHANGELOG.txt') && fileowner($installed) === 0 && fileowner($installed.'/cloudCore.php') === 0 && (fileperms($installed) & 0022) === 0,
@@ -329,7 +332,7 @@ check('& a second -fp keeps the data key exactly as it was', strpos($said, '  Da
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('the installed copy\'s -v reports the installation & the hosted location as they are', $status === 0 && allIn(array_merge($tierRows, $coreRows, array($noPipelines,
   "  Installation                OK, /DATA/HRCloud3/Application\n",
-  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 16 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
+  "  Hosted location             OK, /var/www/html/HRProprietary/HRCloud3. Serves the loader & 17 other file(s) from /DATA/HRCloud3/Application.\n")), $said)
   && !namesAnExample($said) && !phpComplained($said), $said);
 list ($status, $said) = hrcloud3($hosted, array('-v'));
 check('the loader runs the installed copy', $status === 0 && strpos($said, "HRCloud3 ".$release."\n") !== FALSE && strpos($said, "  Installation                OK, /DATA/HRCloud3/Application\n") !== FALSE
@@ -394,13 +397,13 @@ $settingsLine = 'Built the settings page with the Page Core '.$componentVersions
   .', '.$builtFrom('styleCore.php', 'styleCore.php').', '.$builtFrom('Languages/en', 'Languages/en/languageStrings.php').'. Assets: '.$builtFrom('Stylesheet', 'Resources/CSS/HRCloud3.css')
   .', '.$builtFrom('Library', 'Resources/JS/HRC3-Functions.js').', '.$builtFrom('SignIn', 'Resources/JS/HRC3-SignIn.js').', '.$builtFrom('SignInTimer', 'Resources/JS/HRC3-SignInTimer.js')
   .', '.$builtFrom('Files', 'Resources/JS/HRC3-Files.js').', '.$builtFrom('Home', 'Resources/JS/HRC3-Home.js').', '.$builtFrom('Admin', 'Resources/JS/HRC3-Admin.js')
-  .', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
+  .', '.$builtFrom('Apps', 'Resources/JS/HRC3-Apps.js').', '.$builtFrom('Icon', 'Resources/Image/favicon.svg').'.';
 check('with --Enhanced Logging Verbosity-- on, as HRCloud3 ships it, each page is logged with every file it was built from, its layer, its stamp & its fingerprint', webLogSays(array($settingsLine)),
   'expected '.$settingsLine."\nlogged ".webLogLinesWith('Built the settings page'));
 rewriteInstalled($configPath, str_replace("\n\$Verbose = TRUE;\n", "\n\$Verbose = FALSE;\n", $shippedConfig));
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'apps', 'interface' => '../../Default', 'language' => 'fr', 'color' => 'dark', 'SignInKey' => $aliceKey));
-check('apps is the App Launcher, from v1.1.0, in the color asked for, in English where the language asked for is not offered, & in Default', $status === 200
-  && strpos($page, "<html lang='en' dir='ltr' data-color='dark'>") !== FALSE && strpos($page, 'No apps are installed yet.') !== FALSE && strpos($page, "href='UI/Default/") !== FALSE
+check('apps is the App Launcher, from v1.1.0, with a tile for Notes from v1.1.4, in the color asked for, in English where the language asked for is not offered, & in Default', $status === 200
+  && strpos($page, "<html lang='en' dir='ltr' data-color='dark'>") !== FALSE && strpos($page, "data-hrc3-go='app' data-hrc3-app='Notes'") !== FALSE && strpos($page, "href='UI/Default/") !== FALSE
   && strpos($page, '<title>Apps - HRCloud3</title>') !== FALSE && $complaint === '', $page.$complaint);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'home', 'SignInKey' => $aliceKey));
 preg_match_all("/data-hrc3-go='([a-z]+)'/", $page, $taskbarMatches);
@@ -1859,7 +1862,85 @@ check('--account --remove takes carol away, with her keys, & the Admin page show
 check('no request made PHP complain while the Admin page was used', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
-// Part 16. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
+// Part 16. Apps, from v1.1.4. The App Launcher draws Notes, the app page frames it in a sandbox & keeps its frames on this site, every page
+// is kept out of every frame & Notes's page is not, the loader answers each of Notes's files as ABOUT_APPS.txt says, signed in or not, &
+// the Storage Core's write action keeps a file under the name a page gives it, new or over one that is there, as Notes keeps each note.
+// -v names the App Core & each app. bob signs in again first, because alice signed him out everywhere in Part 15.
+signInFor('bob', $bobPasswordNow);
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v names the App Core, & Notes, which may be served & asks for storage', $status === 0 && strpos($said, '  '.str_pad('App Core', 28).'OK, '.$componentVersions['AppCore']."\n") !== FALSE
+  && strpos($said, "Apps\n  Notes                       OK, 1.0.0, Notes, may ask for storage\n") !== FALSE && !phpComplained($said), $said);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'apps', 'SignInKey' => keyFor('bob')));
+check('the App Launcher draws one tile, for Notes, with its icon from the loader', $status === 200 && substr_count($page, "class='hrc3-app-tile'") === 1 && strpos($page, "data-hrc3-go='app' data-hrc3-app='Notes'") !== FALSE
+  && strpos($page, "src='cloudCore.php?App=Notes&amp;AppFile=icon.svg'") !== FALSE && strpos($page, 'Write notes, kept in your own library.') !== FALSE && strpos($page, 'No app can be opened') === FALSE
+  && $complaint === '' && !phpComplained($page), $page);
+$launcherHeaders = $headers;
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'app', 'App' => 'Notes', 'SignInKey' => keyFor('bob')));
+$appPageHeaders = $headers;
+check('the app page frames Notes, sandboxed to its scripts alone, titled for it, & tells its script that bob is signed in', $status === 200 && strpos($page, '<title>Notes - HRCloud3</title>') !== FALSE
+  && strpos($page, "<iframe class='hrc3-app-frame' id='hrc3AppFrame' title='Notes' src='cloudCore.php?App=Notes&amp;AppFile=notes.html' sandbox='allow-scripts' referrerpolicy='no-referrer'></iframe>") !== FALSE
+  && strpos($page, 'HRC3-Apps.js') !== FALSE && strpos($page, '"signedIn":true') !== FALSE && strpos($page, '"Permissions":["storage"]') !== FALSE && $complaint === '' && !phpComplained($page), $page);
+check('& is sent a policy that keeps its frames on this site, beside the one that keeps it out of another site\'s frame', preg_match('/^Content-Security-Policy: frame-src \'self\'\r?$/mi', $headers) === 1
+  && preg_match('/^Content-Security-Policy: frame-ancestors \'self\'\r?$/mi', $headers) === 1, $headers);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'app', 'App' => 'Stranger', 'SignInKey' => keyFor('bob')));
+check('an app page naming an app that is not there says so, frames nothing & offers the way back to the App Launcher', $status === 200 && strpos($page, 'That app is not here.') !== FALSE
+  && strpos($page, '<iframe') === FALSE && strpos($page, "data-hrc3-go='apps'") !== FALSE && preg_match('/^Content-Security-Policy: frame-src/mi', $headers) !== 1, $page);
+$framed = array('HTTP_SEC_FETCH_DEST=iframe', 'HTTP_SEC_FETCH_SITE=same-origin');
+list ($status, $headers, $page, $complaint) = webExchange('GET', 'App=Notes&AppFile=notes.html', '', '', $framed, array());
+check('Notes\'s page, asked for into a frame of this site by a visitor who is not signed in, is sent whole, in a sandbox that runs its own scripts alone, framed by this site alone', $status === 200
+  && $page === (string)file_get_contents($installed.'/Resources/Apps/Notes/notes.html') && preg_match('/^Content-Type: text\/html; charset=utf-8\r?$/mi', $headers) === 1
+  && preg_match('/^Content-Security-Policy: sandbox allow-scripts; default-src \'none\'; script-src \'self\';.* connect-src \'none\';.* frame-ancestors \'self\'\r?$/mi', $headers) === 1
+  && preg_match('/^Content-Security-Policy: frame-ancestors \'self\'\r?$/mi', $headers) === 1 && preg_match('/^X-Content-Type-Options: nosniff\r?$/mi', $headers) === 1 && $complaint === '', $headers);
+check('every page HRCloud3 draws is kept out of every frame, its own too, beside the Engine\'s policy, the App Launcher & the app page alike, & Notes\'s page is not',
+  preg_match('/^Content-Security-Policy: frame-ancestors \'none\'\r?$/mi', $launcherHeaders) === 1 && preg_match('/^Content-Security-Policy: frame-ancestors \'self\'\r?$/mi', $launcherHeaders) === 1
+  && preg_match('/^Content-Security-Policy: frame-ancestors \'none\'\r?$/mi', $appPageHeaders) === 1 && stripos($headers, 'frame-ancestors \'none\'') === FALSE,
+  $launcherHeaders."\n".$appPageHeaders."\n".$headers);
+list ($status, $headers, $page, $complaint) = webExchange('GET', 'App=Notes&AppFile=notes.html', '', '', array('HTTP_SEC_FETCH_DEST=document', 'HTTP_SEC_FETCH_SITE=none'), array());
+list ($bareStatus, $bareHeaders, $barePage, $bareComplaint) = webExchange('GET', 'App=Notes&AppFile=notes.html', '', '', array(), array());
+check('& opened in a tab of its own, or by a browser that says nothing of where it is going, it is refused, 403', $status === 403 && $bareStatus === 403
+  && $page === "An app's page opens only inside the page that frames it.\n" && $barePage === $page && $complaint === '' && $bareComplaint === '', $status.' '.$page);
+list ($status, $headers, $page, $complaint) = webExchange('GET', 'App=Notes&AppFile=notes.js', '', '', array('HTTP_SEC_FETCH_DEST=script', 'HTTP_SEC_FETCH_SITE=cross-site'), array());
+list ($climbStatus, $climbHeaders, $climbPage, $climbComplaint) = webExchange('GET', 'App=Notes&AppFile=..%2Fapp.json', '', '', $framed, array());
+check('its script is sent as a script, in a sandbox that runs nothing on its own, & a path that climbs is 404', $status === 200 && preg_match('/^Content-Type: text\/javascript; charset=utf-8\r?$/mi', $headers) === 1
+  && preg_match('/^Content-Security-Policy: sandbox; default-src \'none\'; frame-ancestors \'none\'\r?$/mi', $headers) === 1 && $page === (string)file_get_contents($installed.'/Resources/Apps/Notes/notes.js')
+  && $climbStatus === 404 && $climbPage === "That is not one of this server's apps.\n" && $complaint === '' && $climbComplaint === '', $headers);
+foreach (array('Apps' => '', 'Notes' => 'Apps') as $folderName => $parentFolder) list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'folder', 'StorageLibrary' => 'Drive',
+  'StorageFolder' => $parentFolder, 'StorageNewName' => $folderName));
+$noteFolder = array('StorageLibrary' => 'Drive', 'StorageFolder' => 'Apps/Notes');
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'new')),
+  array(array('upload', 'eggs')));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listed) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'list')));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'download', 'StorageName' => 'Shopping.txt')));
+check('write keeps a new file under the name the page gives, & never the one the browser sent it with', field($reply, 'Outcome') === 'written' && entryNames($listed) === array('Shopping.txt')
+  && $readStatus === 200 && $readPage === 'eggs', $page.$listPage);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'new')),
+  array(array('upload', 'twice')));
+check('a new file where something has the name is refused, exists', field($reply, 'Outcome') === 'exists', $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over')),
+  array(array('upload', 'eggs & milk')));
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listed) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'list')));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'download', 'StorageName' => 'Shopping.txt')));
+check('over writes over the file that has the name, whole, & leaves one file by that name', field($reply, 'Outcome') === 'written' && entryNames($listed) === array('Shopping.txt')
+  && $readPage === 'eggs & milk' && field(field($listed, 'Entries')[0] ?? array(), 'Size') === 11, $page.$listPage);
+$refusals = array();
+foreach (array('missing' => array(array_merge($noteFolder, array('StorageName' => 'Nothing.txt', 'StorageWriteMode' => 'over')), array(array('upload', 'x'))),
+  'a folder' => array(array('StorageLibrary' => 'Drive', 'StorageFolder' => '', 'StorageName' => 'Apps', 'StorageWriteMode' => 'over'), array(array('upload', 'x'))),
+  'no mode' => array(array_merge($noteFolder, array('StorageName' => 'Shopping.txt')), array(array('upload', 'x'))),
+  'another mode' => array(array_merge($noteFolder, array('StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'append')), array(array('upload', 'x'))),
+  'two files' => array(array_merge($noteFolder, array('StorageName' => 'Two.txt', 'StorageWriteMode' => 'new')), array(array('upload', 'x'), array('upload', 'y'))),
+  'no file' => array(array_merge($noteFolder, array('StorageName' => 'None.txt', 'StorageWriteMode' => 'new')), array()),
+  'a name that climbs' => array(array_merge($noteFolder, array('StorageName' => '../Shopping.txt', 'StorageWriteMode' => 'over')), array(array('upload', 'x'))),
+  'a shared library' => array(array('StorageLibrary' => 'Shared', 'StorageFolder' => '', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'new'), array(array('upload', 'x')))) as $refusalName => $refusalAsk) {
+  list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge(array('StorageAction' => 'write'), $refusalAsk[0]), $refusalAsk[1]);
+  $refusals[$refusalName] = field($reply, 'Outcome'); }
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'download', 'StorageName' => 'Shopping.txt')));
+check('write refuses a file that is not there, a folder, a mode that is neither, any but one file, a name that climbs & a shared library, & changes nothing',
+  $refusals === array('missing' => 'missing', 'a folder' => 'action-invalid', 'no mode' => 'action-invalid', 'another mode' => 'action-invalid', 'two files' => 'upload-failed',
+  'no file' => 'upload-failed', 'a name that climbs' => 'name-invalid', 'a shared library' => 'action-invalid') && $readPage === 'eggs & milk', json_encode($refusals));
+check('no request made PHP complain while apps were used', $storageComplaints === array(), implode("\n", $storageComplaints));
+
+
+// Part 17. The accounts are removed, with the folder signing in made for each, the space each kept in every personal library, Vault & Mine
 // among them, & the record of each one's keys.
 list ($status, $said) = hrcloud3($installed, array('--account', '--remove', 'bob', '-y'));
 check('--account --remove takes bob\'s space in Drive with his account, without following the link in it, & leaves alice\'s', $status === 0
@@ -1882,7 +1963,7 @@ check('--account --remove -y removes alice, & Users & Drive are left empty but f
 rewriteInstalled($configPath, $shippedConfig);
 
 
-// Part 17. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
+// Part 18. Strict contract mode. HRCloud3's contract turns it on while HRCloud3 is in development, & sets every value it requires, so the
 // Engine starts. With one value commented out & one indented it does not start, & ERROR 31027 in root's log names both. The contract is put back.
 $contractPath = mustBeInstallFolder($installed.'/Resources/Contract/app-engine-config.php');
 $shippedContract = (string)file_get_contents($contractPath);
