@@ -171,6 +171,12 @@ WHAT IS HERE.
                                      policy that keeps every page out of a frame of another site, beside its opener policy. From
                                      HRCloud3 v1.1.3, the appearance a user's own page keeps in their account, with its key alone,
                                      each choice it may send, & a record that cannot be read or written.
+  test_apps-cli.php                  The App Core, from v5.1.4ur, which HRCloud3 v1.1.4 brought, against apps it writes: what
+                                     may name an app's file, the allowlist, what a folder may hold & every way it may not, the
+                                     manifest & every way it is refused, an app refused once a request with a warning, what a
+                                     page is told of each app, the app a request names, every status, header & body a browser is
+                                     sent for an app's file, through stand-ins for header() & the rest, the policy the page that
+                                     frames an app is sent, & what -v reports.
   test_limits-cli.php                The limits a command runs under, from v5.0.0: a command a user scope holds, run for real
                                      through a stand-in systemd-run, & the time limit, whether sandboxCommand() built a
                                      sandbox & what sandboxWasBuilt() keeps, the LibreOffice module's command with & without
@@ -188,11 +194,12 @@ the Engine's own, from v5.0.0. test_approvals-cli.php is the Engine's own, from 
 the Gate Core from the parts of HRConvert2's own gate suite that need none of its gate programs. test_encryption-cli.php &
 test_userkeys-cli.php are the Engine's own, from v5.1.0, HRCloud3's suites for the Encryption Core & for each user's own key.
 test_administration-cli.php is HRCloud3's, from its v1.1.2, for what it changed the Engine to give an administrator's page.
+test_apps-cli.php is HRCloud3's, from its v1.1.4, for the App Core it brought to the Engine.
 
 
 WHAT HAS BEEN RUN.
 
-Each has been run from the root of the Example, assembled from the v5.1.0 kit, inside contained.sh, with PHP 8.3.6.
+Each has been run from the root of the Example, assembled from the v5.1.3 kit, inside contained.sh, with PHP 8.3.6.
 
   test_events-cli.php                440 checks, every one passed.
   test_events_load-cli.php           27 checks, every one passed. Four planted faults in engine.php, each failed it.
@@ -201,7 +208,8 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
   test_kernel_without_engine-cli.php 11 checks, every one passed. Two planted faults in the kernel, each failed it.
   test_install-cli.php               69 checks, every one passed. Five planted faults in the Setup Core, each failed it. From
                                      v5.1.0 two more, a retired path looked for, & a name that only begins like one left out,
-                                     each failed it.
+                                     each failed it. From v5.1.2, 72, & two planted faults in Part 17, edge fetching master &
+                                     a tag that lost its v, each failed it.
   test_schedule-cli.php              201 checks, every one passed. Four planted faults in the timer functions, each failed it.
                                      From v5.1.0 four more, a last run of n/a kept, a result longer than systemd writes kept, a
                                      status of four digits kept, & the service asked under the timer's name, each failed it.
@@ -213,7 +221,8 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
                                      ScanCore v2.0.0's files writable by root's group, as GitHub's tarball of the tag holds
                                      them, & root refused the copy with 28008 until each was given the mode the rest have.
                                      From v5.1.0 three more, a bootstrap script that is not shipped refused, or counted as a
-                                     pin that failed, & --check-depends said to be --pipeline's, each failed it.
+                                     pin that failed, & --check-depends said to be --pipeline's, each failed it. From v5.1.2
+                                     two more, an Engine pin & an application pin each left behind, each failed it.
   test_identity-cli.php              50 checks, every one passed, from the Example's assembly & from the Starter's. Twenty
                                      planted faults in the kernel, engine.php & the Setup, Dependency & Environment Cores, each
                                      failed it. Its Part 9, repeated by hand on v4.3.2, found root without posix running a tree
@@ -255,7 +264,9 @@ Each has been run from the root of the Example, assembled from the v5.1.0 kit, i
                                      the Pipeline Core, each failed it. They are the faults of those two files HRConvert2's own
                                      gate suite was held to.
   test_encryption-cli.php            94 checks, every one passed, from the Example's assembly & from the Starter's.
-  test_userkeys-cli.php              60 checks, every one passed, from the Example's assembly & from the Starter's.
+  test_userkeys-cli.php              60 checks, every one passed, from the Example's assembly & from the Starter's. From
+                                     v5.1.1, 65 from the Example's, & three planted faults in its two new parts each failed it.
+                                     From v5.1.2, 65 from the Starter's as well.
 
 ScanCore's own scancore-check-cli.php & scancore-test-cli.php have been run from its folder in the Example's assembly,
 inside contained.sh, from v5.0.1. Every check passed, & all 98 cases. With /tmp writable by root alone, as contained.sh left it
@@ -308,7 +319,12 @@ HRCLOUD3'S OWN.
                                      the loader, each with her password, & reads the policies every page is sent, & that a page
                                      something was written before is sent neither & says so. From v1.1.3 a user keeps a color &
                                      an interface in her account, every page she is signed in to is drawn with them whatever it
-                                     carries, a visitor's with none of them, & one no longer offered is passed over. It reads every version it checks
+                                     carries, a visitor's with none of them, & one no longer offered is passed over. From v1.1.4
+                                     the App Launcher draws Notes, the app page frames it in a sandbox & keeps its frames on this
+                                     site, every page is kept out of every frame & Notes's page is not, the loader answers each of
+                                     Notes's files to whoever asks & an app's page only into a frame of this site, & a user keeps
+                                     a file through the Storage Core's write action, new & over one that is there, & is refused
+                                     what it refuses. It reads every version it checks
                                      from the tree, the kernel's, the Engine's & each core's among them from v1.0.1, so a release
                                      changes it only where its checks change. It installs, so it runs inside
                                      contained-install.sh, from the root of the HRCloud3 tree.
@@ -332,8 +348,14 @@ plant.py, which also writes each fault into the copy of the tree it is handed, &
   Browser/browsercheck.sh            contained-install.sh with one folder bound writable at /mnt/out, adds an administrator & a user,
   Browser/contained-out.sh           & runs browsercheck.py, which drives every page in headless Chrome as they would: signing in &
   Browser/shownames.php              out, settings, Files at the level the mode names, rules, the Admin page, & from v1.1.3 each
-  Browser/run-browsers.sh            setting kept as it changes & a level changed through its dialog. Every request is answered by
-                                     php-cgi as the web server account, & a request for any other site is refused. It saves each
+  Browser/run-browsers.sh            setting kept as it changes & a level changed through its dialog. From v1.1.4 it opens Notes
+                                     from the App Launcher, keeps, reads back, renames & deletes a note, has the page ask before it
+                                     is left while a note is not kept, & has Notes's frame ask what the page must refuse & try to
+                                     leave for another site. A request for cloudCore.php is answered by php-cgi as the web server
+                                     account, from v1.1.4 through a server on the sandbox's loopback that the browser connects to,
+                                     so PHP is handed what the browser says of where each request is going, as Apache hands it
+                                     over. Every other address is answered from the hosted location, & a request for any other
+                                     site is refused. It saves each
                                      page as it was sent, & a picture of each step, & holds what each step leaves on the disk to
                                      what the documents say, opening every sealed name with shownames.php, which uses sodium alone.
                                      run-browsers.sh runs it once for each mode, none, install, user, choice, compress & mark.
@@ -346,17 +368,55 @@ plant.py, which also writes each fault into the copy of the tree it is handed, &
 
   Faults/plant.py                    The fault planter, which calibrates every tool above. It plants each fault a declared list names
   Faults/v1.1.3.json                 into a copy of the tree, one at a time, runs the tool that must catch it, puts the file back as it
-  Faults/planter-check.json          was, & says KILLED only where the check the list names failed. A control, which changes only a
-                                     comment, must survive, so a planter or a runner that calls anything a failure is seen to.
-                                     v1.1.3.json declares the faults v1.1.3 was calibrated with. planter-check.json calibrates the
-                                     planter itself: each of its five faults must come out as its Why says, one for each verdict the
-                                     planter gives, & the planter must then exit 1.
-    sudo python3 -I -B Documentation/Build/Faults/plant.py <copy of the tree> Documentation/Build/Faults/v1.1.3.json <results folder> [id ...]
+  Faults/v1.1.4.json                 was, & says KILLED only where the check the list names failed. A control, which changes only a
+  Faults/planter-check.json          comment, must survive, so a planter or a runner that calls anything a failure is seen to.
+                                     v1.1.3.json declares the faults v1.1.3 was calibrated with, & v1.1.4.json those of v1.1.4.
+                                     planter-check.json calibrates the planter itself: each of its five faults must come out as its
+                                     Why says, one for each verdict the planter gives, & the planter must then exit 1.
+    sudo python3 -I -B Documentation/Build/Faults/plant.py <copy of the tree> Documentation/Build/Faults/v1.1.4.json <results folder> [id ...]
 
   Upgrade/upgrade-cli.php            The upgrade test, from the release before to this one, which each release changes to begin at the
                                      one before it. It installs the older tree, uses it as an administrator & a user would, unpacks
                                      the newer over it as README.md says, & holds what each kept to what it should be.
-    sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Upgrade/upgrade-cli.php <v1.1.2 tree> <v1.1.3 tree>
+    sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Upgrade/upgrade-cli.php <v1.1.3 tree> <v1.1.4 tree>
+
+From the root of the HRCloud3 v1.1.4 tree, made from a git archive of 45847f0 with the drop-in unpacked over it, on canon v5.1.4 with
+HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0, each suite by its own command, & every fault planted by Faults/plant.py from
+Faults/v1.1.4.json, & from Faults/v1.1.3.json but F113-29, whose upgrade test began at v1.1.2. The browser was Chrome for Testing
+153.0.8010.12, headless, driven by Playwright 1.63.0, & cloudCore.php was answered through the browser check's server on the sandbox's
+loopback:
+  test_apps-cli.php                  80 checks, every one passed, inside contained.sh. F114-09 to F114-13 & F114-20, planted in the App
+                                     Core, each failed the check it names, & the control, C114-03, passed. Its first draft passed with
+                                     Cross-Origin-Resource-Policy same-origin on an app's files, which stopped Notes in Chrome, so the
+                                     check of that header names what a page of no site needs now.
+  test_hrcloud3-cli.php              285 checks, every one passed, inside contained-install.sh. Its Part 16 holds apps, the write action &
+                                     the policy that keeps every page out of every frame. F114-15 to F114-18 & F114-24 each failed the
+                                     check it names. Its first run failed 12 checks, each the suite's own: it still counted 16 files
+                                     the loader serves, logged no Apps asset, & its Part 16 asked for bob's pages after Part 15 signed
+                                     him out.
+  test_userkeys-cli.php              65 checks, every one passed, inside contained.sh. F114-01, F114-03 & F114-04 each failed the check it
+                                     names, & the control, C114-01, passed.
+  test_administration-cli.php        60 checks, every one passed, inside contained.sh. F114-02 failed the check it names.
+  test_install-cli.php               72 checks, every one passed, inside contained-install.sh. F114-05 failed the check it names.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, 2,501 checks over twenty one suites. run-suites.sh gave every
+  count again, ten times over.
+  The browser check passed in every mode, none with 238 checks, install 242, user 271, choice 300, compress 254 & mark 238, & its found
+  steps, in modes install & user, passed four times more. vnu found no error in the 346 pages the six modes saved. F114-14, F114-19,
+  F114-21 & F114-22 each failed the check it names in mode none, & F114-23 in mode user.
+  The upgrade test from v1.1.3, 13 checks, every one passed. F114-06 to F114-08 each failed the check it names, & the control, C114-02,
+  passed.
+  v1.1.3.json's faults but F113-29, planted in this tree, each failed the check it names, & both its controls passed, but F113-32, which
+  takes both of the Engine's framing headers out. From v1.1.4 every page HRCloud3 draws is sent frame-ancestors 'none' as well, so the
+  framing step still sees the sign in page refused, & passes, as it should. v1.1.4.json declares the same fault as F114-24, which
+  test_hrcloud3-cli.php failed by its check of both of the Engine's headers.
+  planter-check.json's five faults came out SURVIVED, KILLED ELSEWHERE, CAUGHT, NOT PLANTED & KILLED, as each says it must, & the
+  planter exited 1.
+  Testing found four faults of HRCloud3's, each fixed before this run: app files sent same-origin, which a page of no site cannot load;
+  a sign out sent while the key was being traded, which left the tab signed in; the Files page drawing an answer to a listing it had
+  since replaced; & an account action sent while the key was being traded, so what a recovery key unlocked was kept for the key the
+  trade spent. The browser check found the last three once it answered cloudCore.php through a server, where requests are answered side
+  by side as Apache answers them. Before then a route answered each in turn, & never handed PHP the Sec-Fetch headers, which the browser
+  adds after a route sees a request. Five of its steps read the page before it had settled, & wait for it now.
 
 From the root of the HRCloud3 v1.1.3 tree, made from a git archive of 8509e30 with the second delivery's drop-in unpacked over it, on
 canon v5.1.0 with HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0, each suite by its own command, & every fault planted by

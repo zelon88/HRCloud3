@@ -11,13 +11,15 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.4.
 // / The end of every page. It starts the script library, & the sign in library where accounts are on, & closes what header.php opened.
 // / From v1.1.0 it draws a button for each of this server's terms of service & privacy policy the Engine offers, below every page. Each
 // / sends a form of its own, which opens the document in a new tab, & which a button on the sign in page sends as well, by its id.
 // / The footer is the one component every page shares, & each library must be running before the page sends anything.
 // / The page tells the sign in library only whether it is signed in, how often to trade its key & where to send it. The key is in the tab,
 // / & never in a page.
+// / From v1.1.4 a page whose request named an app draws itself again with that app, so a page that loads again, & a sign in on its way to
+// / the app page, still lead to the app.
 // / It reads $PageName, $InterfaceAssets, $InterfaceToUse, $LanguageToUse, $ColorToUse, $PageData, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -41,6 +43,7 @@ $footerChoices = array('interface' => (string)$InterfaceToUse, 'language' => (st
 $footerHome = 'cloudCore.php?interface='.rawurlencode((string)$InterfaceToUse).'&language='.rawurlencode((string)$LanguageToUse).'&color='.rawurlencode((string)$ColorToUse);
 // / The fields that draw this page again. A sign in page draws the page its request asked for, which is where signing in leads.
 $footerHere = array(array('page', ($PageName === 'engine' ? (string)($PageData['Resume'] ?? 'home') : (string)$PageName)), array('interface', (string)$InterfaceToUse), array('language', (string)$LanguageToUse), array('color', (string)$ColorToUse));
+if (isset($PageData['App']['Name']) && is_string($PageData['App']['Name'])) $footerHere[] = array('App', $PageData['App']['Name']);
 $footerMessages = $TextOutcomes;
 $footerMessages['password-short'] = $TextOutcomes['password-short'].' '.(int)($footerState['MinimumPasswordLength'] ?? 12).'.';
 $footerFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;

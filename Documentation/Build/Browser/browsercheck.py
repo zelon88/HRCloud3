@@ -1,8 +1,9 @@
-# HRCloud3 v1.1.3. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
+# HRCloud3 v1.1.4. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
 # the repository from v1.1.3. browsercheck.sh, beside it, installs HRCloud3 inside contained-out.sh & runs it as:
 #   python3 -I browsercheck.py [mark] <level>
-# Every request the browser sends is answered here: cloudCore.php through php-cgi as www-data, as Apache would hand it over, & every
-# other address from the hosted location. A request for any other site is refused, & is a problem. It drives what a user & an
+# Every request the browser sends is answered here: cloudCore.php through php-cgi as www-data, as Apache would hand it over, by a server
+# the browser connects to on the sandbox's loopback, & every other address from the hosted location. A request for any other site is
+# refused, & is a problem. It drives what a user & an
 # administrator do, & holds each page to what it should say & do, & what each leaves on the disk to what the documents say it is.
 # It reports every console message, page error, failed request & answer of 400 or more, saves each page's HTML as the server sent it,
 # & each page's as the browser held it where a step says, & a screenshot of each step, into /mnt/out, with every check it made in
@@ -10,11 +11,18 @@
 # check that did not hold, & ends with how many checks passed & how many problems there were. It exits 1 where there was a problem.
 # From v1.1.3's second delivery it names the browser's version on the line before the last, & a frame another site's page holds is
 # judged refused by what the browser reports of the refusal, never by how the browser names or addresses the frame.
+# From v1.1.4 a step that reloads the Files page waits for the Files page itself before it reads what only that page holds, because a
+# reload first draws the sign in page, which trades the key & draws the Files page again.
+# From v1.1.4 as well, cloudCore.php is handed what the browser says of where each request is going, as Sec-Fetch-Dest, Sec-Fetch-Site &
+# Sec-Fetch-Mode, & every header it sends twice, as Apache hands them over & sends them. The browser adds those three after a route sees
+# a request, so a request for cloudCore.php is let go on, to a server here on the sandbox's loopback, which reads them as Apache would.
+# The App Launcher draws Notes, & a step drives Notes in its sandboxed frame, keeps, renames, reads back & deletes a note, & holds the
+# frame & the App Core to what ABOUT_APPS.txt says.
 # HRC3_CHROME names the browser to run. Where it is not set, /usr/bin/google-chrome is run where there is one, & the Chromium
 # Playwright installs where there is not. The browser runs with no sandbox of its own, because it is inside bubblewrap's.
 # It removes nothing. What it writes is in /mnt/out, & in the memory the sandbox gives the installation.
 # See Documentation/Build/Tests/README.txt.
-import sys, os, re, json, time, pwd, subprocess, urllib.parse, hashlib, traceback
+import sys, os, re, json, time, pwd, subprocess, urllib.parse, hashlib, traceback, socket, threading, http.server
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,6 +59,40 @@ HIDDEN = 'Hidden name ('
 # / From v1.1.3's second delivery the browser's version & where it was run from, printed with the result & kept in browsercheck.json,
 # / because what a browser reports can change between its versions.
 BROWSER = {'version': '', 'executable': CHROME or 'the Chromium Playwright installs'}
+# / From v1.1.4 what the step apps-asks has Notes's frame ask the page around it, by message, as an app would: a folder above its own, a
+# / name that climbs, an operation that is not one, & a folder inside its own that is not there. It answers each by its Id.
+APPS_ASKS = '''() => new Promise((resolve) => {
+  const outcomes = {};
+  addEventListener('message', (event) => {
+    if (event.source !== parent || !event.data || event.data.Id < 900) return;
+    outcomes[event.data.Id] = event.data.Outcome;
+    if (Object.keys(outcomes).length === 4) resolve(outcomes); });
+  parent.postMessage({ HRC3App: 1, Id: 900, Op: 'list', Folder: ['..'] }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 901, Op: 'read', Name: '../Groceries.txt' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 902, Op: 'format' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 903, Op: 'list', Folder: ['Apps'] }, '*');
+  setTimeout(() => resolve(outcomes), 15000); })'''
+# / From v1.1.4 what the step apps-asks has Notes's frame ask as well: hello, which names the library & the folder it keeps notes in, &
+# / unsaved, with something that is neither true nor false, which the page takes as false. It hands back each answer by its Id.
+APPS_HELLO = '''() => new Promise((resolve) => {
+  const replies = {};
+  addEventListener('message', (event) => {
+    if (event.source !== parent || !event.data || (event.data.Id !== 910 && event.data.Id !== 911)) return;
+    replies[event.data.Id] = event.data;
+    if (Object.keys(replies).length === 2) resolve(replies); });
+  parent.postMessage({ HRC3App: 1, Id: 910, Op: 'hello' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 911, Op: 'unsaved', Unsaved: 'yes' }, '*');
+  setTimeout(() => resolve(replies), 15000); })'''
+# / From v1.1.4 what the step apps-keep has the app page do once Notes holds what was typed: wait until the page is told it is not kept,
+# / & then say whether the page asks before it is left, as a browser asks where beforeunload is cancelled. A page that is never told so
+# / within 20 seconds says so.
+LEAVING_ASKS = '''() => new Promise((resolve) => {
+  const started = Date.now();
+  const look = () => {
+    if (HRC3Apps.unsaved === true) resolve(window.dispatchEvent(new Event('beforeunload', { cancelable: true })) ? 'lets go' : 'asks');
+    else if (Date.now() - started > 20000) resolve('never told');
+    else setTimeout(look, 10); };
+  look(); })'''
 
 # / Opens every name beneath a folder of a library with sodium alone, by the tool beside this one, with the data key & the account's keys under
 # / the password given, & hands back each entry by the path a user sees, & every name on the disk that is not sealed.
@@ -70,12 +112,16 @@ def ivs_kept(folder):
             return False
     return True
 
-def run_cgi(method, query, body, content_type):
+def run_cgi(method, query, body, content_type, fetched=None):
     env = ['REDIRECT_STATUS=200', 'GATEWAY_INTERFACE=CGI/1.1', 'REQUEST_METHOD=' + method, 'QUERY_STRING=' + query,
            'SCRIPT_FILENAME=' + HOSTED + '/cloudCore.php', 'SCRIPT_NAME=' + PREFIX + 'cloudCore.php',
            'REQUEST_URI=' + PREFIX + 'cloudCore.php' + ('?' + query if query else ''), 'SERVER_NAME=localhost', 'SERVER_PORT=80',
            'REMOTE_ADDR=127.0.0.1', 'HTTP_HOST=localhost', 'HTTP_USER_AGENT=browsercheck', 'SERVER_PROTOCOL=HTTP/1.1',
            'CONTENT_TYPE=' + (content_type or ''), 'CONTENT_LENGTH=' + str(len(body))]
+    # / From v1.1.4 what the browser says of where a request is going, as Apache hands each header over.
+    for name, value in sorted((fetched or {}).items()):
+        if value:
+            env.append('HTTP_' + name.upper().replace('-', '_') + '=' + value)
     done = subprocess.run(['runuser', '-u', 'www-data', '--', 'env', '-i'] + env + ['php-cgi', '-d', 'sendmail_path=/tmp/sendmail.sh'],
                           input=body, capture_output=True, timeout=120)
     raw = done.stdout
@@ -84,18 +130,104 @@ def run_cgi(method, query, body, content_type):
     if split < 0:
         split, gap = raw.find(b'\n\n'), 2
     head, payload = (raw[:split], raw[split + gap:]) if split >= 0 else (b'', raw)
-    status, headers = 200, {}
+    status, headers, lines = 200, {}, []
     for line in head.decode('latin-1').splitlines():
         if ':' not in line:
             continue
         name, value = line.split(':', 1)
         if name.lower() == 'status':
             status = int(value.strip().split()[0])
+            continue
+        # / From v1.1.4 every header is sent as PHP sent it, a header sent twice twice, as Apache sends them. The record of a page holds
+        # / one sent twice as one, its values joined by a comma, as a browser reads two.
+        lines.append((name.strip(), value.strip()))
+        if name.strip() in headers:
+            headers[name.strip()] += ', ' + value.strip()
         else:
             headers[name.strip()] = value.strip()
     if done.stderr.strip():
         problems.append(('php-stderr', step['name'], done.stderr.decode('utf-8', 'replace')[:400]))
-    return status, headers, payload
+    return status, headers, payload, lines
+
+# / Notes what one request for cloudCore.php sent & was answered, as every check that counts requests reads it, & saves each page it was
+# / answered with. One at a time, because the server here answers requests side by side.
+keeping = threading.Lock()
+def keep_request(method, query, body, content_type, status, headers, payload):
+    with keeping:
+        if 'x-www-form-urlencoded' in content_type:
+            fields = urllib.parse.parse_qs(body.decode('utf-8', 'replace'), keep_blank_values=True)
+            if fields.get('SignInAction', [''])[0] != '':
+                sent[fields['SignInAction'][0]] = sorted(fields)
+            # / From v1.1.0 what each sign in & registration was answered, so a step that waits in vain says what the page was told.
+            if fields.get('SignInAction', [''])[0] in ('signin', 'register'):
+                answered.append((step['name'], fields['SignInAction'][0], status, payload[:300].decode('utf-8', 'replace')))
+        # / From v1.1.3 a request a library is asked with, which a page's script sends as a multipart form, names its StorageAction too.
+        storage_action = re.search(rb'name="StorageAction"\r\n\r\n([a-z-]{1,32})\r\n', body)
+        requests.append((step['name'], method, 'cloudCore.php' + ('?' + query if query else ''), status, urllib.parse.parse_qs(body.decode('utf-8', 'replace')).get('SignInAction', [''])[0],
+            storage_action.group(1).decode('ascii') if storage_action else ''))
+        if b'<!doctype html>' in payload[:600].lower():
+            name = '%02d-%s.html' % (len(pages) + 1, step['name'])
+            open(os.path.join(OUT, name), 'wb').write(payload)
+            pages.append((name, status, headers))
+
+# / From v1.1.4 the stand-in for Apache, which answers cloudCore.php through php-cgi, & reads what the browser says of where each request
+# / is going as Apache hands it over. The route lets nothing else go on to it, but Chrome asks for a page's icon itself, past the route,
+# / so a file of the hosted location is answered as the route answers one. Anything else is answered 404, & is a problem, unrouted-request.
+class Apache(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, form, *arguments):
+        return
+
+    def answer_request(self):
+        address = urllib.parse.urlsplit(self.path)
+        length = int(self.headers.get('Content-Length') or 0)
+        body = self.rfile.read(length) if length > 0 else b''
+        content_type = self.headers.get('Content-Type', '') or ''
+        relative = address.path[len(PREFIX):] if address.path.startswith(PREFIX) else ''
+        target = os.path.normpath(os.path.join(HOSTED, relative)) if relative not in ('', 'cloudCore.php') else ''
+        if target != '' and target.startswith(HOSTED + '/') and os.path.isfile(target) and not target.endswith('.php') and self.command in ('GET', 'HEAD'):
+            requests.append((step['name'], self.command, relative, 200, ''))
+            status, lines, payload = 200, [('Content-Type', TYPES.get(os.path.splitext(target)[1], 'application/octet-stream'))], open(target, 'rb').read()
+        elif relative != 'cloudCore.php':
+            problems.append(('unrouted-request', step['name'], 'http://localhost' + self.path))
+            status, lines, payload = 404, [('Content-Type', 'text/plain; charset=utf-8')], b'Not found'
+        else:
+            fetched = {name: self.headers.get(name, '') or '' for name in ('sec-fetch-dest', 'sec-fetch-site', 'sec-fetch-mode')}
+            status, headers, payload, lines = run_cgi(self.command, address.query, body, content_type, fetched)
+            keep_request(self.command, address.query, body, content_type, status, headers, payload)
+        self.send_response(status)
+        for name, value in lines:
+            if name.lower() not in ('content-length', 'connection', 'transfer-encoding', 'date', 'server'):
+                self.send_header(name, value)
+        self.send_header('Content-Length', str(len(payload)))
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(payload)
+
+    do_GET = do_POST = do_HEAD = answer_request
+
+# / The server answers on the sandbox's loopback alone, on port 80, as IPv4 & as IPv6 where the sandbox has it, because a browser may ask
+# / either for localhost. The sandbox has a network of its own, which holds nothing but its loopback.
+class Loopback(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+class LoopbackSix(Loopback):
+    address_family = socket.AF_INET6
+
+def serve():
+    try:
+        servers = [Loopback(('127.0.0.1', 80), Apache)]
+    except OSError as thrown:
+        sys.stderr.write('The server cloudCore.php is answered by could not listen on 127.0.0.1, port 80: ' + str(thrown) + '\n')
+        sys.exit(1)
+    try:
+        servers.append(LoopbackSix(('::1', 80), Apache))
+    except OSError:
+        pass
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    return servers
 
 def answer(route, request):
     address = urllib.parse.urlsplit(request.url)
@@ -105,25 +237,10 @@ def answer(route, request):
         route.abort()
         return
     relative = path[len(PREFIX):]
+    # / From v1.1.4 cloudCore.php is let go on to the server here, which the browser asks as it would Apache, with what it says of where
+    # / the request is going, which it adds after a route sees the request. keep_request() notes it there.
     if relative == 'cloudCore.php':
-        body = request.post_data_buffer or b''
-        status, headers, payload = run_cgi(request.method, address.query, body, request.headers.get('content-type', ''))
-        if 'x-www-form-urlencoded' in request.headers.get('content-type', ''):
-            fields = urllib.parse.parse_qs(body.decode('utf-8', 'replace'), keep_blank_values=True)
-            if fields.get('SignInAction', [''])[0] != '':
-                sent[fields['SignInAction'][0]] = sorted(fields)
-            # / From v1.1.0 what each sign in & registration was answered, so a step that waits in vain says what the page was told.
-            if fields.get('SignInAction', [''])[0] in ('signin', 'register'):
-                answered.append((step['name'], fields['SignInAction'][0], status, payload[:300].decode('utf-8', 'replace')))
-        # / From v1.1.3 a request a library is asked with, which a page's script sends as a multipart form, names its StorageAction too.
-        storage_action = re.search(rb'name="StorageAction"\r\n\r\n([a-z-]{1,32})\r\n', body)
-        requests.append((step['name'], request.method, relative + ('?' + address.query if address.query else ''), status, urllib.parse.parse_qs(body.decode('utf-8', 'replace')).get('SignInAction', [''])[0],
-            storage_action.group(1).decode('ascii') if storage_action else ''))
-        if b'<!doctype html>' in payload[:600].lower():
-            name = '%02d-%s.html' % (len(pages) + 1, step['name'])
-            open(os.path.join(OUT, name), 'wb').write(payload)
-            pages.append((name, status, headers))
-        route.fulfill(status=status, headers=headers, body=payload)
+        route.continue_()
         return
     target = os.path.normpath(os.path.join(HOSTED, relative))
     if not target.startswith(HOSTED + '/') or not os.path.isfile(target) or target.endswith('.php'):
@@ -161,6 +278,7 @@ def last_code():
     found = re.findall(r'is ([A-HJ-NP-Z2-9]{10})', open('/tmp/mailbox.txt').read())
     return found[-1] if found else ''
 
+SERVERS = serve()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=(CHROME or None), args=['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'])
     BROWSER['version'] = browser.version
@@ -234,7 +352,17 @@ with sync_playwright() as playwright:
         page.click("[data-hrc3-go='apps']")
     page.wait_for_load_state('load')
     expect(page.title() == 'Apps - HRCloud3' and page.eval_on_selector(".hrc3-nav [aria-current='page']", 'e => e.textContent.trim()') == 'Apps', 'Apps is drawn, titled ' + page.title())
-    expect(page.eval_on_selector('#hrc3Launcher .hrc3-empty', 'e => e.textContent.trim()') == 'No apps are installed yet.', 'the App Launcher says no app is installed yet')
+    # / From v1.1.4 the App Launcher draws a tile for Notes, with its icon, its title & what it is, where it said no app was installed.
+    expect(page.eval_on_selector_all('#hrc3Launcher .hrc3-app-tile', "t => t.map(x => [x.getAttribute('data-hrc3-go'), x.getAttribute('data-hrc3-app'), "
+                                     "x.querySelector('.hrc3-app-title').textContent.trim(), x.querySelector('.hrc3-app-description').textContent.trim()])")
+           == [['app', 'Notes', 'Notes', 'Write notes, kept in your own library.']] and page.locator('#hrc3Launcher .hrc3-empty').count() == 0,
+           'the App Launcher draws one tile, for Notes, with what it is')
+    try:
+        page.wait_for_function("() => { const i = document.querySelector('#hrc3Launcher .hrc3-app-icon'); return !!i && i.complete && i.naturalWidth > 0; }", timeout=20000)
+        icon_drawn = True
+    except Exception:
+        icon_drawn = False
+    expect(icon_drawn, "Notes's icon is drawn, as the App Core serves it")
     shot(page, '02-apps')
     with page.expect_navigation():
         page.click("[data-hrc3-go='home']")
@@ -245,7 +373,9 @@ with sync_playwright() as playwright:
     # / is begun while the page is being left, because its answer would be lost with the page. A trade under way is made to wait here.
     step['name'] = 'trade-wait'
     try:
-        page.evaluate("HRC3SignIn.waiting = []")
+        # / From v1.1.4 the step holds the page as a trade does once no trade is under way, in one turn of the page, because a trade answered
+        # / after it would answer what the step is holding & let the page go.
+        page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting === null) { HRC3SignIn.waiting = []; resolve(true); } else setTimeout(look, 20); }; look(); })")
         page.evaluate("HRC3.go('apps', [])")
         page.wait_for_timeout(1500)
         expect(page.title() == 'Home - HRCloud3' and page.evaluate("Array.isArray(HRC3SignIn.waiting) && HRC3SignIn.waiting.length === 1"),
@@ -254,8 +384,9 @@ with sync_playwright() as playwright:
             page.evaluate("(() => { const waiters = HRC3SignIn.waiting; HRC3SignIn.waiting = null; waiters.forEach((waiter) => waiter(false)); })()")
         page.wait_for_load_state('load')
         expect(page.title() == 'Apps - HRCloud3' and page.locator('#hrc3SignOut').count() == 1, 'and goes once the trade is done, signed in')
+        # / From v1.1.4 this waits for a trade the timer began to be done first, in the same turn of the page, as the step's start does.
         with page.expect_navigation():
-            leaving = page.evaluate("(() => { HRC3.go('home', []); let answered = null; HRC3SignIn.exchange((traded) => { answered = traded; }); return HRC3SignIn.leavingUntil > Date.now() && answered === false && HRC3SignIn.waiting === null; })()")
+            leaving = page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting !== null) { setTimeout(look, 20); return; } HRC3.go('home', []); let answered = null; HRC3SignIn.exchange((traded) => { answered = traded; }); resolve(HRC3SignIn.leavingUntil > Date.now() && answered === false && HRC3SignIn.waiting === null); }; look(); })")
         page.wait_for_load_state('load')
         expect(leaving is True and page.title() == 'Home - HRCloud3' and page.locator('#hrc3SignOut').count() == 1, 'once a button leaves the page no trade is begun, & the next page is signed in')
     except Exception as thrown:
@@ -563,9 +694,30 @@ with sync_playwright() as playwright:
         page.wait_for_function("document.getElementById('hrc3FilesEmpty').textContent === 'The trash is empty.' && !document.getElementById('hrc3FilesEmpty').hidden", timeout=20000)
         page.click('#hrc3FilesTrashToggle')
 
+        # / From v1.1.4 only the answer to the listing asked for last is drawn, because a server answers requests side by side. The step
+        # / holds the trash's answer back in the page, shows the files again before it comes, & sees the files still drawn once it has come.
+        step['name'] = 'files-crossed'
+        page.wait_for_function("HRC3Files.view === 'files' && document.querySelectorAll('#hrc3FilesBody tr').length > 0", timeout=20000)
+        listed = row_names()
+        page.evaluate("() => { const send = HRC3Files.send; HRC3Files.sendUnheld = send; HRC3Files.send = function (fields, file, onReply, onProgress) { "
+                      "const held = fields.some((field) => field[0] === 'StorageAction' && field[1] === 'trash'); "
+                      "return send.call(this, fields, file, held ? function (reply) { setTimeout(function () { onReply(reply); }, 1500); } : onReply, onProgress); }; }")
+        page.click('#hrc3FilesTrashToggle')
+        page.click('#hrc3FilesTrashToggle')
+        page.wait_for_timeout(2500)
+        crossed = row_names()
+        page.evaluate("() => { HRC3Files.send = HRC3Files.sendUnheld; delete HRC3Files.sendUnheld; }")
+        expect(crossed == listed and page.evaluate('HRC3Files.view') == 'files' and page.is_hidden('#hrc3FilesEmpty'),
+               'an answer to a listing the page has since replaced is not drawn, so the trash answered late leaves the files drawn: ' + json.dumps([listed, crossed]))
+
         step['name'] = 'files-shared'
         page.select_option('#hrc3FilesLibrary', 'Shared')
         page.wait_for_function("document.getElementById('hrc3FilesLibraryNote').textContent.indexOf('You can only read it.') > 0", timeout=20000)
+        # / From v1.1.4 the step waits for the listing, which says whether the library may be written, because the note is drawn first.
+        try:
+            page.wait_for_function("['hrc3FilesUploadLabel', 'hrc3FilesNewFolder', 'hrc3FilesTrashToggle'].every((id) => document.getElementById(id).hidden)", timeout=20000)
+        except Exception:
+            pass
         expect(not page.is_visible('#hrc3FilesUploadLabel') and not page.is_visible('#hrc3FilesNewFolder') and not page.is_visible('#hrc3FilesTrashToggle'), 'a library its user only reads offers no change & no trash')
         expect(page.evaluate('window.location.hash') == '#Shared', 'the address names the library')
         shot(page, '24-files-shared')
@@ -698,6 +850,15 @@ with sync_playwright() as playwright:
         page.goto(BASE + 'cloudCore.php?page=files')
         page.wait_for_load_state('load')
         page.wait_for_function("document.title === 'Sign in - HRCloud3'", timeout=20000)
+        # / From v1.1.4 the step waits for the page to go home once the key its tab kept is refused, which it does 2.5 seconds after it
+        # / says so, because a sign in begun before then goes with the page. The page it goes to holds no key & says nothing.
+        page.wait_for_function("() => document.title === 'Sign in - HRCloud3' && typeof HRC3SignIn !== 'undefined' && HRC3SignIn.key === '' "
+                               "&& (() => { const m = document.getElementById('hrc3SignInMessage'); return !m || m.hidden || m.textContent.trim() === ''; })()", timeout=20000)
+        page.wait_for_load_state('load')
+        # / Home is where it went, so the Files page is asked for again, by a tab that holds no key now, & is drawn the sign in page at once.
+        page.goto(BASE + 'cloudCore.php?page=files')
+        page.wait_for_load_state('load')
+        page.wait_for_function("document.title === 'Sign in - HRCloud3'", timeout=20000)
         sign_in_with(reset_password, 'Files - HRCloud3')
         state['password'] = reset_password
         # / From v1.1.0 a name her locked key sealed is hidden too, & is listed as it is on the disk, so every entry here is, the folder among them.
@@ -731,7 +892,15 @@ with sync_playwright() as playwright:
         shot(page, '33-user-unlock-form')
         page.fill("#hrc3UnlockForm input[name='SignInRecoveryKey']", recovery.lower().replace('-', ' '))
         page.fill("#hrc3UnlockForm input[name='SignInPassword']", reset_password)
+        # / From v1.1.4 an account action waits for a trade of the key under way, because the keys unlocked are kept for the key it presents.
+        # / The step holds the page as a trade does, once no trade is under way, & lets it go once it has seen that nothing was sent.
+        page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting === null) { HRC3SignIn.waiting = []; resolve(true); } else setTimeout(look, 20); }; look(); })")
+        before = sent_count('recovery-unlock')
         page.click("#hrc3UnlockForm button[type='submit']")
+        page.wait_for_timeout(1000)
+        held = sent_count('recovery-unlock') - before
+        page.evaluate("(() => { const waiters = HRC3SignIn.waiting || []; HRC3SignIn.waiting = null; waiters.forEach((waiter) => waiter(false)); })()")
+        expect(held == 0, 'unlocking waits while a trade of the key is under way, & sends nothing: ' + str(held))
         expect(status_text(page, "#hrc3UnlockForm [data-hrc3-status]") == 'Your files were unlocked.', 'her recovery key, typed in lower case with spaces, unlocks them')
         expect(not page.is_visible('#hrc3LockedKeys') and not page.is_visible("#hrc3UnlockForm button[type='submit']"), 'the notice goes, & so does the form, but for what it said')
         shot(page, '34-user-unlocked')
@@ -759,7 +928,11 @@ with sync_playwright() as playwright:
         os.chmod(planted, 0o600)
         page.reload()
         page.wait_for_load_state('load')
-        page.wait_for_function("(t) => document.getElementById('hrc3FilesNote').textContent === t", arg=note, timeout=30000)
+        # / From v1.1.4 it waits for the Files page itself, titled as go_to() would find it, & reads the note only there. The load
+        # / waited for above can be the sign in page's, which holds no note. REL-HRCloud3-v1.1.3 finding 13.
+        page.wait_for_function("document.title === 'Files - HRCloud3'", timeout=30000)
+        page.wait_for_function("(t) => document.title === 'Files - HRCloud3' && document.getElementById('hrc3FilesNote') !== null"
+                               " && document.getElementById('hrc3FilesNote').textContent === t", arg=note, timeout=30000)
         expect(wait_rows(rows), 'the page lists the file another program put there, & says it was encrypted: ' + note)
         names, plain, opened = shown(os.path.join(space, 'Files'), state['password'])
         expect(names.get('found.txt', {}).get('FileKey') == expected_key and names.get('found.txt', {}).get('NameKey') == expected_key and not os.path.exists(planted) and plain == []
@@ -806,8 +979,10 @@ with sync_playwright() as playwright:
         exact_name = re.compile('^' + re.escape(name) + '$')
         page.locator('#hrc3FilesBody tr', has=page.locator('td:nth-child(2) .hrc3-link-button', has_text=exact_name)).locator("td.hrc3-choose input[type='checkbox']").check()
 
+    # / From v1.1.4 a folder is listed once its rows are drawn or it says it is empty, & not while the page still says Loading, which it
+    # / says before its first listing is answered.
     def wait_listed():
-        page.wait_for_function("() => { const t = document.getElementById('hrc3FilesTable'); const e = document.getElementById('hrc3FilesEmpty'); return (t && !t.hidden && document.querySelectorAll('#hrc3FilesBody tr').length > 0) || (e && !e.hidden); }", timeout=20000)
+        page.wait_for_function("() => { const t = document.getElementById('hrc3FilesTable'); const e = document.getElementById('hrc3FilesEmpty'); return (t && !t.hidden && document.querySelectorAll('#hrc3FilesBody tr').length > 0) || (e && !e.hidden && e.textContent.trim() !== 'Loading'); }", timeout=20000)
         page.wait_for_timeout(300)
 
     # / From v1.1.0 a user's rules put files away for her, in Settings, & the Files page organizes, moves & deletes what she chooses.
@@ -1391,6 +1566,149 @@ with sync_playwright() as playwright:
         expect(said == 'Saved.' and not page.is_checked('#hrc3Compress0') and open(os.path.join(drive_space(), 'Compression')).read() == 'off\n',
             'turning it off says: ' + said + ', & is kept')
 
+    # / From v1.1.4 the frame of the app page that holds Notes, once Notes is loaded in it, or None.
+    def notes_frame():
+        for attempt in range(150):
+            for frame in page.frames:
+                if frame.parent_frame is not None and 'AppFile=notes.html' in frame.url:
+                    return frame
+            page.wait_for_timeout(100)
+        return None
+
+    # / The notes Drive keeps for her, by the name on the disk opened as the page shows it, & every name & plain name beneath Files.
+    def notes_kept():
+        names, plain, opened = shown(os.path.join(drive_space(), 'Files'), state['password'])
+        return {name[len('Apps/Notes/'):]: entry for name, entry in names.items() if name.startswith('Apps/Notes/')}, names, plain
+
+    # / Says whether something in the frame comes to hold, & never throws, so a step that waits in vain is a check that failed.
+    def frame_holds(frame, script, argument=None):
+        try:
+            frame.wait_for_function(script, arg=argument, timeout=20000)
+            return True
+        except Exception:
+            return False
+
+    # / From v1.1.4 Notes runs in a sandboxed frame of the app page, & keeps each note in Apps/Notes in Drive, through the page alone.
+    def apps_steps():
+        step['name'] = 'apps-open'
+        go_to('apps', 'Apps - HRCloud3')
+        with page.expect_navigation():
+            page.click("#hrc3Launcher [data-hrc3-app='Notes']")
+        page.wait_for_load_state('load')
+        expect(page.title() == 'Notes - HRCloud3' and page.eval_on_selector(".hrc3-nav [aria-current='page']", 'e => e.textContent.trim()') == 'Apps',
+               'the tile opens the app page, titled for Notes, with Apps the page it is on: ' + page.title())
+        expect(page.eval_on_selector('#hrc3AppFrame', "f => [f.getAttribute('sandbox'), f.getAttribute('title')]") == ['allow-scripts', 'Notes'],
+               "Notes's frame is sandboxed to its scripts alone")
+        frame = notes_frame()
+        expect(frame is not None and frame_holds(frame, "() => !document.getElementById('notes').hidden && document.getElementById('notesBlocked').hidden"),
+               'Notes is told it has storage, & draws its notes, which are none yet')
+        if frame is None:
+            return
+        expect(frame_holds(frame, "() => !document.getElementById('notesWhere').hidden && document.getElementById('notesWhere').textContent === 'Kept in Drive, in Apps/Notes.'"),
+               'Notes says it keeps notes in Drive, in Apps/Notes')
+        expect(frame.evaluate("self.origin") == 'null' and frame.evaluate("(() => { try { return String(parent.document.title); } catch (thrown) { return 'refused'; } })()") == 'refused'
+               and frame.evaluate("(() => { try { return String(parent.name); } catch (thrown) { return 'refused'; } })()") == 'refused',
+               'Notes is a page of no site, & cannot read the page around it or the key its tab keeps')
+        shot(page, '90-notes-empty')
+
+        step['name'] = 'apps-keep'
+        writes = sent_count('write')
+        frame.click('#notesNew')
+        expect(frame_holds(frame, "() => document.getElementById('notesTitle').value === 'Untitled' && document.activeElement === document.getElementById('notesTitle')"),
+               'New note makes Untitled, & chooses its title, so typing renames it')
+        frame.fill('#notesTitle', 'Shopping')
+        frame.press('#notesTitle', 'Tab')
+        expect(frame_holds(frame, "() => [...document.querySelectorAll('.notes-item-title')].map(e => e.textContent).join('|') === 'Shopping'"), 'a title typed renames the note')
+        frame.fill('#notesBody', 'eggs & milk')
+        asked = page.evaluate(LEAVING_ASKS)
+        expect(frame_holds(frame, "() => document.getElementById('notesStatus').textContent === 'Saved.'"), 'what is typed is kept, & Notes says Saved.')
+        told = frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false')
+        let_go = page.evaluate("() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))")
+        expect(asked == 'asks' and told and let_go is True, 'while Notes holds what was typed & has not kept it, the page asks before it is left, & once it is kept it does not: '
+               + json.dumps([asked, told, let_go]))
+        kept, names, plain = notes_kept()
+        expect(sorted(kept) == ['Shopping.txt'] and sent_count('write') >= writes + 2 and (LEVEL == 'none' or (kept['Shopping.txt']['FileKey'] in drive_namers()
+               and kept['Shopping.txt']['NameKey'] in drive_namers() and names.get('Apps', {}).get('NameKey') in drive_namers() and plain == [])),
+               "the note is Apps/Notes/Shopping.txt in Drive, through the Storage Core's write action, kept as Drive keeps every file: " + json.dumps(sorted(kept)))
+        if LEVEL == 'none':
+            expect(open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Shopping.txt'), encoding='utf-8').read() == 'eggs & milk', 'what it holds is what was typed')
+        shot(page, '91-notes-kept')
+
+        step['name'] = 'apps-reload'
+        page.reload()
+        page.wait_for_load_state('load')
+        page.wait_for_function("document.title === 'Notes - HRCloud3'", timeout=30000)
+        frame = notes_frame()
+        expect(frame is not None and frame_holds(frame, "() => document.getElementById('notesBody').value === 'eggs & milk' && document.getElementById('notesTitle').value === 'Shopping'"),
+               'a reload draws the app page again, with Notes, which reads the note back')
+        if frame is None:
+            return
+
+        step['name'] = 'apps-rename'
+        frame.fill('#notesTitle', 'Groceries')
+        frame.press('#notesTitle', 'Tab')
+        expect(frame_holds(frame, "() => [...document.querySelectorAll('.notes-item-title')].map(e => e.textContent).join('|') === 'Groceries'"), 'a new title renames the note')
+        frame.fill('#notesBody', 'eggs & milk & bread')
+        expect(frame_holds(frame, "() => document.getElementById('notesStatus').textContent === 'Saved.'"), 'what is typed after is kept under the new name')
+        kept, names, plain = notes_kept()
+        expect(sorted(kept) == ['Groceries.txt'], 'Apps/Notes holds Groceries.txt, & no Shopping.txt: ' + json.dumps(sorted(kept)))
+        if LEVEL == 'none':
+            expect(open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Groceries.txt'), encoding='utf-8').read() == 'eggs & milk & bread', 'what it holds is what was typed last')
+
+        step['name'] = 'apps-asks'
+        refused = frame.evaluate(APPS_ASKS)
+        expect(refused == {'900': 'folder-invalid', '901': 'name-invalid', '902': 'invalid', '903': 'missing'},
+               'the page holds Notes to its own folder: a folder above it, a name that climbs & an operation that is not one are refused, '
+               "& Apps names a folder inside Notes's own: " + json.dumps(refused))
+        fetched = frame.evaluate("() => fetch('?App=Notes&AppFile=app.json').then(() => 'fetched', () => 'refused')")
+        expect(fetched == 'refused', 'Notes cannot connect to anything, even this site: ' + fetched)
+        replies = frame.evaluate(APPS_HELLO)
+        hello = replies.get('910', {}) if isinstance(replies, dict) else {}
+        noted = replies.get('911', {}) if isinstance(replies, dict) else {}
+        expect(hello.get('Outcome') == 'hello' and hello.get('Storage') is True and hello.get('Library') == 'Drive' and hello.get('Folder') == 'Apps/Notes'
+               and hello.get('StorageProblem') == '' and noted.get('Outcome') == 'noted' and noted.get('Unsaved') is False and page.evaluate('HRC3Apps.unsaved') is False,
+               'hello names the library & the folder Notes keeps notes in, & no problem, & unsaved that is neither true nor false is taken as false: '
+               + json.dumps([{key: hello.get(key) for key in ('Outcome', 'Storage', 'Library', 'Folder', 'StorageProblem')}, noted]))
+
+        step['name'] = 'apps-direct'
+        prober = context.new_page()
+        direct = prober.goto(BASE + 'cloudCore.php?App=Notes&AppFile=notes.html')
+        expect(direct is not None and direct.status == 403, "Notes's page opened in a tab of its own is refused, 403")
+        script = prober.goto(BASE + 'cloudCore.php?App=Notes&AppFile=notes.js')
+        policy = script.headers.get('content-security-policy', '') if script is not None else ''
+        expect(script is not None and script.status == 200 and script.headers.get('content-type', '').startswith('text/javascript') and 'sandbox' in policy
+               and script.headers.get('x-content-type-options', '') == 'nosniff', "Notes's script opened in a tab of its own is sent as a script, in a sandbox: " + policy)
+        missing = prober.goto(BASE + 'cloudCore.php?App=Notes&AppFile=../app.json')
+        hidden = prober.goto(BASE + 'cloudCore.php?App=Other&AppFile=notes.js')
+        expect(missing is not None and missing.status == 404 and hidden is not None and hidden.status == 404, 'a path that climbs, & an app nothing accepts, are 404')
+        prober.close()
+        page.bring_to_front()
+
+        step['name'] = 'apps-delete'
+        trash = os.path.join(drive_space(), 'Trash')
+        in_trash = len(os.listdir(trash)) if os.path.isdir(trash) else 0
+        frame.click('#notesDelete')
+        expect(frame_holds(frame, "() => !document.getElementById('notesConfirm').hidden && document.activeElement === document.getElementById('notesConfirmNo')"),
+               'Delete asks first, in the page, with Keep it chosen')
+        frame.click('#notesConfirmYes')
+        expect(frame_holds(frame, "() => document.getElementById('notesStatus').textContent === 'Moved to the trash.' && document.querySelectorAll('.notes-item').length === 0"),
+               'Move to trash deletes it, & Notes says so')
+        kept, names, plain = notes_kept()
+        expect(kept == {} and os.path.isdir(trash) and len(os.listdir(trash)) == in_trash + 1, 'the note went to the trash, as one the Files page deletes does')
+        shot(page, '92-notes-deleted')
+
+        step['name'] = 'apps-escape'
+        frame.evaluate("() => { location.href = 'http://elsewhere.invalid/'; }")
+        page.wait_for_timeout(1500)
+        escaped = [entry for entry in requests if 'elsewhere.invalid' in str(entry[2])]
+        expect(escaped == [] and not [entry for entry in problems if entry[0] == 'foreign-request' and 'elsewhere.invalid' in entry[2]],
+               'Notes cannot send its frame to another site, because the app page keeps its frames on this site')
+        # / What the browser says of what a policy refused is what these steps expect, & is not a problem.
+        problems[:] = [entry for entry in problems if not (entry[1] in ('apps-asks', 'apps-escape') and entry[0] in ('console-error', 'requestfailed')
+                       and ('Content Security Policy' in entry[2] or 'elsewhere.invalid' in entry[2] or 'net::ERR_BLOCKED' in entry[2]))]
+        expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'nothing Notes holds is unkept when the page is left')
+        go_to('apps', 'Apps - HRCloud3')
+
     try:
         files_steps()
         if LEVEL in ('install', 'compress'):
@@ -1401,6 +1719,7 @@ with sync_playwright() as playwright:
             choice_steps()
         organize_steps()
         hrai_steps()
+        apps_steps()
         if LEVEL == 'compress':
             compress_steps()
     except Exception as thrown:
@@ -1414,11 +1733,20 @@ with sync_playwright() as playwright:
         shot(page, '79-agreement-exception')
 
     step['name'] = 'signout'
+    # / From v1.1.4 signing out waits for a trade of the key under way, as a button that leaves the page does. The step holds the page as a
+    # / trade does, once no trade is under way, presses Sign out, & lets the page go once it has seen that nothing was sent.
     try:
+        page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting === null) { HRC3SignIn.waiting = []; resolve(true); } else setTimeout(look, 20); }; look(); })")
+        before = sent_count('signout')
+        page.click('#hrc3SignOut', timeout=10000)
+        page.wait_for_timeout(1500)
+        expect(sent_count('signout') == before and page.locator('#hrc3SignOut').count() == 1 and page.evaluate("Array.isArray(HRC3SignIn.waiting) && HRC3SignIn.waiting.length === 1"),
+               'signing out waits while a trade of its key is under way, & sends nothing')
         with page.expect_navigation():
-            page.click('#hrc3SignOut', timeout=10000)
+            page.evaluate("(() => { const waiters = HRC3SignIn.waiting; HRC3SignIn.waiting = null; waiters.forEach((waiter) => waiter(false)); })()")
         page.wait_for_load_state('load')
-        expect(page.title() == 'Sign in - HRCloud3' and page.evaluate('window.name') == '', 'signing out goes to the sign in page & forgets the key')
+        expect(page.title() == 'Sign in - HRCloud3' and page.evaluate('window.name') == '' and sent_count('signout') == before + 1,
+               'signing out goes to the sign in page & forgets the key')
     except Exception as thrown:
         problems.append(('exception', step['name'], str(thrown).splitlines()[0]))
 
@@ -1513,6 +1841,11 @@ with sync_playwright() as playwright:
             and page.evaluate("document.activeElement && document.activeElement.getAttribute('data-hrc3-change')") == 'enable', 'Cancel sends nothing & gives the focus back')
         step['name'] = 'admin-enable'
         admin_asks('enable', ADMIN_PASSWORD)
+        # / From v1.1.4 the step waits for what enabling says, because the page still says what disabling said until it is answered.
+        try:
+            page.wait_for_function("document.getElementById('hrc3AdminStatus').textContent.trim() === 'The account is enabled. It can sign in again.'", timeout=10000)
+        except Exception:
+            pass
         said = status_text(page, '#hrc3AdminStatus')
         page.wait_for_function("document.querySelector(\"tr[data-hrc3-account='alice']\").getAttribute('data-hrc3-state') === 'active'", timeout=10000)
         expect(said == 'The account is enabled. It can sign in again.' and admin_rows()[0] == ['alice', 'active', 'Active', ['Disable', 'Sign out everywhere']], 'enabling alice shows her active again: ' + said)

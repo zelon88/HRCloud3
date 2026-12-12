@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.1.3.
+// / v1.1.4.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -22,6 +22,8 @@
 // / From v1.1.2 it offers an administrator the Admin page, which shows what this server runs, its libraries, its accounts & what it
 // / warned about recently, & lets the administrator confirm, disable or enable an account, or end its sign ins, through the Engine's
 // / Authentication Core, each with their password again.
+// / From v1.1.4 it offers apps, through the Engine's App Core, each in a sandboxed frame of a page of its own, & Notes is the first. Its
+// / own pages are drawn in no frame, its own included.
 // / Documentation/Build/Tests/test_hrcloud3-cli.php installs & runs it.
 // /
 // / Hardware requirements ...
@@ -61,14 +63,14 @@
 // / A pin ending ur names an Engine component HRCloud3 changed, which Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt says how.
 function verifyInstallation() {
   // / Set variables.
-  global $HRCloud3Version, $EngineApplicationVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $RequiredEventCoreVersion, $RequiredEngineVersion, $RequiredConfigScript, $RequiredSecretVersion, $RequiredPageCoreVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $RequiredInterfaceVersion, $RequiredLanguageVersion, $CoreLoaded, $Version, $EnableMemoryProtection;
+  global $HRCloud3Version, $EngineApplicationVersion, $RequiredConfigVersion, $RequiredSetupCoreVersion, $RequiredDependencyCoreVersion, $RequiredDependsVersion, $RequiredPipelineCoreVersion, $RequiredWorkflowCoreVersion, $RequiredAuthenticationCoreVersion, $RequiredEmailCoreVersion, $RequiredEventCoreVersion, $RequiredEngineVersion, $RequiredConfigScript, $RequiredSecretVersion, $RequiredPageCoreVersion, $RequiredStorageCoreVersion, $RequiredEncryptionCoreVersion, $RequiredAppCoreVersion, $RequiredInterfaceVersion, $RequiredLanguageVersion, $CoreLoaded, $Version, $EnableMemoryProtection;
   $InstallationIsVerified = FALSE;
   $ConfigFile = '';
   // / Every file of this application's own refuses to run unless this is set, so it is set before the kernel reads one.
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.1.3';
+  $HRCloud3Version = 'v1.1.4';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
@@ -79,7 +81,7 @@ function verifyInstallation() {
   // / Each Engine core, & this application's half of the dependency manifest, is an exact match.
   // / A component built for another release may not be called safely, so it is judged before it is loaded.
   // / php cloudCore.php --build --pins --write writes each of these from the file it names, so none is moved by hand.
-  $RequiredSetupCoreVersion = 'v5.1.0';
+  $RequiredSetupCoreVersion = 'v5.1.2';
   $RequiredSetupCoreVersion = ltrim($RequiredSetupCoreVersion, 'vV');
   $RequiredDependencyCoreVersion = 'v5.1.0';
   $RequiredDependencyCoreVersion = ltrim($RequiredDependencyCoreVersion, 'vV');
@@ -89,7 +91,7 @@ function verifyInstallation() {
   $RequiredPipelineCoreVersion = ltrim($RequiredPipelineCoreVersion, 'vV');
   $RequiredWorkflowCoreVersion = 'v4.3.1';
   $RequiredWorkflowCoreVersion = ltrim($RequiredWorkflowCoreVersion, 'vV');
-  $RequiredAuthenticationCoreVersion = 'v5.1.0ur';
+  $RequiredAuthenticationCoreVersion = 'v5.1.4ur';
   $RequiredAuthenticationCoreVersion = ltrim($RequiredAuthenticationCoreVersion, 'vV');
   $RequiredEmailCoreVersion = 'v5.0.0';
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
@@ -97,19 +99,21 @@ function verifyInstallation() {
   $RequiredEventCoreVersion = ltrim($RequiredEventCoreVersion, 'vV');
   $RequiredPageCoreVersion = 'v5.1.0ur';
   $RequiredPageCoreVersion = ltrim($RequiredPageCoreVersion, 'vV');
-  $RequiredStorageCoreVersion = 'v5.1.0ur';
+  $RequiredStorageCoreVersion = 'v5.1.4ur';
   $RequiredStorageCoreVersion = ltrim($RequiredStorageCoreVersion, 'vV');
   $RequiredEncryptionCoreVersion = 'v5.1.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
+  $RequiredAppCoreVersion = 'v5.1.4ur';
+  $RequiredAppCoreVersion = ltrim($RequiredAppCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.1.3';
+  $RequiredInterfaceVersion = 'v1.1.4';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.1.3';
+  $RequiredLanguageVersion = 'v1.1.4';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the
   // / Engine & cannot write this pin, so it is moved by hand, with the version engine.php declares.
-  $RequiredEngineVersion = 'v5.1.0ur';
+  $RequiredEngineVersion = 'v5.1.4ur';
   $RequiredEngineVersion = ltrim($RequiredEngineVersion, 'vV');
   // / The bootstrap script & the install secret, each an exact match. The secret's is the format
   // / of a file the kernel writes, so no shipped file declares it & it is moved by hand.
@@ -274,11 +278,14 @@ function applicationReportSections() {
 // / page, which is where HRAI is now.
 // / The Admin page is offered from v1.1.2, last, & only to a signed in administrator, as the Engine read their role from their account for
 // / this request, so nobody else is drawn it, shown it in the taskbar or sent to it by HRAI.
+// / The app page, which frames one app, is offered from v1.1.4, where HRCloud3 offers apps, as the Engine's appsAreOffered() says. The
+// / taskbar draws no button for it & HRAI names no word for it, because the App Launcher is where an app is opened.
 function applicationPages() {
   // / Set variables.
   global $SignedInAccount;
   $PagesOffered = array('home', 'apps', 'settings');
   if (function_exists('storageIsOn') && storageIsOn()) $PagesOffered = array('home', 'apps', 'files', 'settings');
+  if (function_exists('appsAreOffered') && appsAreOffered()) $PagesOffered[] = 'app';
   if (is_array($SignedInAccount) && (string)($SignedInAccount['Role'] ?? '') === 'admin') $PagesOffered[] = 'admin';
   return $PagesOffered; }
 // / -----------------------------------------------------------------------------------
@@ -662,11 +669,14 @@ function administrationData() {
 // / once they are signed in, so an address naming the settings page still lands there after signing in.
 // / The Admin page is handed Admin as well, from v1.1.2, which is what administrationData() gathers, & only where HRCloud3 offers that page,
 // / which it does to an administrator alone. Its sanity check is consumed here, & one that fails hands the page nothing.
+// / From v1.1.4 the App Launcher is handed Apps, each app a user may open, as the Engine's App Core describes it, & every page is handed
+// / App, the app the request names, so a sign in on its way to one still leads there. The app page is handed whether App may be Framed,
+// / which it may only where the Engine sent the policy that keeps the page's frames on this site, as sendAppFramePolicy() says.
 function applicationPageData($pageName) {
   // / Set variables.
   global $ApplicationName, $ApplicationTitle, $HRCloud3Version, $Token1, $Token2, $PageRequested, $EnableMemoryProtection;
-  $PageData = $pagesOffered = $administrationData = array();
-  $dataIsJudged = FALSE;
+  $PageData = $pagesOffered = $administrationData = $appDescription = array();
+  $dataIsJudged = $appCoreIsLoaded = $appIsNamed = FALSE;
   $pagesOffered = applicationPages();
   $PageData = array('Application' => (string)$ApplicationName, 'Title' => (string)$ApplicationTitle, 'Version' => (string)$HRCloud3Version,
     'EntryPoint' => 'cloudCore.php', 'Tokens' => array('Token1' => (string)$Token1, 'Token2' => (string)$Token2), 'Pages' => $pagesOffered,
@@ -675,9 +685,14 @@ function applicationPageData($pageName) {
     list ($administrationData, $dataIsJudged) = administrationData();
     if ($dataIsJudged) $PageData['Admin'] = $administrationData;
     else warningEntry('What the Admin page shows could not be gathered in a way it can show, so it shows nothing. The warnings before this one say why.'); }
+  if (in_array('app', $pagesOffered, TRUE)) list ($appCoreIsLoaded) = loadAppCore();
+  if ($appCoreIsLoaded && $pageName === 'apps') $PageData['Apps'] = usableApps();
+  if ($appCoreIsLoaded) list ($appIsNamed, $appDescription) = requestedApp();
+  if ($appIsNamed) $PageData['App'] = $appDescription;
+  if ($appIsNamed && $pageName === 'app') $PageData['App']['Framed'] = sendAppFramePolicy();
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $PageData is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $administrationData, $dataIsJudged, $pageName);
+  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $administrationData, $dataIsJudged, $appDescription, $appCoreIsLoaded, $appIsNamed, $pageName);
   return $PageData; }
 // / -----------------------------------------------------------------------------------
 
@@ -688,6 +703,9 @@ function applicationPageData($pageName) {
 // / it, & home where it does not, so an address naming a page that does not exist still lands somewhere useful.
 // / A page that cannot be drawn, because the Page Core, every interface or every language pack is unavailable, is answered in one
 // / sentence of plain text with status 503, because a visitor who is shown a blank page cannot say what went wrong. The log says why.
+// / From v1.1.4 every page is sent a policy that keeps it out of every frame, this site's own too, beside the Engine's, which keeps it out
+// / of a frame of another site, because nothing of HRCloud3's frames a page of its own, & an app's frame may load any address of this site.
+// / A page something was written before goes without it, as it goes without the Engine's, whose warning says so.
 function servePage($pageRequested, $interfaceRequested, $languageRequested, $colorRequested) {
   // / Set variables.
   global $EngineAnswer, $EnableMemoryProtection;
@@ -696,6 +714,7 @@ function servePage($pageRequested, $interfaceRequested, $languageRequested, $col
   $pageToDraw = $interfaceToUse = $languageToUse = $colorToUse = '';
   list ($pageCoreIsLoaded) = loadPageCore();
   if ($pageCoreIsLoaded) list ($pagesAreReady, $interfaceToUse, $languageToUse, $colorToUse) = preparePages($interfaceRequested, $languageRequested, $colorRequested);
+  if ($pagesAreReady && !headers_sent()) header('Content-Security-Policy: frame-ancestors \'none\'', FALSE);
   if ($pagesAreReady) {
     $pageToDraw = (isset($EngineAnswer) && $EngineAnswer === 'page') ? 'engine' : (in_array($pageRequested, applicationPages(), TRUE) ? (string)$pageRequested : 'home');
     list ($PageWasDrawn, $pageIsJudged) = buildEnginePage($pageToDraw); }

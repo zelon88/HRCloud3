@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.3.
+// / v1.1.4.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js, with its names changed & its endpoint & window.name prefix handed in by the
 // / page rather than written here. Saving how long files are kept moved to HRC3-Functions.js, with the rest of the settings page.
@@ -26,6 +26,8 @@
 // / A box that is not ticked is never sent.
 // / From v1.1.3 a page it goes to carries the interface, the language & the color in use, as HRC3-Functions.js carries them, where it
 // / is not told which, because a visitor's settings page keeps them in the tab without drawing a page again.
+// / From v1.1.4 signing out waits for a trade of the key under way, & begins none once it is sent, so the sign in it ends is the one the
+// / tab holds. So does an account action the settings page sends, until it is answered, as changeKeys() says.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -39,6 +41,7 @@ var HRC3SignIn = {
   signedIn: false,
   waiting: null,
   leavingUntil: 0,
+  changing: 0,
   ticker: null,
   worker: null,
   hooked: false,
@@ -118,6 +121,19 @@ var HRC3SignIn = {
     request.send(body);
   },
 
+  // / Send an account action, from v1.1.4, once a trade of the key under way is done, with the key it answers with in place of the one the
+  // / fields name, & begin no trade until it is answered. Unlocking with a recovery key changes the keys the sign in keeps for the key it
+  // / presents, & a key traded beside it would go on without them, so the page's files would stay locked until its user signed in again.
+  changeKeys: function (fields, onReply) {
+    var self = this;
+    if (this.waiting) { this.waiting.push(function () { self.changeKeys(fields, onReply); }); return; }
+    this.changing++;
+    this.ask(fields.map(function (field) { return (field[0] === 'SignInKey') ? ['SignInKey', self.presentable()] : field; }), function (reply) {
+      self.changing--;
+      onReply(reply);
+    });
+  },
+
   // / The key this page may present now, without the revival marker, or an empty string.
   presentable: function () {
     return String(this.key || '').replace(/:R$/, '');
@@ -126,10 +142,11 @@ var HRC3SignIn = {
   // / Trade the key for a new one. Every caller waiting on a trade already under way is answered by that one.
   // / From v1.1.0 no trade is begun while a form is taking the page away, because its answer would be lost with the page, & the next page
   // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with.
+  // / From v1.1.4 no trade is begun while an account action is answered either, as changeKeys() says.
   exchange: function (onDone) {
     var self = this;
     if (this.waiting) { if (onDone) this.waiting.push(onDone); return; }
-    if (!this.key || Date.now() < this.leavingUntil) { if (onDone) onDone(false); return; }
+    if (!this.key || Date.now() < this.leavingUntil || this.changing > 0) { if (onDone) onDone(false); return; }
     this.waiting = onDone ? [onDone] : [];
     this.ask([['SignInAction', 'exchange'], ['SignInKey', this.presentable()]], function (reply) {
       var waiters = self.waiting || [];
@@ -253,7 +270,13 @@ var HRC3SignIn = {
   // / Sign out, & go home without a key.
   signOut: function (home) {
     var self = this;
-    var key = this.presentable();
+    var key = '';
+    // / From HRCloud3 v1.1.4 a sign out waits for a trade of the key under way, as every button that leaves the page does, & signs out the
+    // / key it was traded for, because only a key that signs a request in ends a sign in, & a trade answered after the sign out would keep
+    // / the new key in the tab. No trade is begun once it is sent.
+    if (this.waiting) { this.waiting.push(function () { self.signOut(home); }); return; }
+    key = this.presentable();
+    this.leavingUntil = Date.now() + 10000;
     this.ask([['SignInAction', 'signout'], ['SignInKey', key]], function () { self.end('signed-out-quietly'); self.go(home, []); });
   },
 

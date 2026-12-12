@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.1.4ur.
 // / The Storage Core, one of the Engine's cores, from v5.0.0.
 // / It keeps what signed in users store, in libraries an administrator names, & is the only part of the Engine that reaches them.
 // / A library is a folder an administrator lists, personal or shared. A personal library holds a space of its own for each user,
@@ -31,6 +31,9 @@
 // / From HRCloud3 v1.1.1 a library whose Compression is on, or offered & chosen by a space's user, has every file written to a space of it
 // / at the install or the user level compressed as it is encrypted, by the Encryption Core, but a file whose name says it is compressed
 // / already. What is there already is kept as it is. See Documentation/ABOUT_STORAGE.txt.
+// / From HRCloud3 v1.1.4 a page may keep a file in a personal space under a name it gives, as a new file or over one that is there, &
+// / what it keeps that way is never put where the account's rules say, so an app keeps each file where it named it. A file written over
+// / is renamed into place whole. See Documentation/ABOUT_APPS.txt.
 // / Every write into a personal space is held to --User Storage Quota-- here, whether or not the listener runs, & every write is held
 // / to --Storage Reserve--, on the disk the library is on.
 // / The application pins it exactly via $RequiredStorageCoreVersion, & offers it with $EngineEnableStorage in its contract.
@@ -53,7 +56,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$StorageCoreVersion = 'v5.1.0ur';
+$StorageCoreVersion = 'v5.1.4ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -2213,6 +2216,123 @@ function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $p
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to keep one file a page sent in a personal space, under the name the page gives it, from HRCloud3 v1.1.4.
+// / Accepts the settings, the space, the account, the folder's names, the name, the mode & the uploads. Returns what happened, as an
+// / outcome a page names. written means it is there.
+// / new keeps it where nothing has the name, as an upload that refuses a name that is taken does, & over writes it over a file that is
+// / there, as writeStorageFileOver() says. Either keeps it under the name the page gives, rather than the name the browser sent the file
+// / with, & never where the account's rules say, because an app decides where each of its files is kept. Exactly one file is kept.
+// / A shared library is never written this way, because who added a file there decides who may delete it for good, & a file written
+// / over would change hands. It is answered action-invalid, as a mode that is neither is.
+// / The sanity check writeStorageFileOver() returns is consumed here, & one that fails is answered upload-failed.
+function writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WriteOutcome = 'unavailable';
+  $namedUpload = $storedNames = $refusedNames = array();
+  $overIsJudged = FALSE;
+  if ((string)($storageSpace['Kind'] ?? '') !== 'personal' or !in_array($writeMode, array('new', 'over'), TRUE)) $WriteOutcome = 'action-invalid';
+  else if (empty($storageSpace['MayWrite'])) $WriteOutcome = 'read-only';
+  else if (!is_array($uploadedFiles) or count($uploadedFiles) !== 1 or !is_array(reset($uploadedFiles))) $WriteOutcome = 'upload-failed';
+  else {
+    $namedUpload = reset($uploadedFiles);
+    $namedUpload['Name'] = (string)$itemName;
+    if ($writeMode === 'new') list ($WriteOutcome, $storedNames, $refusedNames) = storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, array($namedUpload), 'refuse');
+    else list ($WriteOutcome, $overIsJudged) = writeStorageFileOver($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $namedUpload);
+    if ($writeMode === 'new' && $WriteOutcome === 'uploaded') $WriteOutcome = 'written';
+    if ($writeMode === 'over' && !$overIsJudged) $WriteOutcome = 'upload-failed'; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WriteOutcome is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $namedUpload, $storedNames, $refusedNames, $overIsJudged, $storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles);
+  return $WriteOutcome; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to write one file a page sent over a file of a personal space that is there, from HRCloud3 v1.1.4.
+// / Accepts the settings, the space, the account, the folder's names, the name & the upload. Returns what happened, as an outcome a
+// / page names, & a sanity check, in that order.
+// / What is written waits in the space's incoming folder until it is whole, encrypted & compressed as an upload is, & is then renamed
+// / over the file, so whoever reads it finds what was there or what was written, & never part of either. It keeps the name it is kept
+// / under on the disk, sealed or not, so its name is never kept less sealed than it was. What was there is gone, as it is when an editor
+// / saves over a file. A file sealed with a key its user cannot open now, or one that cannot be read, is never written over, so nothing a
+// / recovery key could still open is lost, & is answered as reading it would be.
+// / The quota is held to how much more it takes than the file it replaces, & the reserve to all of it, because both are on the disk
+// / until it is in place.
+// / missing means nothing has the name, & action-invalid that a folder or anything else that is not a file has it.
+// / Returns a sanity check, because it is longer than 35 lines. written is answered where the file was put in place, & nowhere else.
+function writeStorageFileOver($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $uploadedFile) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $WriteOutcome = 'unavailable';
+  $WriteIsJudged = FALSE;
+  $folderWasFound = $writeMayGoAhead = $quotaAllows = $reserveAllows = $uploadIsEncrypted = $fileWasWritten = $fileWasPlaced = FALSE;
+  $folderPath = $folderFinding = $itemKind = $itemDisk = $itemPath = $itemKey = $fileState = $fileKey = $quotaFinding = $reserveFinding = $incomingPath = $keyId = '';
+  $storageEncryption = $encryptionHeader = $quotaSettings = $reserveSettings = array();
+  $fileHandle = NULL;
+  // / Each status is what lstat & fstat hand back, which is FALSE until the file is found & opened.
+  $itemStatus = $handleStatus = FALSE;
+  $uploadError = $uploadBytes = $writeBytes = $fileLength = 0;
+  $uploadError = (int)($uploadedFile['Error'] ?? UPLOAD_ERR_NO_FILE);
+  $uploadBytes = max(0, (int)($uploadedFile['Bytes'] ?? 0));
+  list ($folderWasFound, $folderPath, $folderFinding) = resolveStorageFolder($storageSpace, $pathNames);
+  if ($folderWasFound) list ($itemKind, $itemDisk, $itemPath, $itemKey) = storageDiskName($storageSpace, $folderPath, $itemName);
+  // / The file is judged as reading it would be, through a handle on the file the name names & on nothing put in its place.
+  if ($itemKind === 'file') $fileHandle = @fopen($itemPath, 'rb');
+  if (is_resource($fileHandle)) list ($itemStatus, $handleStatus) = array(@lstat($itemPath), @fstat($fileHandle));
+  if (is_array($itemStatus) && is_array($handleStatus) && (int)$itemStatus['dev'] === (int)$handleStatus['dev'] && (int)$itemStatus['ino'] === (int)$handleStatus['ino'])
+    list ($fileState, $encryptionHeader, $fileKey, $fileLength) = prepareStoredFileRead($storageSpace, $fileHandle, (int)$handleStatus['size'], $itemPath);
+  if (is_resource($fileHandle)) fclose($fileHandle);
+  if (!$folderWasFound or $itemKind === 'missing') $WriteOutcome = 'missing';
+  else if ($itemKind !== 'file') $WriteOutcome = 'action-invalid';
+  else if ($uploadError === UPLOAD_ERR_INI_SIZE or $uploadError === UPLOAD_ERR_FORM_SIZE) $WriteOutcome = 'too-large';
+  else if ($uploadError !== UPLOAD_ERR_OK or !is_uploaded_file((string)($uploadedFile['Path'] ?? ''))) $WriteOutcome = 'upload-failed';
+  else if ($fileState === 'locked') $WriteOutcome = 'locked';
+  else if ($fileState === 'keyless') $WriteOutcome = 'sign-in-again';
+  else if ($fileState !== 'plain' && $fileState !== 'encrypted') $WriteOutcome = 'unavailable';
+  else {
+    list ($writeMayGoAhead, $storageEncryption) = storageWriteEncryption($storageSpace);
+    $uploadIsEncrypted = in_array((string)($storageEncryption['Level'] ?? 'none'), array('install', 'user'), TRUE);
+    if (!empty($storageEncryption['Compresses']) && storageCompressionSkips((string)$itemName)) $storageEncryption['Compresses'] = FALSE;
+    // / It is measured as storeUploadedFiles() measures an upload, as the most it can take once it is encrypted or compressed.
+    if (!empty($storageEncryption['Compresses']) && function_exists('compressedFileBytesAtMost')) $writeBytes = max($uploadBytes, compressedFileBytesAtMost($uploadBytes));
+    else $writeBytes = ($uploadIsEncrypted && function_exists('encryptedFileBytes')) ? max($uploadBytes, encryptedFileBytes($uploadBytes)) : $uploadBytes;
+    list ($quotaSettings, $reserveSettings) = array($storageSettings, $storageSettings);
+    list ($quotaSettings['ReserveBytes'], $reserveSettings['QuotaBytes']) = array(0, 0);
+    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = storageWriteAllows($quotaSettings, $storageSpace, $storageAccount, max(0, $writeBytes - (int)$handleStatus['size']));
+    if ($quotaAllows) list ($reserveAllows, $reserveFinding) = storageWriteAllows($reserveSettings, $storageSpace, $storageAccount, $writeBytes);
+    if (!$writeMayGoAhead) $WriteOutcome = ((string)($storageEncryption['Refused'] ?? '') !== '') ? (string)$storageEncryption['Refused'] : 'unavailable';
+    else if (!$quotaAllows) $WriteOutcome = $quotaFinding;
+    else if (!$reserveAllows) $WriteOutcome = $reserveFinding;
+    else if ($uploadIsEncrypted && (string)($storageEncryption['KeyId'] ?? '') === '') $WriteOutcome = 'unavailable';
+    else {
+      $incomingPath = incomingStoragePath($storageSpace['Incoming']);
+      if ($uploadIsEncrypted) $fileWasWritten = encryptStorageUpload((string)$uploadedFile['Path'], $incomingPath, $storageEncryption);
+      else $fileWasWritten = @move_uploaded_file((string)$uploadedFile['Path'], $incomingPath);
+      if ($fileWasWritten) @chmod($incomingPath, 0600);
+      // / It is renamed over the file only where its name on the disk still names a file, because rename() puts it in place of anything.
+      if ($fileWasWritten) list ($itemKind, $itemPath) = storageItemKind($folderPath, $itemDisk);
+      if ($fileWasWritten && $itemKind === 'file') $fileWasPlaced = @rename($incomingPath, $itemPath);
+      if ($fileWasPlaced) $WriteOutcome = 'written';
+      else if (!$fileWasWritten) {
+        $WriteOutcome = 'upload-failed';
+        if ($uploadIsEncrypted) warningEntry('A file written to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be encrypted into '.$incomingPath.', so it was not written.'); }
+      else {
+        $WriteOutcome = ($itemKind === 'file') ? 'upload-failed' : 'missing';
+        if ($itemKind === 'file') warningEntry('A file written to the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' could not be put in place of the file it was written over from '.$incomingPath.'.');
+        @unlink($incomingPath); } } }
+  if (isset($storageEncryption['DataKey']) && function_exists('shredEncryptionBytes')) shredEncryptionBytes($storageEncryption['DataKey']);
+  if (isset($storageEncryption['Keys']) && is_array($storageEncryption['Keys']) && function_exists('shredEncryptionBytes')) foreach (array_keys($storageEncryption['Keys']) as $keyId) shredEncryptionBytes($storageEncryption['Keys'][$keyId]);
+  if (function_exists('shredEncryptionBytes')) shredEncryptionBytes($fileKey);
+  $WriteIsJudged = (($WriteOutcome === 'written') === $fileWasPlaced);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $WriteOutcome & $WriteIsJudged are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $folderWasFound, $writeMayGoAhead, $quotaAllows, $reserveAllows, $uploadIsEncrypted, $fileWasWritten, $fileWasPlaced, $folderPath, $folderFinding, $itemKind, $itemDisk, $itemPath, $itemKey, $fileState, $fileKey,
+    $quotaFinding, $reserveFinding, $incomingPath, $keyId, $storageEncryption, $encryptionHeader, $quotaSettings, $reserveSettings, $fileHandle, $itemStatus, $handleStatus, $uploadError, $uploadBytes, $writeBytes, $fileLength, $storageSettings, $storageSpace,
+    $storageAccount, $pathNames, $itemName, $uploadedFile);
+  return array($WriteOutcome, $WriteIsJudged); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read the part of a file a request asks for, from its Range header.
 // / Accepts the header & the file's size. Returns whole, part or unsatisfiable, & the first & last byte to send, in that order.
 // / One range of bytes is honoured, as bytes=first-last, bytes=first- or bytes=-count. Anything else, several ranges included,
@@ -4157,6 +4277,7 @@ function searchStorageSpace($storageSpace, $searchText) {
 // / From v5.1.0 a query is checked whole as a name is, once the spaces at either end are taken away, & is up to 128 bytes. A
 // / rule's kind, a rule's place, on or off & extensions, joined by dashes, are sanitized, & extensions are handed back as a list of up
 // / to 16, each 1 to 16 lowest case letters & digits.
+// / From HRCloud3 v1.1.4 the mode a write is kept in, new or over, is sanitized as an action is.
 function storageInput($fieldName, $fieldKind) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -4166,7 +4287,7 @@ function storageInput($fieldName, $fieldKind) {
   $valueWasCleaned = $pathIsUsable = $fieldIsMalformed = FALSE;
   $pathNames = $ruleExtensions = array();
   $storageActions = array('libraries', 'list', 'folder', 'upload', 'download', 'rename', 'move', 'copy', 'delete', 'trash', 'restore', 'purge', 'empty', 'convert', 'level', 'search', 'organize', 'rules', 'rule-add', 'rule-remove',
-    'smart-upload', 'compress');
+    'smart-upload', 'compress', 'write');
   if (isset($_POST[$fieldName]) && is_string($_POST[$fieldName]) && strlen($_POST[$fieldName]) <= 4096) $rawValue = (string)$_POST[$fieldName];
   else if (isset($_POST[$fieldName])) $fieldIsMalformed = TRUE;
   if ($fieldIsMalformed) $InputIsUsable = FALSE;
@@ -4189,6 +4310,7 @@ function storageInput($fieldName, $fieldKind) {
       else if ($fieldKind === 'library' && libraryNameIsUsable($cleanValue)) $InputIsUsable = TRUE;
       else if ($fieldKind === 'trash-id' && trashIdIsUsable($cleanValue)) $InputIsUsable = TRUE;
       else if ($fieldKind === 'when-taken' && in_array($cleanValue, array('refuse', 'keep'), TRUE)) $InputIsUsable = TRUE;
+      else if ($fieldKind === 'write-mode' && in_array($cleanValue, array('new', 'over'), TRUE)) $InputIsUsable = TRUE;
       else if ($fieldKind === 'level' && storageLevelRank($cleanValue) !== -1) $InputIsUsable = TRUE;
       else if ($fieldKind === 'rule-kind' && (array_key_exists($cleanValue, storageRuleKinds()) or $cleanValue === 'extensions')) $InputIsUsable = TRUE;
       else if ($fieldKind === 'index' && preg_match('/^(?:[0-9]|[12][0-9]|3[01])$/D', $cleanValue) === 1) $InputIsUsable = TRUE;
@@ -4373,7 +4495,9 @@ function chooseStorageCompression($storageSettings, $storageSpace, $chosenSwitch
 // / account's rules say, as organizeStorageItem() does. rules, rule-add, rule-remove & smart-upload see & change those rules, as
 // / answerStorageRules() does, & an upload is kept where they say where the account has them organize uploads. libraries says how many
 // / rules the account keeps & whether they organize uploads as well. From HRCloud3 v1.1.1 compress records whether the user chose to
-// / compress what is written to their space, from StorageCompress, on or off, as chooseStorageCompression() says.
+// / compress what is written to their space, from StorageCompress, on or off, as chooseStorageCompression() says. From HRCloud3
+// / v1.1.4 write keeps one file a page sends in a personal space under the name it gives, new or over a file that is there, from
+// / StorageWriteMode, as writeStorageFile() says, which is how an app keeps what it keeps.
 // / Returns a sanity check, because it is longer than 35 lines.
 function answerStorageAction($storageSettings, $storageAction, $storageAccount) {
   // / Set variables.
@@ -4388,8 +4512,8 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   $conversionPlace = $chosenLevel = $heldFinding = '';
   $conversionNames = array();
   $levelIsUsable = $mayConvert = $unsealedWereListed = $conversionIsForgotten = FALSE;
-  $searchText = $ruleKind = $ruleIndex = $smartSwitch = $resultLibrary = $compressSwitch = '';
-  $compressIsUsable = FALSE;
+  $searchText = $ruleKind = $ruleIndex = $smartSwitch = $resultLibrary = $compressSwitch = $writeMode = '';
+  $compressIsUsable = $modeIsUsable = FALSE;
   $ruleExtensions = $foundEntries = $storageRules = $ruleInput = array();
   $searchIsUsable = $ruleKindIsUsable = $extensionsAreUsable = $indexIsUsable = $switchIsUsable = $unsealedNamesWereListed = $spaceWasSearched = $moreMayBeFound = $rulesWereRead = $smartUpload = FALSE;
   list ($libraryName, $libraryIsUsable) = storageInput('StorageLibrary', 'library');
@@ -4407,6 +4531,7 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   list ($ruleIndex, $indexIsUsable) = storageInput('StorageRuleIndex', 'index');
   list ($smartSwitch, $switchIsUsable) = storageInput('StorageSmartUpload', 'switch');
   list ($compressSwitch, $compressIsUsable) = storageInput('StorageCompress', 'switch');
+  list ($writeMode, $modeIsUsable) = storageInput('StorageWriteMode', 'write-mode');
   if (!$whenIsUsable) $whenTaken = 'refuse';
   if (!$destinationLibraryIsUsable) $destinationLibrary = $libraryName;
   if ($storageAction === 'libraries' or $storageAction === 'upload') list ($rulesWereRead, $storageRules, $smartUpload) = readStorageRules($storageSettings, $storageAccount);
@@ -4446,6 +4571,8 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
         $whenTaken);
       else list ($outcomeText, $storedNames, $refusedNames) = storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, storageUploads(), $whenTaken);
       $StorageReply = array('Outcome' => $outcomeText, 'Stored' => $storedNames, 'Refused' => $refusedNames); }
+    // / From HRCloud3 v1.1.4 a write is kept under the name it is given, & a mode that cannot be used is answered as writeStorageFile() says.
+    else if ($storageAction === 'write') $StorageReply = array('Outcome' => ($nameIsUsable ? writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, ($modeIsUsable ? $writeMode : ''), storageUploads()) : 'name-invalid'));
     else if ($storageAction === 'download') {
       list ($FileWasSent, $sendFinding, $actionIsJudged) = $nameIsUsable ? sendStorageFile($storageSpace, $pathNames, $itemName, (string)($_SERVER['HTTP_RANGE'] ?? '')) : array(FALSE, 'name-invalid', TRUE);
       $StorageReply = array('Outcome' => ($FileWasSent ? 'sent' : $sendFinding)); }
@@ -4488,7 +4615,7 @@ function answerStorageAction($storageSettings, $storageAction, $storageAccount) 
   purgeSensitiveMemory($EnableMemoryProtection, $conversionIsDone, $conversionIsClean, $conversionPlace, $conversionNames, $chosenLevel, $heldFinding, $levelIsUsable, $mayConvert, $unsealedWereListed,
     $conversionIsForgotten);
   purgeSensitiveMemory($EnableMemoryProtection, $searchText, $ruleKind, $ruleIndex, $smartSwitch, $resultLibrary, $ruleExtensions, $foundEntries, $storageRules, $ruleInput, $searchIsUsable, $ruleKindIsUsable, $extensionsAreUsable,
-    $indexIsUsable, $switchIsUsable, $unsealedNamesWereListed, $spaceWasSearched, $moreMayBeFound, $rulesWereRead, $smartUpload, $compressSwitch, $compressIsUsable);
+    $indexIsUsable, $switchIsUsable, $unsealedNamesWereListed, $spaceWasSearched, $moreMayBeFound, $rulesWereRead, $smartUpload, $compressSwitch, $compressIsUsable, $writeMode, $modeIsUsable);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   purgeSensitiveMemory($EnableMemoryProtection, $storageSpace, $destinationSpace, $pathNames, $destinationNames, $folderEntries, $storedNames, $refusedNames, $trashEntries, $libraryName, $destinationLibrary, $itemName, $newName, $trashId, $whenTaken, $spaceFinding, $destinationFinding, $listFinding, $sendFinding, $outcomeText, $resultName, $resultFolder);
   return array($StorageReply, $FileWasSent, $ReplyIsJudged); }

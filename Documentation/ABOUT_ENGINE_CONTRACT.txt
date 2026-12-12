@@ -163,6 +163,12 @@ is Resources/Engine/Cores/gateCore.php, & the gate programs it runs live in Reso
 The contract names every program the application accepts as $EngineAcceptedGates, each with the
 exact version it must report, & a program it does not name is never read. A pipeline names the
 program for each of its inputs in its own $PipelineGates. See ABOUT_THE_GATE.txt.
+THE APP CORE IS THE ENGINE'S & ITS APPS ARE THE APPLICATION'S, FROM v5.1.4ur, WHICH HRCLOUD3 v1.1.4 BROUGHT.
+The App Core is Resources/Engine/Cores/appCore.php, & the apps it serves live in Resources/Apps. The
+contract names every app the application accepts as $EngineAcceptedApps, each with the exact version
+its manifest must report, & an app it does not name is never read. An application that pins no App
+Core in $RequiredAppCoreVersion offers no app. The page that frames one is the application's, & is
+named in $EnginePages as any page is. See ABOUT_APPS.txt.
 THE BUILD WRITES THE PINS, FROM v4.0.0. $EnginePinSources in the contract names where each of
 the application's own pins reads its version, such as one file for each interface. The
 Engine knows where its own components live & needs no entry for them. php convertCore.php

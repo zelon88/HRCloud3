@@ -1,0 +1,72 @@
+/* -----------------------------------------------------------------------------------
+ * Notes, HRCloud3's first app, v1.0.0, from HRCloud3 v1.1.4. Copyright on 12/11/2026 by Justin Grimes, www.github.com/zelon88.
+ * This project is protected by the GNU GPLv3 Open-Source license. https://www.gnu.org/licenses/gpl-3.0.html
+ * Notes's stylesheet. Each color is a custom property that notes.js sets from the colors the page around it is drawn in, & each falls
+ * back to the light colors here where the page hands none. Layout uses start & end, so a language read right to left is drawn the other
+ * way round. A narrow frame puts the list above the note.
+ * <3 Open-Source
+ * ----------------------------------------------------------------------------------- */
+
+:root {
+  --notes-accent: #1d4ed8;
+  --notes-accent-text: #ffffff;
+  --notes-accent-soft: #e8efff;
+  --notes-surface: #ffffff;
+  --notes-raised: #f3f5f9;
+  --notes-text: #151a24;
+  --notes-muted: #4a5466;
+  --notes-line: #d4dae4;
+  --notes-field: #ffffff;
+  --notes-field-line: #6f798b;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--notes-surface); color: var(--notes-text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+:focus-visible { outline: 3px solid var(--notes-accent); outline-offset: 2px; }
+
+.notes-hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.notes-quiet { color: var(--notes-muted); margin: 0.75rem 0.25rem; }
+
+.notes { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr; height: 100%; }
+.notes-side { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem; background: var(--notes-raised); border-inline-end: 1px solid var(--notes-line); min-height: 0; }
+.notes-editor { display: flex; flex-direction: column; padding: 0.9rem 1.1rem; min-height: 0; min-width: 0; }
+
+.notes-button { font: inherit; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid var(--notes-accent); background: var(--notes-accent); color: var(--notes-accent-text); cursor: pointer; }
+.notes-button:hover { filter: brightness(0.92); }
+.notes-button-quiet { background: transparent; color: var(--notes-text); border-color: var(--notes-field-line); }
+.notes-button-quiet:hover { background: var(--notes-accent-soft); filter: none; }
+
+.notes-search input, .notes-title input, .notes-body textarea { font: inherit; color: var(--notes-text); background: var(--notes-field); border: 1px solid var(--notes-field-line); border-radius: 8px; }
+.notes-search input { width: 100%; padding: 0.4rem 0.6rem; }
+
+.notes-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.notes-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 0.5rem 0.6rem; margin-block-end: 0.25rem; font: inherit; text-align: start; color: var(--notes-text); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.notes-item:hover { background: var(--notes-accent-soft); }
+.notes-item[aria-current='true'] { background: var(--notes-surface); border-color: var(--notes-accent); }
+.notes-item-title { font-weight: 600; overflow-wrap: anywhere; }
+.notes-item-when { color: var(--notes-muted); font-size: 0.85rem; }
+.notes-where { font-size: 0.85rem; margin: 0; overflow-wrap: anywhere; }
+
+.notes-sheet { display: flex; flex-direction: column; gap: 0.6rem; flex: 1 1 auto; min-height: 0; }
+.notes-head { display: flex; gap: 0.6rem; align-items: center; }
+.notes-title { flex: 1 1 auto; }
+.notes-title input { width: 100%; padding: 0.4rem 0.6rem; font-size: 1.25rem; font-weight: 700; }
+.notes-confirm { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem 0.8rem; border: 1px solid var(--notes-accent); border-radius: 8px; background: var(--notes-accent-soft); }
+.notes-body { display: flex; flex: 1 1 auto; min-height: 0; }
+.notes-body textarea { width: 100%; flex: 1 1 auto; min-height: 12rem; padding: 0.7rem 0.8rem; resize: none; line-height: 1.55; }
+.notes-body textarea:disabled { opacity: 0.6; }
+.notes-status { color: var(--notes-muted); margin: 0.5rem 0 0 0; min-height: 1.5em; }
+
+.notes-blocked { display: flex; align-items: center; justify-content: center; height: 100%; padding: 2rem; text-align: center; color: var(--notes-text); }
+.notes-blocked p { max-width: 32rem; }
+
+@media (max-width: 640px) {
+  .notes { grid-template-columns: 1fr; grid-template-rows: minmax(10rem, 40%) 1fr; }
+  .notes-side { border-inline-end: none; border-block-end: 1px solid var(--notes-line); }
+}
+
+@media (forced-colors: active) {
+  .notes-button, .notes-item[aria-current='true'] { forced-color-adjust: auto; border: 1px solid ButtonText; }
+}

@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.3.
+v1.1.4.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,40 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/11/2026
+v1.1.4 - Apps, & Notes, the first. The Engine is canon v5.1.4, with its dependency approvals renewed.
+
+-v1.1.4.
+-Engine updated to canon HRProprietary v5.1.4. Every change HRCloud3 made that canon has not taken is kept.
+-v1.1.2's disable & enable, & its one more protection, are canon's from v5.1.1. The Authentication Manager is canon's v5.1.1.
+-Every pipeline's record of dependency approvals is canon's. What each approves runs to 01/01/2028, but MeshLab & PyMeshLab, which end on 01/01/2027.
+-The Engine's own Bubblewrap & Tar are approved to 01/01/2028. PHP Sodium & PHP Zlib are still NOT YET AUDITED.
+-The -u=edge update installs the repository's default branch, whatever it is named.
+-Build/bisect.sh, the sandbox probe ABOUT_NETWORK_ISOLATION.txt cites, comes with canon.
+-engine.php & the Authentication Core are v5.1.4ur. The Setup & Environment Cores are canon's v5.1.2. Each is pinned so.
+-The appearance warning says what a write a full disk ends part way does to an account.
+-The browser check waits for the Files page after a reload before it reads what only that page holds.
+-The upgrade test walks v1.1.3 to v1.1.4. v1.1.4.json plants faults in what the sync brings.
+-test_userkeys-cli.php is canon's, with Parts 11 & 12, & lifts HRCloud3's functions. test_install-cli.php is canon's.
+-Apps. Each app HRCloud3 accepts is a tile on the Apps page, & opens in a sandboxed frame of a page of its own.
+-Notes is the first app. Each note is a text file in Apps/Notes, in your own library.
+-New App Core in the Engine. It serves an app's files, each sandboxed, & its page only into a frame of this site.
+-An app asks its page for what it keeps. The page holds it to its own folder, & to what its manifest asks for.
+-An app is told why it has no storage. One the server did not answer is given its storage the next time it asks, if it can be.
+-A page asks before it is left while its app holds work it has not kept. A signed out page is sent home once, & asks the server nothing more.
+-Notes says which library it keeps notes in, saves at least every five seconds while you type, & retries, less often, until it can.
+-A note deleted elsewhere while Notes has it open is kept again. A note open in two tabs keeps what was saved last.
+-Every page is drawn in no frame, HRCloud3's own included.
+-New write action in the Storage Core. It keeps a file under the name it is given, new or over one that is there.
+-The Storage Core & the App Core are v5.1.4ur. The interface & its language pack are v1.1.4.
+-New test_apps-cli.php. test_hrcloud3-cli.php & the browser check drive apps & the write action. v1.1.4.json plants faults in each.
+-Signing out waits for a trade of the key under way. So does an account action, & no trade begins until it is answered.
+-The Files page draws only the answer to the listing it asked for last.
+-The browser check answers cloudCore.php through a server on its sandbox's loopback. PHP is handed where the browser says each request is going, & a header sent twice, as Apache does.
+-The browser check's trade-wait, files-shared, organize, user-reset & admin-enable steps wait for what they read. New checks hold a trade while signing out & unlocking, & answer a listing late.
+-hrconvert2-check.sh reads each list of the contract's as hrconvert2-check.py does, & no longer reads an app's pin as a pipeline's.
 
 --------------------
 COMMIT 12/10/2026

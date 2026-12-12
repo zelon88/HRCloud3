@@ -1,0 +1,278 @@
+{
+ "Product": "HRCloud3",
+ "Release": "v1.1.4",
+ "Base": "The HRCloud3 v1.1.4 tree.",
+ "Note": "The faults v1.1.4 was calibrated with, planted by plant.py beside this file, in what the sync to canon v5.1.4 brings. F114-01 to F114-04 are planted in what canon took from HRCloud3 at v5.1.1, the Authentication Manager's disable & enable & the framing policy, where canon's test_userkeys-cli.php & HRCloud3's test_administration-cli.php must catch them. F114-05 is in canon's edge fetch, which test_install-cli.php must catch, F114-06 & F114-07 in a pin & an approval the upgrade test must catch, which needs HRC3_OLD_TREE to name the v1.1.3 tree, & F114-08 is v1.1.3's F113-29 for this upgrade test. C114-01 & C114-02 are controls, which must survive. v1.1.4's change to the browser check's found steps, which waits for the Files page after a reload, has no fault here: it ends a race that showed in one run of seven, & no fault planted in it fails every run. F114-09 to F114-13 are planted in the App Core, where test_apps-cli.php must catch them, F114-14 in the app page's half of apps, where the browser check must, & F114-15 to F114-17 in the Storage Core's write action, where test_hrcloud3-cli.php must, F114-18 in the policy that keeps every page out of every frame, where test_hrcloud3-cli.php must, & F114-19 in the page asking before it is left, where the browser check must. F114-20 is in the policy that lets an app's page of no site load its own files, where test_apps-cli.php must catch it, & F114-21 in a sign out waiting for a trade of the key under way, where the browser check must, as it must F114-22, in the Files page drawing an answer to a listing it has since replaced, & F114-23, in an account action waiting for a trade of the key under way, which the browser check must catch in mode user. F114-24 is v1.1.3's F113-32, both of the Engine's framing headers taken out, which the browser check no longer sees from v1.1.4, because every page is sent frame-ancestors 'none' too, & test_hrcloud3-cli.php must catch. C114-03 is a control in the App Core.",
+ "Faults": [
+  {
+   "Id": "F114-01",
+   "File": "Resources/Engine/Managers/authenticationManager.php",
+   "Find": "    else if ($accountChange === 'disable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1) + 1);",
+   "Replace": "    else if ($accountChange === 'disable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1));",
+   "Tool": "userkeys",
+   "Fails": "disabling an account & enabling it again ends every sign in it had, & moves its Generation on once for each",
+   "Expect": "kill",
+   "Why": "canon's Authentication Manager, as HRCloud3 carries it from v1.1.4, disables an account without moving its Generation on, so a sign in it held is alive again once it is enabled."
+  },
+  {
+   "Id": "F114-02",
+   "File": "Resources/Engine/Managers/authenticationManager.php",
+   "Find": "    else if ($accountChange === 'disable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1) + 1);",
+   "Replace": "    else if ($accountChange === 'disable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(TRUE, (int)($lockedRecord['Generation'] ?? 1));",
+   "Tool": "administration",
+   "Fails": "--account --disable moves the account's Generation on, so its sign ins end, & --account --enable moves it on again, so none comes back",
+   "Expect": "kill",
+   "Why": "F114-01's fault, which HRCloud3's own suite of the Engine must catch too, since the manager it held from v1.1.2 is canon's from v1.1.4."
+  },
+  {
+   "Id": "F114-03",
+   "File": "Resources/Engine/Managers/authenticationManager.php",
+   "Find": "    else if ($accountChange === 'enable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(FALSE, (int)($lockedRecord['Generation'] ?? 1) + 1);",
+   "Replace": "    else if ($accountChange === 'enable') list ($lockedRecord['Disabled'], $lockedRecord['Generation']) = array(FALSE, (int)($lockedRecord['Generation'] ?? 1));",
+   "Tool": "userkeys",
+   "Fails": "disabling an account & enabling it again ends every sign in it had, & moves its Generation on once for each",
+   "Expect": "kill",
+   "Why": "Enabling an account does not move its Generation on, so a sign in an older Engine left while it disabled the account is alive again."
+  },
+  {
+   "Id": "F114-04",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    header('X-Frame-Options: SAMEORIGIN');\n",
+   "Replace": "",
+   "Tool": "userkeys",
+   "Fails": "a page is sent Content-Security-Policy frame-ancestors 'self' & X-Frame-Options SAMEORIGIN, & then its opener policy, & nothing more",
+   "Expect": "kill",
+   "Why": "sendFramingPolicy() sends no X-Frame-Options, so a browser that reads only that lets a page of another site hold any page in a frame."
+  },
+  {
+   "Id": "F114-05",
+   "File": "Resources/Engine/Cores/environmentCore.php",
+   "Find": "    $TargetURL = 'https://github.com/'.$UpdateSourceRepository.'/archive/HEAD.tar.gz';",
+   "Replace": "    $TargetURL = 'https://github.com/'.$UpdateSourceRepository.'/archive/refs/heads/master.tar.gz';",
+   "Tool": "install",
+   "Fails": "-u=edge fetches the default branch of HRProtect & of HRConvert2 alike, & names no branch",
+   "Expect": "kill",
+   "Why": "-u=edge fetches master, as canon did before v5.1.2, so a repository whose default branch is main cannot update to edge."
+  },
+  {
+   "Id": "F114-06",
+   "File": "cloudCore.php",
+   "Find": "  $RequiredAuthenticationCoreVersion = 'v5.1.4ur';",
+   "Replace": "  $RequiredAuthenticationCoreVersion = 'v5.1.0ur';",
+   "Tool": "upgrade",
+   "Fails": "-v finds nothing failed, & names v1.1.4, the Engine 5.1.4ur with its Environment Core 5.1.2",
+   "Expect": "kill",
+   "Why": "The application's pin of the Authentication Core is left at v1.1.3's, so v1.1.4's core is refused & accounts stop working on the upgraded server."
+  },
+  {
+   "Id": "F114-07",
+   "File": "Documentation/DEPENDENCY_APPROVALS.txt",
+   "Find": "--Bubblewrap--\n\n  Approval record\n    Status                                        ADOPTED\n    Approved on                                   12/10/2026\n    Expires on                                    01/01/2028\n",
+   "Replace": "--Bubblewrap--\n\n  Approval record\n    Status                                        ADOPTED\n    Approved on                                   12/10/2026\n    Expires on                                    01/01/2027\n",
+   "Tool": "upgrade",
+   "Fails": "the Engine's own record now approves Bubblewrap & Tar, on 12/10/2026, to 01/01/2028",
+   "Expect": "kill",
+   "Why": "The Engine's own record keeps Bubblewrap's old expiry, so the sandbox's approval lapses on 01/01/2027 as R-001 says."
+  },
+  {
+   "Id": "F114-08",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "          'Appearance' => accountAppearance($accountRecord));",
+   "Replace": "          'Appearance' => array());",
+   "Tool": "upgrade",
+   "Fails": "her sign in from v1.1.3 is traded, & every page she is signed in to is still green whatever it carries",
+   "Expect": "kill",
+   "Why": "An installation upgraded from v1.1.3 keeps the color a user chose, & draws no page with it."
+  },
+  {
+   "Id": "C114-01",
+   "File": "Resources/Engine/Managers/authenticationManager.php",
+   "Find": "// / This file is the Authentication Manager. It looks after accounts over time, where the Authentication Core answers a request.",
+   "Replace": "// / This file is the Authentication Manager. It looks after accounts over time, where the Authentication Core answers one request.",
+   "Tool": "userkeys",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. A comment changes nothing a suite can see, so the suite passes, & the planter says it survived."
+  },
+  {
+   "Id": "C114-02",
+   "File": "Resources/Engine/engine.php",
+   "Find": "// / The Engine. It provides the environment an application runs in.",
+   "Replace": "// / The Engine. It provides the environment each application runs in.",
+   "Tool": "upgrade",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. A comment changes nothing the upgrade test can see, so it passes, & the planter says it survived."
+  },
+  {
+   "Id": "F114-09",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "  $goesIntoFrame = (strtolower((string)($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')) === 'iframe' && strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')) === 'same-origin');",
+   "Replace": "  $goesIntoFrame = (strtolower((string)($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')) !== 'document' && strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')) !== 'cross-site');",
+   "Tool": "apps",
+   "Fails": "an app's page asked for by a browser that says nothing of where it is going is refused, 403, in a sentence in a sandbox",
+   "Expect": "kill",
+   "Why": "An app's page is sent to a request that says nothing of where it is going, so a tab of its own could run it, where a signed in page's key is."
+  },
+  {
+   "Id": "F114-10",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "    'connect-src \\'none\\'; frame-src \\'none\\'; worker-src \\'none\\'; manifest-src \\'none\\'; form-action \\'none\\'; base-uri \\'none\\'; frame-ancestors \\'self\\'';",
+   "Replace": "    'frame-src \\'none\\'; worker-src \\'none\\'; manifest-src \\'none\\'; form-action \\'none\\'; base-uri \\'none\\'; frame-ancestors \\'self\\'';",
+   "Tool": "apps",
+   "Fails": "& in a sandbox that runs its own scripts & nothing else, connects to nothing & may be framed only by this site",
+   "Expect": "kill",
+   "Why": "An app's page may connect wherever default-src lets it, where it must connect to nothing."
+  },
+  {
+   "Id": "F114-11",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "      else if ($childType !== 0100000 or !appFilePathIsUsable($relativePath)) list ($FolderIsClean, $FolderProblem) = array(FALSE, 'it holds '.printableText($relativePath, TRUE).', which no app may hold');",
+   "Replace": "      else if ($childType !== 0100000) list ($FolderIsClean, $FolderProblem) = array(FALSE, 'it holds '.printableText($relativePath, TRUE).', which no app may hold');",
+   "Tool": "apps",
+   "Fails": "an app that holds what Script holds lists nothing, & says it holds run.php, which no app may hold",
+   "Expect": "kill",
+   "Why": "An app that holds a php file, or any file an app may not hold, is served as though it held none, where it must be refused whole."
+  },
+  {
+   "Id": "F114-12",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "  else if (!is_string($manifestValue['Version']) or $manifestValue['Version'] !== (string)$pinnedVersion)",
+   "Replace": "  else if (!is_string($manifestValue['Version']))",
+   "Tool": "apps",
+   "Fails": "a manifest like Wrong's says nothing, & says it reports v2.0.0 & the application requires v1.0.0",
+   "Expect": "kill",
+   "Why": "An app at a version the application does not pin is served, so one changed or replaced since its release runs."
+  },
+  {
+   "Id": "F114-13",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "    header('Content-Security-Policy: frame-src \\'self\\'', FALSE);",
+   "Replace": "    header('Content-Security-Policy: frame-src \\'self\\'');",
+   "Tool": "apps",
+   "Fails": "the page that frames an app keeps its frames on this site, beside the policy every page is sent",
+   "Expect": "kill",
+   "Why": "The policy that keeps the app page's frames on this site takes the place of the one that keeps the page out of another site's frame."
+  },
+  {
+   "Id": "F114-14",
+   "File": "UI/Default/Resources/JS/HRC3-Apps.js",
+   "Find": "    return ['Apps', this.app.Name].concat(names || []).join('/');",
+   "Replace": "    return [].concat(names || []).join('/');",
+   "Tool": "browser:none",
+   "Fails": "the note is Apps/Notes/Shopping.txt in Drive",
+   "Expect": "kill",
+   "Why": "The page lets an app keep what it keeps at the top of the user's library, among everything of theirs, where it must be held to Apps & its name."
+  },
+  {
+   "Id": "F114-15",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    $namedUpload['Name'] = (string)$itemName;",
+   "Replace": "    $namedUpload['Name'] = (string)($namedUpload['Name'] ?? $itemName);",
+   "Tool": "hrcloud3",
+   "Fails": "write keeps a new file under the name the page gives, & never the one the browser sent it with",
+   "Expect": "kill",
+   "Why": "A write is kept under the name the browser sent its file with, which PHP shortens at a slash, where it must be kept under the name the page gives."
+  },
+  {
+   "Id": "F114-16",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      if ($fileWasWritten && $itemKind === 'file') $fileWasPlaced = @rename($incomingPath, $itemPath);",
+   "Replace": "      if ($fileWasWritten && $itemKind === 'file') $fileWasPlaced = placeStorageItem($incomingPath, $folderPath, $itemDisk);",
+   "Tool": "hrcloud3",
+   "Fails": "over writes over the file that has the name, whole, & leaves one file by that name",
+   "Expect": "kill",
+   "Why": "A write over a file is put in place as an upload is, which never replaces what is there, so nothing an app keeps can be changed."
+  },
+  {
+   "Id": "F114-17",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  if ((string)($storageSpace['Kind'] ?? '') !== 'personal' or !in_array($writeMode, array('new', 'over'), TRUE)) $WriteOutcome = 'action-invalid';",
+   "Replace": "  if (!in_array($writeMode, array('new', 'over'), TRUE)) $WriteOutcome = 'action-invalid';",
+   "Tool": "hrcloud3",
+   "Fails": "write refuses a file that is not there, a folder, a mode that is neither, any but one file, a name that climbs & a shared library, & changes nothing",
+   "Expect": "kill",
+   "Why": "A shared library is written by the write action, where a file written over would change who added it, & so who may delete it for good."
+  },
+  {
+   "Id": "F114-18",
+   "File": "cloudCore.php",
+   "Find": "  if ($pagesAreReady && !headers_sent()) header('Content-Security-Policy: frame-ancestors \\'none\\'', FALSE);\n",
+   "Replace": "",
+   "Tool": "hrcloud3",
+   "Fails": "every page HRCloud3 draws is kept out of every frame, its own too, beside the Engine's policy, the App Launcher & the app page alike, & Notes's page is not",
+   "Expect": "kill",
+   "Why": "A page is sent only the Engine's framing policy, so an app's frame may draw a page of HRCloud3's as its own."
+  },
+  {
+   "Id": "F114-19",
+   "File": "UI/Default/Resources/JS/HRC3-Apps.js",
+   "Find": "      if (!self.unsaved) return;\n",
+   "Replace": "      return;\n",
+   "Tool": "browser:none",
+   "Fails": "while Notes holds what was typed & has not kept it, the page asks before it is left",
+   "Expect": "kill",
+   "Why": "The page never asks before it is left, so what an app holds & has not kept is lost with it."
+  },
+  {
+   "Id": "F114-20",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "    header('Cross-Origin-Resource-Policy: cross-origin');",
+   "Replace": "    header('Cross-Origin-Resource-Policy: same-origin');",
+   "Tool": "apps",
+   "Fails": "& nosniff, no-store, loadable by the page of no site it runs as, & with no referrer",
+   "Expect": "kill",
+   "Why": "An app's files are sent same-origin, which a browser refuses to the page of no site that asks for them, so no app runs."
+  },
+  {
+   "Id": "F114-21",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    if (this.waiting) { this.waiting.push(function () { self.signOut(home); }); return; }\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "signing out waits while a trade of its key is under way",
+   "Expect": "kill",
+   "Why": "A sign out is sent while a trade of the key is under way, so the key the trade answers with is kept in the tab, & the sign in it holds is not ended."
+  },
+  {
+   "Id": "F114-22",
+   "File": "UI/Default/Resources/JS/HRC3-Files.js",
+   "Find": "      if (listing !== self.listing) return;\n      if (reply && reply.Outcome === 'trash-listed') {",
+   "Replace": "      if (reply && reply.Outcome === 'trash-listed') {",
+   "Tool": "browser:none",
+   "Fails": "an answer to a listing the page has since replaced is not drawn",
+   "Expect": "kill",
+   "Why": "The trash's answer is drawn whenever it comes, so one that comes after the files were asked for again draws the trash where the files should be."
+  },
+  {
+   "Id": "F114-23",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    if (this.waiting) { this.waiting.push(function () { self.changeKeys(fields, onReply); }); return; }\n",
+   "Replace": "",
+   "Tool": "browser:user",
+   "Fails": "unlocking waits while a trade of the key is under way, & sends nothing",
+   "Expect": "kill",
+   "Why": "An account action is sent while a trade of the key is under way, so the keys a recovery key unlocks are kept for a key the trade has spent, & the page's files stay locked."
+  },
+  {
+   "Id": "F114-24",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    header('Content-Security-Policy: frame-ancestors \\'self\\'');\n    header('X-Frame-Options: SAMEORIGIN');\n",
+   "Replace": "",
+   "Tool": "hrcloud3",
+   "Fails": "every page is sent with a policy that keeps it out of a frame of a page of another site, beside its opener policy, bob's Home & alice's Admin page alike",
+   "Expect": "kill",
+   "Why": "F113-32's fault: sendFramingPolicy() sends neither header. From v1.1.4 every page HRCloud3 draws is sent frame-ancestors 'none' as well, so the browser check's framing step still sees the sign in page refused, & passes, as it should. test_hrcloud3's check of both of the Engine's headers must catch it."
+  },
+  {
+   "Id": "C114-03",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "// / The App Core, one of the Engine's cores, from v5.1.4ur, which HRCloud3 v1.1.4 brought & proposes to the Engine.",
+   "Replace": "// / The App Core, one of the Engine's cores, from v5.1.4ur, which HRCloud3 v1.1.4 brought, & proposes to the Engine.",
+   "Tool": "apps",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. A comment changes nothing test_apps-cli.php can see, so it passes, & the planter says it survived."
+  }
+ ]
+}

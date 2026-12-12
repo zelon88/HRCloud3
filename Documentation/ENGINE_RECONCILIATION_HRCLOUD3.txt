@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.3.
+v1.1.4.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.0 as canon distributes it, with the changes HRCloud3 v1.1.3 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.4 as canon distributes it, with the changes HRCloud3 v1.1.4 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -39,30 +39,38 @@ A change is written so that it could be applied to the Engine as it stands. It n
 application, asks nothing of one that the contract does not already ask, & leaves the
 reference application behaving as it did.
 
-A versioned Engine file this application changes is stamped with the version it was taken at &
-ur, for un-reconciled, as v5.1.0ur. A file it carries unchanged keeps canon's stamp. The
-HRProprietary conversation merges every application's copy into canon, & only canon is stamped
-plainly.
+A versioned Engine file this application changes is stamped with the number of the canon it was
+taken at & ur, for un-reconciled, as v5.1.4ur, & is not stamped again until it changes, so
+pageCore.php, which v1.1.3 changed, is still v5.1.0ur. ERROR_DESCRIPTIONS.txt keeps its own canon
+number, v3.9.7ur, as it has since HRCloud3 first changed it, & ABOUT_ENGINE_CONTRACT.txt & ABOUT_COMPONENTS.txt keep theirs,
+v3.8.9ur & v3.8.8ur. A file this application adds, as appCore.php, takes the number too. A file it carries unchanged keeps
+canon's stamp. The HRProprietary conversation merges every application's copy into canon, & only
+canon is stamped plainly.
 
-The baseline is canon v5.1.0, the HRProprietary repository's main as Justin handed it over on
-12/05/2026, which is 1e453ba with drop-in 40 applied. Its kernel, its Engine & its Setup, Dependency,
-Pipeline, Gate, Authentication, Storage & Encryption Cores are v5.1.0, the Email & Page Cores v5.0.0,
-the Workflow & Event Cores v4.3.1 & the Environment Core v4.3.3. Until v1.1.1 the baseline was canon
-v5.0.1, & every change HRCloud3 made to it, from v1.0.2 through v1.1.0, is canon's from v5.1.0. Until
-v1.0.1 it was 2c576bb, the v4.3.4 starter kit, & every change HRCloud3 made to it is canon's from v5.0.0.
+The baseline is canon v5.1.4, the HRProprietary repository's main at 5c3eb01, pushed on 12/10/2026.
+Its kernel & its Dependency, Pipeline, Gate, Storage & Encryption Cores are v5.1.0, its Engine & its
+Setup & Environment Cores v5.1.2, the Authentication Core & Manager v5.1.1, the Email & Page Cores
+v5.0.0, & the Workflow & Event Cores v4.3.1. Until v1.1.4 the baseline was canon v5.1.0, the
+HRProprietary repository's main as Justin handed it over on 12/05/2026, which is 1e453ba with drop-in
+40 applied, & two of the changes HRCloud3 made to it in v1.1.2 are canon's from v5.1.1. Until v1.1.1
+it was canon v5.0.1, & every change HRCloud3 made to it, from v1.0.2 through v1.1.0, is canon's from
+v5.1.0. Until v1.0.1 it was 2c576bb, the v4.3.4 starter kit, & every change HRCloud3 made to it is
+canon's from v5.0.0.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What This Application Took From The Kit--
 
-HRCloud3 v1.1.1 took canon v5.1.0, unchanged, as v1.0.1 took canon v5.0.1:
+HRCloud3 v1.1.4 took canon v5.1.4, unchanged, as v1.1.1 took canon v5.1.0 & v1.0.1 canon v5.0.1:
   Resources/Kernel/                 The kernel.
   Resources/Engine/                 engine.php, engineConfig.php, config-template.php, depends.php, every Core,
                                     every Manager, Sandbox/ & UI/.
   Documentation/                    Every document, the checkers & the tests, but the other applications' logos.
                                     From v1.1.1 the Gate Core, ABOUT_THE_GATE.txt, test_gate-cli.php &
                                     test_approvals-cli.php come with them. HRCloud3 accepts no pipeline, so it
-                                    pins no Gate Core, & the Engine never loads it.
+                                    pins no Gate Core, & the Engine never loads it. From v1.1.4 Build/bisect.sh
+                                    comes with them, the sandbox probe ABOUT_NETWORK_ISOLATION.txt cites, which
+                                    canon carries from v5.1.3.
   Not taken                         Example/, README.txt & .github/, which are canon's own repository's.
   LICENSE                           The GNU GPLv3.
 
@@ -88,7 +96,7 @@ To these documents HRCloud3 added CHANGELOG.txt, this file, test_hrcloud3-cli.ph
 its own, WARNINGS ABOUT HRCLOUD3. The seven entries for the kernel's errors 3 to 9 name cloudCore.php
 beside convertCore.php & app.php, because the kernel raises each from whichever entry point boots it.
 Build/Tests/README.txt gains a section naming test_hrcloud3-cli.php. Nothing of the Engine's was removed
-from any document. v1.0.1 & v1.1.1 put these lines into canon's copies of both documents.
+from any document. v1.0.1, v1.1.1 & v1.1.4 put these lines into canon's copies of both documents.
 
 HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are its own.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -96,12 +104,46 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
-v1.1.3 changes the Engine to keep the interface, the language & the color a signed in user chooses in their account, & to draw
-every page they are signed in to with them, as entered first below. v1.1.2 changed it to give an administrator's page every
-account, & to let it confirm, disable or enable one or end its sign ins, to read the newest warnings & errors back out of the log,
-& to have --account --disable & --enable end every sign in, entered after. v1.1.1 changed it to compress what a library keeps
-encrypted, where an administrator turns it on or offers it to each user, entered after that. Every other file of the Engine's is
-canon v5.1.0's byte for byte, but for HRCloud3's own lines in the two documents above.
+v1.1.4 takes canon v5.1.4, keeping every change below that canon has not taken, adds apps, through a new App Core & a write action
+of the Storage Core's, as entered first below, & says more exactly what the appearance warning means, under DOCUMENTS & TESTS.
+v1.1.3 changed the Engine to keep the interface, the
+language & the color a signed in user chooses in their account, & to draw every page they are signed in to with them, as entered
+first below. v1.1.2 changed it to give an administrator's page every account, & to let it confirm, disable or enable one or end
+its sign ins, & to read the newest warnings & errors back out of the log, entered after, & to have --account --disable & --enable
+end every sign in & to keep every page out of a frame of a page of another site, which are canon's from v5.1.1. v1.1.1 changed it
+to compress what a library keeps encrypted, where an administrator turns it on or offers it to each user, entered after that.
+Every other file of the Engine's is canon v5.1.4's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+APPS. NEW IN v1.1.4. Resources/Engine/Cores/appCore.php, new, Resources/Engine/engine.php & Resources/Engine/Cores/storageCore.php,
+v5.1.4ur.
+  What. A new core, the App Core, serves the apps an application accepts, as ABOUT_APPS.txt describes them. An app is a folder in
+  Resources/Apps of pages, scripts, styles, JSON, images & fonts, with a manifest, app.json, & nothing a server runs. The contract
+  names each app it accepts, at the exact version its manifest must report, in a new $EngineAcceptedApps, & the entry point pins the
+  core in a new $RequiredAppCoreVersion. An app that holds a link or anything but those files, or whose manifest says anything else,
+  is refused whole, & is a warning. The App Core serves each file through the entry point, as App & AppFile in the address, with a
+  Content-Security-Policy that keeps it in a sandbox, & an app's page only where the browser says it is going into a frame of a page
+  of this site, as Sec-Fetch-Dest & Sec-Fetch-Site say. Each is sent Cross-Origin-Resource-Policy cross-origin, because a browser takes
+  every request an app's page of no site makes for its own files as another site's, & the browser check found Chrome refusing them
+  when they were sent same-origin. New usableApps(), requestedApp() & sendAppFramePolicy() are what an
+  application calls to list its apps, to read the app a request names & to keep the frames of the page that frames one on this site.
+  engine.php gains appsAreOffered(), loadAppCore() & answerAppWhenAsked(), which answerEngineRequest() asks before a library is asked
+  anything, & which answers 503 where the App Core cannot be loaded. -v reports the App Core with the other detachable components &
+  each app in a section of its own, Apps. listEnginePins() lists the App Core's pin & each app's, & readDeclaredVersions() reads an
+  app's from its manifest's Version. The Storage Core takes a new action, write, & a new field, StorageWriteMode, new or over. New
+  writeStorageFile() keeps one file a page sends in a personal space under StorageName, & never where the account's rules say, new
+  where nothing has the name or, through new writeStorageFileOver(), over a file that is there, encrypted & compressed as an upload
+  is, & renamed over it whole, keeping its name on the disk. A file a recovery key could still open is never written over. A shared
+  library is never written this way. No function's arguments changed, & nothing any function hands back did. The application pins
+  the Storage Core at v5.1.4ur & the App Core at v5.1.4ur.
+  Why. Justin asked on 12/11/2026 for apps, Step 7 of the planning record, which settled their shape: the Engine owns the launcher's
+  data, the manifest, the sandbox & the message API, apps run in the browser alone, & what a server must do for one is the Engine's
+  cores' to do, never an app's. An app runs as a page of no site, so it can reach nothing itself, & the page around it is where it is
+  held to its manifest, because only the page holds the key. The page's half is HRCloud3's interface's, HRC3-Apps.js, as the sign in
+  half is, & STILL TO PROPOSE enters it for the Engine. An app keeps what it keeps through the Storage Core, so a user's quota, the
+  reserve, encryption, compression & sealed names hold for it as for anything of theirs, & the upload action could not serve it: an
+  upload never writes over a file, & the account's rules move what it uploads.
+  The reference application. HRConvert2 pins no App Core & accepts no app, so it never loads the core, & its pages, its libraries &
+  its -v are as they were. Its pages send no write action.
 
 APPEARANCE KEPT IN AN ACCOUNT. NEW IN v1.1.3. Resources/Engine/Cores/authenticationCore.php & Resources/Engine/Cores/pageCore.php,
 v5.1.0ur.
@@ -142,6 +184,15 @@ Seen working, in v1.1.3.
   end of its handle, cannot be seen, because PHP frees a lock with the handle that holds it as setAccountAppearance() returns, &
   Faults/planter-check.json plants it to see the planter say it survived. A browser keeps & shows each choice in every mode, & the
   upgrade test from v1.1.2 has an account keep a color, & every page it signs in to drawn in it.
+
+RECONCILED IN CANON v5.1.1. A FRAME OF ANOTHER SITE, entered below, is canon's from v5.1.1, & so are the two lines of
+ADMINISTRATION's that have changeAccountByAdministrator() move the Generation on for disable & enable, which that entry asked canon
+to take first. Canon's copy of each carries every line of HRCloud3's, but its comments, which name v5.1.1, & canon holds both in
+test_userkeys-cli.php's Parts 11 & 12. v1.1.4 compared canon's copy of each with HRCloud3's, line by line, & found nothing else
+missing. It took canon's Authentication Manager whole, v5.1.1, which engine.php pins as canon does, & canon's comments on
+sendFramingPolicy() & its call in the Authentication Core, whose lines were HRCloud3's already, with the framing warning's
+description in ERROR_DESCRIPTIONS.txt. The rest of ADMINISTRATION is HRCloud3's still. Each entry is kept as it was written, as
+the record of why each change was made.
 
 ADMINISTRATION. NEW IN v1.1.2. Resources/Engine/Cores/authenticationCore.php, Resources/Engine/Managers/authenticationManager.php
 & Resources/Engine/engine.php, v5.1.0ur, & a comment in Resources/Engine/depends.php, the Engine's half, v5.1.0ur.
@@ -908,6 +959,21 @@ DOCUMENTS & TESTS.
   check, page validation, fault planter & upgrade test, which v1.1.3 puts in the repository, in Build/Browser, Build/Faults,
   Build/Upgrade & Build/Tests/run-suites.sh.
 
+  In v1.1.4, ERROR_DESCRIPTIONS.txt, v3.9.7ur, says of the appearance warning that a write a full disk ends part way leaves a
+  record the Engine cannot read, where it said every page was drawn as before, as STILL TO PROPOSE enters, & takes canon's
+  description of the framing warning. test_userkeys-cli.php, v5.1.4ur, is canon v5.1.4's, its Parts 11 & 12 among it, with the
+  functions HRCloud3's changes add to what it lifts. ABOUT_COMMAND_LINE_ARGUMENTS.txt, v5.1.4ur, DEPENDENCY_APPROVALS.txt,
+  v5.1.4ur, & Build/Tests/README.txt are canon v5.1.4's, each with HRCloud3's lines put back. DEPENDENCY_APPROVALS.txt so carries
+  canon's approvals of Bubblewrap & Tar, & PHP Zlib, NOT YET AUDITED, still.
+  In v1.1.4 as well, new ABOUT_APPS.txt, v5.1.4ur, describes apps & the App Core. ABOUT_STORAGE.txt, v5.1.4ur, names the write
+  action & StorageWriteMode. ABOUT_ENGINE_CONTRACT.txt, v3.8.9ur, names $EngineAcceptedApps & $RequiredAppCoreVersion, &
+  ABOUT_COMPONENTS.txt, v3.8.8ur, the App Core. ERROR_DESCRIPTIONS.txt, v3.9.7ur, gains WARNINGS ABOUT APPS & two warnings about
+  writing over a file. The App Core raises no numbered error, & no block is reserved for it. New Build/Tests/test_apps-cli.php
+  holds the App Core to ABOUT_APPS.txt, & test_hrcloud3-cli.php's Part 16 holds apps & the write action through the loader.
+  Build/hrconvert2-check.sh, v5.1.4ur, reads each of the contract's lists from its line to the first ); after it, that line too,
+  as hrconvert2-check.py reads it. Until then a list written on one line, as array(); is, ran on to the end of the next list, &
+  $EngineAcceptedApps, which comes after $EngineAcceptedPipelines, was read as a pipeline's pins.
+
 STILL TO PROPOSE. Each is entered here in the build that makes it.
   A file shared by a link, or with one other user. The header's domain is kept for it.
   Compressing what a space already holds, where nothing else writes it again.
@@ -915,6 +981,18 @@ STILL TO PROPOSE. Each is entered here in the build that makes it.
   sandbox, so v1.1.3 carries Build/Browser/contained-out.sh, which is contained-install.sh line for line with one folder bound
   writable at /mnt/out. Canon's runner could take that folder from an environment variable itself, & refuse every folder of the
   system as contained-out.sh does, so no application carries a copy that can drift from it.
+  An account's record written whole before it replaces the last. saveAuthenticationRecord() empties a record & writes it from its
+  start under its lock, so a write a full disk ends part way leaves a record the Engine cannot read, & nobody can sign in to the
+  account until it is put back. Every change to an account shares it, & from v1.1.3 a user's own page writes their record each
+  time they choose an appearance. Writing the new record beside it & renaming it into place, as a recovery key's public half is
+  written, keeps the old record whole until the new one is, but the lock is held on the old record's handle, so the lock would
+  move to a file of its own first. Found by the Purple Team, REL-HRCloud3-v1.1.3 finding 10, & for canon to weigh.
+  The page's half of apps. HRC3-Apps.js answers what an app asks, as ABOUT_APPS.txt describes the messages, & is the client of the
+  App Core & the Storage Core as HRC3-SignIn.js is of the Authentication Core. It holds no string a user reads, & takes its endpoint
+  from the page, so it could be the Engine's beside the sign in half, as --What The Engine Assumes About An Application-- proposes
+  for that half, & every interface would answer an app the same way.
+  Installing an app from an archive, which an administrator enables, as the planning record has it, & permissions beyond an app's
+  own folder.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -962,6 +1040,14 @@ proposal 1 asks for, its endpoint & prefix handed in by the page, & is still car
 1 & 2 are left to the HRProprietary conversation.
 Where it stands at v1.0.1. Proposals 3 & 4 are canon's from v5.0.0, as the Page Core. Proposals 1 & 2 are on
 canon's list for a later bite, so HRC3-SignIn.js is still the interface's.
+From v1.1.4 HRC3-SignIn.js signs out only once a trade of the key under way is done, & begins no trade once the sign
+out is sent, because only a key that signs a request in ends a sign in. Found by the browser check once it was
+answered through a server. Proposal 1's script should do the same.
+From v1.1.4 HRC3-SignIn.js also sends an account action once a trade under way is done, & begins no trade until it is
+answered. The Authentication Core's keepSignInKeys() keeps what a recovery key unlocks only for the key the page
+presented, so a key traded beside the unlock went on without it, & the page's files stayed locked until its user
+signed in again. The core could hold the sign in's lock from the unlock's check to keepSignInKeys(), which is canon's
+to weigh, because keepSignInKeys() locks the record itself.
 
 AN APPLICATION THAT DRAWS PAGES MAY SERVE NO LOCATION. Met in v0.9.9.
 The warning on every page is fixed in engine.php, above. Two quieter assumptions remain, in files left plain.

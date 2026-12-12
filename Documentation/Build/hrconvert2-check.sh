@@ -12,7 +12,7 @@
 # / on a server for users of any web browser without authentication.
 # /
 # / File Information ...
-# / v5.0.1.
+# / v5.1.4ur.
 # / This file is a SECOND OPINION on the source & is not the authoritative one.
 # / hrconvert2-check.py is authoritative. This exists so two implementations written in
 # / two languages can be asked the same question, & so a disagreement between them is a
@@ -256,9 +256,12 @@ check_pins() {
   # / A pipeline is pinned in the contract's $EngineAcceptedPipelines & declares $PipelineVersion, & a shared
   # / module is pinned in $EngineAcceptedSharedModules & declares $SharedModuleVersion, from v4.3.1.
   # / The python tool checks the same shapes & says why. The two must agree.
+  # / Each list is read from its line to the first ); after it, that line too, as the Python reads it, from v5.1.4ur, which HRCloud3
+  # / v1.1.4 brought. Until then a list written on one line, as array(); is, ran on to the end of the next list, & a version pinned
+  # / there was read as one of its own.
   if [ -f Resources/Contract/app-engine-config.php ]; then
     for list in EngineAcceptedPipelines EngineAcceptedSharedModules; do
-      sed -n "/^\\\$${list}[[:space:]]*=[[:space:]]*array(/,/);/p" Resources/Contract/app-engine-config.php \
+      awk -v list="$list" '!found && $0 ~ ("^[$]" list "[[:space:]]*=[[:space:]]*array[(]") { found = 1 } found { print; if ($0 ~ /[)];/) exit }' Resources/Contract/app-engine-config.php \
       | grep -oE "'[A-Za-z0-9_.]+'[[:space:]]*=>[[:space:]]*'v?[0-9.]+(u?r)?'" \
       | sed -E "s/'([A-Za-z0-9_.]+)'[[:space:]]*=>[[:space:]]*'v?([0-9.]+(u?r)?)'/\1 \2/" \
       | while read -r name pinned; do

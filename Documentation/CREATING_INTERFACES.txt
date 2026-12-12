@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.3.
+v1.1.4.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -43,6 +43,7 @@ THE PAGES, AS Resources/Contract/app-engine-config.php DECLARES THEM.
   files       header.php, taskbar.php, filesGui.php, footer.php      The user's libraries, from v1.0.0.
   settings    header.php, taskbar.php, settingsGui.php, footer.php   The user's account & appearance.
   admin       header.php, taskbar.php, adminGui.php, footer.php      An administrator's, from v1.1.2.
+  app         header.php, taskbar.php, appGui.php, footer.php        The page that frames one app, from v1.1.4.
 
 THE ASSETS, BY THE NAME A COMPONENT READS THEM BY IN $InterfaceAssets.
   Stylesheet    Resources/CSS/HRCloud3.css
@@ -52,12 +53,15 @@ THE ASSETS, BY THE NAME A COMPONENT READS THEM BY IN $InterfaceAssets.
   Files         Resources/JS/HRC3-Files.js, which only the Files page links, from v1.0.0.
   Home          Resources/JS/HRC3-Home.js, which only Home links, from v1.1.0.
   Admin         Resources/JS/HRC3-Admin.js, which only the Admin page links, from v1.1.2.
+  Apps          Resources/JS/HRC3-Apps.js, which only the app page links, from v1.1.4.
   Icon          Resources/Image/favicon.svg
 
 The engine page is drawn wherever the Engine answers page, which is whenever a visitor must sign in.
 Every other request is drawn the page it asks for where HRCloud3 offers it, & home where it does not.
 HRCloud3 offers the Admin page to a signed in administrator alone, from v1.1.2, so anybody else who asks for
 it is drawn home, & nobody else's taskbar names it.
+HRCloud3 offers the app page where it offers apps, from v1.1.4, & the taskbar draws no button for it, because a tile of the
+App Launcher opens it, with its app. ABOUT_APPS.txt says what an app is.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -71,7 +75,10 @@ it is drawn home, & nobody else's taskbar names it.
   taskbar.php                The bar at the top of every page a user sees signed in, with a button for
                              each page HRCloud3 offers & the account at its end.
   homeGui.php                Home, from v1.1.0: a welcome & HRAI's conversation, which HRC3-Home.js fills.
-  launcherGui.php            Apps, which is the App Launcher, & was home until v1.1.0. No app is installed yet.
+  launcherGui.php            Apps, which is the App Launcher, & was home until v1.1.0. From v1.1.4 a tile for
+                             each app, which opens the app page with it.
+  appGui.php                 The app page, from v1.1.4: the app's sandboxed frame, which HRC3-Apps.js
+                             answers, or why no app is there.
   filesGui.php               The Files page's shell, which HRC3-Files.js fills, & the dialog it asks in.
   settingsGui.php            The account, changing its password & its address, the rules for organizing
                              files, from v1.1.0, the appearance card, & from v1.1.3 the dialog that confirms
@@ -87,7 +94,7 @@ it is drawn home, & nobody else's taskbar names it.
   Languages/en/              The English pack, which is the last rung of the language ladder.
   Resources/CSS/             HRCloud3.css.
   Resources/JS/              HRC3-Functions.js, HRC3-SignIn.js, HRC3-SignInTimer.js, HRC3-Files.js, from v1.1.0
-                             HRC3-Home.js & from v1.1.2 HRC3-Admin.js.
+                             HRC3-Home.js, from v1.1.2 HRC3-Admin.js & from v1.1.4 HRC3-Apps.js.
   Resources/Image/           favicon.svg.
 
 A COMPONENT READS WHAT THE PAGE CORE SETS & THE LANGUAGE STRINGS, & NO REQUEST. $PageData is
@@ -103,6 +110,13 @@ HRCloud3's, from applicationPageData() in cloudCore.php.
                                  cloudCore.php gathers: Versions, Storage, Accounts & Warnings, as
                                  --What The Admin Page Offers-- says. It is missing where it could not be
                                  gathered, & the page then says so & shows nothing else.
+  Apps                           From v1.1.4, & only on the App Launcher, each app a user may open, as the
+                                 Engine's App Core describes it: its Name, Version, Title, Description, Author,
+                                 License & Permissions, & the addresses of its Page & its Icon.
+  App                            From v1.1.4, on every page whose request names an app that may be opened,
+                                 that app, as Apps describes one, so the footer draws the page again with it.
+                                 On the app page it says whether it may be Framed, which it may only where the
+                                 Engine sent the policy that keeps the page's frames on this site.
 
 EVERY STRING IS ESCAPED WHERE IT IS WRITTEN, with htmlspecialchars() for the page & json_encode()
 with JSON_HEX_TAG, JSON_HEX_AMP, JSON_HEX_APOS & JSON_HEX_QUOT for a script, so no value can close
@@ -282,6 +296,15 @@ figures is written again as the page's language writes them.
                                  form names about:blank, & a button whose value is cancel closes it.
   data-hrc3-bytes='<bytes>'      A size, & time with data-hrc3-moment='<seconds>', a moment, each written again.
 
+HRC3-Apps.js IS THE APP PAGE'S HALF OF APPS, from v1.1.4, & the Engine's App Core & Storage Core are the server's.
+appGui.php starts it as HRC3Apps.configure() with the app, whether the page is signed in, the choices in use & the
+direction. It answers what the app in the frame asks, by message, as ABOUT_APPS.txt says, & reads one line of JSON
+under Storage for each, through requests HRC3-SignIn.js stamps with the page's key. It holds no string a user reads.
+While the app says it holds work it has not kept, the page asks its user before it is left, in the browser's words.
+  hrc3AppFrame                   The app's frame, sandboxed to allow-scripts & nothing else. Only a message from it
+                                 is read, & only it is answered.
+  data-hrc3-app='<name>'         With data-hrc3-go='app', a tile of the App Launcher, which carries its app as App.
+
 AN INTERFACE THAT REPLACES A COMPONENT KEEPS THESE NAMES, OR REPLACES THE SCRIPT THAT READS THEM TOO.
 They are the only contract between the markup & the scripts.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -311,6 +334,10 @@ files you changed with the new Default's, then change the version in uiVersionIn
 TO TRACE A FAULT, turn on --Enhanced Logging Verbosity--, which HRCloud3 ships off, & read the line
 it logs for each page, which names the interface every file came from. Turn on --Mark Page
 Components-- to see each component in the page's source. ABOUT_PAGES.txt says how.
+
+AN INTERFACE FRAMES NONE OF HRCLOUD3'S PAGES. From v1.1.4 every page is sent  frame-ancestors 'none' ,
+so a browser draws none in a frame, a page of this site's own included. A frame may hold what the
+Engine answers, as a download's does, & an app's page, which the App Core serves.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -435,7 +462,8 @@ quotes. Anything else is answered with what it can do. A visitor who is not sign
 for what reaches a user's files. Nothing a user asks HRAI is logged. HRAI will be one of the things a user
 may pin to Home.
 
-Apps is the App Launcher, between Home & Files. Each app installed will be a tile there.
+Apps is the App Launcher, between Home & Files. From v1.1.4 each app a user may open is a tile there, which
+opens it on the app page, & Notes is the first. ABOUT_APPS.txt says what Notes does.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.4.
 // / The Files page's behavior. filesGui.php draws an empty shell & hands this the strings it shows, & this fills it with what the
 // / Engine's Storage Core answers. The server's half is Resources/Engine/Cores/storageCore.php.
 // / Every request is a form posted by a script to the page's own endpoint, which HRC3-SignIn.js stamps with the page's key, so this
@@ -32,6 +32,8 @@
 // / time, & the page says how many each became. Organizing an entry asks the Storage Core to put it where the first of the user's rules
 // / that matches it says. Choosing is forgotten whenever the list is drawn again. A name sealed with a key of the user's that is locked is
 // / shown as hidden, with the start of what it is on the disk, & is neither moved nor copied, & may be renamed & deleted.
+// / From v1.1.4 only the answer to the listing asked for last is drawn, because a server answers requests side by side, & an answer to a
+// / listing asked for earlier, of the trash or of another folder, can come after it.
 // / See Documentation/ABOUT_STORAGE.txt.
 // /
 // / <3 Open-Source
@@ -47,6 +49,7 @@ var HRC3Files = {
   library: '',
   folder: [],
   view: 'files',
+  listing: 0,
   writable: false,
   purgeable: false,
   uploadLimit: 0,
@@ -509,13 +512,16 @@ var HRC3Files = {
     note.hidden = (note.textContent === '');
   },
 
-  // / List the folder open. A folder that is not there any more opens the top of its library.
+  // / List the folder open. A folder that is not there any more opens the top of its library. An answer that comes after a later listing
+  // / was asked for is not drawn, from v1.1.4.
   list: function () {
     var self = this;
+    var listing = ++this.listing;
     this.drawTrail();
     this.drawHeadings();
     this.send([['StorageAction', 'list']].concat(this.here()), null, function (reply) {
       if (self.signedOut(reply)) return;
+      if (listing !== self.listing) return;
       if (reply && reply.Outcome === 'listed') {
         self.writable = !!reply.Writable;
         self.purgeable = !!reply.Purgeable;
@@ -543,15 +549,18 @@ var HRC3Files = {
     });
   },
 
-  // / List the library's trash, & say how long it keeps what it holds.
+  // / List the library's trash, & say how long it keeps what it holds. An answer that comes after a later listing was asked for is not
+  // / drawn, from v1.1.4.
   listTrash: function () {
     var self = this;
+    var listing = ++this.listing;
     this.view = 'trash';
     this.drawTrail();
     this.drawHeadings();
     this.drawTools();
     this.send([['StorageAction', 'trash']].concat(this.here()), null, function (reply) {
       if (self.signedOut(reply)) return;
+      if (listing !== self.listing) return;
       if (reply && reply.Outcome === 'trash-listed') {
         self.purgeable = !!reply.Purgeable;
         self.drawTools();

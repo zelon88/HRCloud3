@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.0ur.
+// / v5.1.4ur.
 // / The Authentication Core, one of the Engine's cores.
 // / It keeps accounts, signs users in & out, confirms an address, recovers an account & limits how often each may be tried.
 // / A signed in page holds a key in its memory & nowhere a browser keeps for a site, so no cookie is ever set.
@@ -21,9 +21,10 @@
 // / From v5.1.0, where a library is at the user level, each user is given a key of their own as they sign in, wrapped under
 // / their password with Argon2id & kept in Keys, apart from their account. A sign in keeps it for its page, wrapped for the key the page
 // / holds, & a change of password wraps it again. A password reset locks it, & a recovery key the user chose to make unlocks it.
+// / From v5.1.1 every page is kept out of a frame of a page of another site.
 // / From HRCloud3 v1.1.2 an administrator's page may see every account, & confirm, disable or enable one, or end every sign in it has,
 // / each change with the administrator's own password again. An administrator's own account & every other administrator's are changed
-// / only at --account, so no page can lock an administrator out. Every page is kept out of a frame of another site from then too.
+// / only at --account, so no page can lock an administrator out.
 // / From HRCloud3 v1.1.3 a signed in user may keep the interface, the language & the color their pages are drawn in, in their account,
 // / which the Page Core draws every page they are signed in to with, where each is still offered.
 // / The Email Core sends each code. Without it, signing in with valid credentials still works, & every email that would
@@ -47,7 +48,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$AuthenticationCoreVersion = 'v5.1.0ur';
+$AuthenticationCoreVersion = 'v5.1.4ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -2758,13 +2759,11 @@ function sendOpenerPolicy() {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
-// / A function to keep a page that may hold a key out of a frame of a page of another site, from HRCloud3 v1.1.2.
+// / A function to let only a page of this site hold one of its pages in a frame, from v5.1.1.
 // / Accepts nothing. Returns TRUE when the policy was sent.
-// / Cross-Origin-Opener-Policy reaches the tab a page is in, & not a frame. Whatever a page holds, its key among it, belongs inside
-// / this site, & a page of another site that held one of its pages in a frame would be holding it within its own. Content-Security-Policy
-// / frame-ancestors 'self' lets only a page of this site hold one of its pages in a frame, as HRCloud3's Files page does for a download,
-// / & X-Frame-Options SAMEORIGIN says the same to a browser that reads only that. A response that sends a policy of its own later, as a
-// / download does, replaces the first, & keeps the second.
+// / Content-Security-Policy frame-ancestors 'self' lets only a page of this site hold one of its pages in a frame, & X-Frame-Options
+// / SAMEORIGIN says the same to a browser that reads only that. A response that sends a policy of its own later, as a download does,
+// / replaces the first, & keeps the second.
 function sendFramingPolicy() {
   // / Set variables.
   $PolicyWasSent = FALSE;
@@ -2791,8 +2790,8 @@ function sendFramingPolicy() {
 // / holds one, as HasRecoveryKey, because the Storage Core seals nothing with their key until they do where one is required.
 // / A visitor who must sign in where nobody can, because the accounts folder is missing, is error 43000. The page still says signing in is unavailable.
 // / Only a web request served as the web server account is judged. The command line signs nobody in.
-// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why, & from HRCloud3 v1.1.2 a
-// / policy that keeps it out of a frame of a page of another site, as sendFramingPolicy() says why.
+// / Every such request is sent Cross-Origin-Opener-Policy first, from v4.2.1, as sendOpenerPolicy() says why, & from v5.1.1 a policy
+// / that keeps it out of a frame of a page of another site, as sendFramingPolicy() says.
 // / It holds Agreement, from v5.1.0, which says which of the terms of service & the privacy policy are offered, whether a user
 // / must agree to them & the hash a page sends where they do, as agreementDocuments() works it out, & never their text. A request for
 // / the page terms or privacy is drawn that page, signed in or not, because a visitor must read them before they register, & it holds
