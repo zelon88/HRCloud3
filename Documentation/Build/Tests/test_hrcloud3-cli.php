@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.1.4. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.1.5. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -1184,6 +1184,13 @@ list ($copyStatus, $copyHeaders, $copyPage, $copyComplaint, $copyReply) = storag
 check('a locked file is never found by the name it is hidden behind, & by the name it is shown by it is never sent or copied, & each is answered locked',
   field($missingReply, 'Outcome') === 'missing' && field($reply, 'Outcome') === 'locked' && strpos($page, $hello) === FALSE && field($copyReply, 'Outcome') === 'locked'
   && !file_exists($bobSpace.'/Files/mine.txt') && namesIn($bobSpace.'/Incoming') === array(), $missingPage.$page.$copyPage);
+// From v1.1.5 a write over a locked file, by the name it is shown by, is shown to be refused, as reading it would be.
+$lockedPath = onDisk($bobMine.'/Files/mine.txt');
+$lockedBytes = (string)@file_get_contents($lockedPath);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'write', 'StorageLibrary' => 'Mine', 'StorageName' => $hiddenMine, 'StorageWriteMode' => 'over'),
+  array(array('upload', 'written over a locked file')));
+check('a write over a locked file, by the name it is shown by, is answered locked, & leaves the file as it was, sealed with his old key', field($reply, 'Outcome') === 'locked'
+  && $lockedBytes !== '' && (string)@file_get_contents($lockedPath) === $lockedBytes && sealedWith($lockedPath) === $bobKeyId && namesIn($bobMine.'/Incoming') === array(), $page);
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'delete', 'StorageLibrary' => 'Mine', 'StorageName' => $hiddenOld));
 list ($trashStatus, $trashHeaders, $trashPage, $trashComplaint, $trashReply) = storageAsk('bob', array('StorageAction' => 'trash', 'StorageLibrary' => 'Mine'));
 $trashEntries = (array)field($trashReply, 'Entries');
@@ -1217,6 +1224,24 @@ check('& nothing is listed as locked or hidden, & the folder he deleted is put b
   lockedIn($reply) === array('Old' => FALSE, 'after-reset.txt' => FALSE, 'mine-big.bin' => FALSE, 'mine.txt' => FALSE, 'old-plain.txt' => FALSE) && field($restoreReply, 'Outcome') === 'restored'
   && field($restoreReply, 'Name') === 'Old' && sealedNameTag(basename(onDisk($bobMine.'/Files/Old'))) === nameKeyTag($newKeyId) && sealedWith(onDisk($bobMine.'/Files/Old/inner.txt')) === $bobKeyId,
   $restorePage.$page);
+// From v1.1.5 an upload to Mine sent with a key two trades spent, as a long upload's is, is signed in by the pass its page took for it,
+// & sealed with his newest key, because the pass keeps his keys. The same upload sent again with the spent pass is refused & kept nowhere.
+$passKey = keyFor('bob');
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('SignInAction' => 'pass', 'SignInKey' => $passKey));
+$uploadPass = (preg_match('/"Pass":"([a-f0-9]{96})"/', $page, $passMatch) === 1) ? $passMatch[1] : '';
+$storageKeys['bob'] = array('Key' => tradedKey(tradedKey($passKey)), 'Issued' => time());
+list ($status, $headers, $page, $complaint) = webForm(array('StorageAction' => 'upload', 'StorageLibrary' => 'Mine', 'SignInKey' => $passKey, 'SignInPass' => $uploadPass),
+  array(array('long.txt', 'sent while its key was traded twice')), array(), array());
+$passLines = explode("\n", trim($page));
+$passReply = json_decode((string)end($passLines), TRUE);
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Mine', 'StorageName' => 'long.txt'));
+check('an upload to Mine sent with a key two trades spent is signed in by the pass its page took, & sealed with his newest key, which the pass kept for it',
+  $status === 200 && $uploadPass !== '' && field(field($passReply, 'Storage'), 'Outcome') === 'uploaded' && sealedWith(onDisk($bobMine.'/Files/long.txt')) === $newKeyId
+  && $readPage === 'sent while its key was traded twice' && $complaint === '', $page.$readPage);
+list ($againStatus, $againHeaders, $againPage, $againComplaint) = webForm(array('StorageAction' => 'upload', 'StorageLibrary' => 'Mine', 'SignInKey' => $passKey, 'SignInPass' => $uploadPass),
+  array(array('again.txt', 'sent again')), array(), array());
+check('& the same upload sent again with its spent pass is refused, 403, answered signed-out, kept nowhere & logged', $againStatus === 403 && outcomeIn($againPage) === 'signed-out'
+  && !file_exists(onDisk($bobMine.'/Files/again.txt')) && namesIn($bobMine.'/Incoming') === array() && webLogSays(array('An upload that presented a pass was refused')), $againStatus.' '.$againPage);
 check('no request to Mine made PHP complain', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 
@@ -1937,6 +1962,30 @@ list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($not
 check('write refuses a file that is not there, a folder, a mode that is neither, any but one file, a name that climbs & a shared library, & changes nothing',
   $refusals === array('missing' => 'missing', 'a folder' => 'action-invalid', 'no mode' => 'action-invalid', 'another mode' => 'action-invalid', 'two files' => 'upload-failed',
   'no file' => 'upload-failed', 'a name that climbs' => 'name-invalid', 'a shared library' => 'action-invalid') && $readPage === 'eggs & milk', json_encode($refusals));
+// From v1.1.5 a write over is shown to be held to the quota by how much more it takes than the file it replaces, & to be held to it at all.
+// --User Storage Quota-- is set to leave bob more than 1 MB & at most 2 MB, as HRAI measures what he keeps, which is as the quota measures
+// it, & each file is sent with PHP's own limits on an upload raised past it. Drive compresses nothing, so each file keeps its size.
+if (substr_count($packedConfig, "\n\$UserStorageQuota = 1024;\n") !== 1) testStop('The config.php Part 14 wrote does not keep the quota HRCloud3 ships.');
+$roomyUploads = array('upload_max_filesize=16M', 'post_max_size=32M');
+$bigNote = str_repeat('a', 2200000);
+$grownNote = str_repeat('b', 2204096);
+$bigPath = $bobSpace.'/Files/Apps/Notes/Big.txt';
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Big.txt', 'StorageWriteMode' => 'new')),
+  array(array('upload', $bigNote)), array(), $roomyUploads);
+list ($spaceStatus, $spaceHeaders, $spacePage, $spaceComplaint, $spaceReply) = assistantAsk('bob', 'How much space am I using?');
+$usedBytes = (int)field($spaceReply, 'Used');
+check('a note of 2.2 MB is written new, & HRAI counts it among what bob keeps', field($reply, 'Outcome') === 'written' && (string)@file_get_contents($bigPath) === $bigNote
+  && field($spaceReply, 'Outcome') === 'space' && $usedBytes > 2200000, $page.$spacePage);
+rewriteInstalled($configPath, str_replace("\n\$UserStorageQuota = 1024;\n", "\n\$UserStorageQuota = ".(intdiv($usedBytes, 1048576) + 2).";\n", $packedConfig));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Big.txt', 'StorageWriteMode' => 'over')),
+  array(array('upload', $grownNote)), array(), $roomyUploads);
+check('with at most 2 MB of his quota left, a write over it that takes 4 kB more goes ahead, because the quota is held to how much more it takes, & not to its size',
+  field($reply, 'Outcome') === 'written' && (string)@file_get_contents($bigPath) === $grownNote, $page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Big.txt', 'StorageWriteMode' => 'over')),
+  array(array('upload', $grownNote.$bigNote)), array(), $roomyUploads);
+check('& one that takes 2.2 MB more is refused, quota, & changes nothing', field($reply, 'Outcome') === 'quota' && (string)@file_get_contents($bigPath) === $grownNote
+  && namesIn($bobSpace.'/Incoming') === array(), $page);
+rewriteInstalled($configPath, $packedConfig);
 check('no request made PHP complain while apps were used', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 

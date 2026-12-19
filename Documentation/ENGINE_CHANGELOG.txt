@@ -25,6 +25,20 @@ What the Engine itself needs is Resources/Engine/depends.php, & --setup installs
 
 
 --------------------
+COMMIT 12/12/2026
+v5.1.5 - Sign in. Harden the limit on attempts, answer a trade asked again & sign an upload in by a pass.
+
+-v5.1.5.
+-Harden the limit on attempts.
+-A trade asked again with its number is answered with the same key, so a lost answer no longer ends a sign in. The number is optional.
+-An upload is signed in by a pass its page takes just before it, however long it takes. New --Sign In Upload Pass Window--, 5 by default.
+-The Example's contract maps the new setting. An installation runs --config --repair once.
+-From HRConvert2 v4.4.7.
+-Both examples pin the Engine & the Authentication Core at v5.1.5, & test_starter-cli.php expects both.
+-New warnings, in ERROR_DESCRIPTIONS.txt. ABOUT_AUTHENTICATION.txt says how the limit works.
+-test_userkeys-cli.php holds them, in Parts 13 & 14.
+
+--------------------
 COMMIT 12/10/2026
 v5.1.4 - Approvals. WO-0003's dependency approvals are renewed to 01/01/2028.
 

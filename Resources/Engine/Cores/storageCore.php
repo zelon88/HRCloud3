@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v5.1.4ur.
+// / v5.1.5ur.
 // / The Storage Core, one of the Engine's cores, from v5.0.0.
 // / It keeps what signed in users store, in libraries an administrator names, & is the only part of the Engine that reaches them.
 // / A library is a folder an administrator lists, personal or shared. A personal library holds a space of its own for each user,
@@ -56,7 +56,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! Engine-35000, A c
 
 // / -----------------------------------------------------------------------------------
 // / The version of this component. Read by the application without executing this file.
-$StorageCoreVersion = 'v5.1.4ur';
+$StorageCoreVersion = 'v5.1.5ur';
 // / -----------------------------------------------------------------------------------
 
 
@@ -2224,7 +2224,8 @@ function storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $p
 // / with, & never where the account's rules say, because an app decides where each of its files is kept. Exactly one file is kept.
 // / A shared library is never written this way, because who added a file there decides who may delete it for good, & a file written
 // / over would change hands. It is answered action-invalid, as a mode that is neither is.
-// / The sanity check writeStorageFileOver() returns is consumed here, & one that fails is answered upload-failed.
+// / The sanity check writeStorageFileOver() returns is consumed here, & one that fails is answered upload-failed, & from HRCloud3 v1.1.5
+// / is a warning that names what it was answered, because a failed check changes what the page is told (convention 10).
 function writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles) {
   // / Set variables.
   global $EnableMemoryProtection;
@@ -2240,7 +2241,9 @@ function writeStorageFile($storageSettings, $storageSpace, $storageAccount, $pat
     if ($writeMode === 'new') list ($WriteOutcome, $storedNames, $refusedNames) = storeUploadedFiles($storageSettings, $storageSpace, $storageAccount, $pathNames, array($namedUpload), 'refuse');
     else list ($WriteOutcome, $overIsJudged) = writeStorageFileOver($storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $namedUpload);
     if ($writeMode === 'new' && $WriteOutcome === 'uploaded') $WriteOutcome = 'written';
-    if ($writeMode === 'over' && !$overIsJudged) $WriteOutcome = 'upload-failed'; }
+    if ($writeMode === 'over' && !$overIsJudged) {
+      warningEntry('Writing a file over another in the library '.printableText((string)($storageSpace['Library'] ?? ''), TRUE).' answered '.$WriteOutcome.', which its own sanity check does not bear out, so it was answered upload-failed.');
+      $WriteOutcome = 'upload-failed'; } }
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $WriteOutcome is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $namedUpload, $storedNames, $refusedNames, $overIsJudged, $storageSettings, $storageSpace, $storageAccount, $pathNames, $itemName, $writeMode, $uploadedFiles);

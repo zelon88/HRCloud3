@@ -1,4 +1,4 @@
-# HRCloud3 v1.1.4. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
+# HRCloud3 v1.1.5. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
 # the repository from v1.1.3. browsercheck.sh, beside it, installs HRCloud3 inside contained-out.sh & runs it as:
 #   python3 -I browsercheck.py [mark] <level>
 # Every request the browser sends is answered here: cloudCore.php through php-cgi as www-data, as Apache would hand it over, by a server
@@ -18,9 +18,15 @@
 # a request, so a request for cloudCore.php is let go on, to a server here on the sandbox's loopback, which reads them as Apache would.
 # The App Launcher draws Notes, & a step drives Notes in its sandboxed frame, keeps, renames, reads back & deletes a note, & holds the
 # frame & the App Core to what ABOUT_APPS.txt says.
+# From v1.1.5 the stand-in hands PHP the moment each request's first line arrived as REQUEST_TIME_FLOAT, as Apache's PHP module does,
+# through a file PHP runs before cloudCore.php, because PHP's CGI takes that moment only once the request's body has arrived, & would
+# have a pass judge a long upload late where Apache would not. A step sends an upload the browser's own network conditions slow until
+# the page has traded its key twice, & finds it signed in by its pass & kept as its user's, sealed with her key at the user level.
+# Another loses the answer to a trade, to the network & with the page left during it, & finds the page asks again with the same key &
+# number & stays signed in, as HRConvert2 v4.4.7's own browser check finds of its page.
 # HRC3_CHROME names the browser to run. Where it is not set, /usr/bin/google-chrome is run where there is one, & the Chromium
 # Playwright installs where there is not. The browser runs with no sandbox of its own, because it is inside bubblewrap's.
-# It removes nothing. What it writes is in /mnt/out, & in the memory the sandbox gives the installation.
+# It removes nothing. What it writes is in /mnt/out, & in the memory the sandbox gives the installation, /tmp among it.
 # See Documentation/Build/Tests/README.txt.
 import sys, os, re, json, time, pwd, subprocess, urllib.parse, hashlib, traceback, socket, threading, http.server
 from playwright.sync_api import sync_playwright
@@ -49,6 +55,12 @@ PASSWORD = open('/tmp/alice.txt').read().strip()
 ADMIN_PASSWORD = open('/tmp/dana.txt').read().strip()
 TYPES = {'.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.html': 'text/html', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2'}
 problems, notes, requests, pages, chatter = [], [], [], [], []
+# / From v1.1.5 when the stand-in answered each request for cloudCore.php, with its SignInAction, its StorageAction & its status, so a step
+# / can say which trades were answered while an upload was still arriving.
+moments = []
+# / From v1.1.5 the file PHP runs before cloudCore.php, which gives REQUEST_TIME_FLOAT the moment the request's first line arrived, as the
+# / stand-in hands it over in HRC3_REQUEST_BEGAN. Apache's PHP module gives that moment, & PHP's CGI gives the moment the body had arrived.
+REQUEST_BEGAN = '/tmp/request-began.php'
 step = {'name': 'start'}
 # / From v1.0.5 the names of the fields each account action sent, by the action, so a check sees that a name drawn beside a password is never sent.
 sent = {}
@@ -112,7 +124,7 @@ def ivs_kept(folder):
             return False
     return True
 
-def run_cgi(method, query, body, content_type, fetched=None):
+def run_cgi(method, query, body, content_type, fetched=None, began=0.0):
     env = ['REDIRECT_STATUS=200', 'GATEWAY_INTERFACE=CGI/1.1', 'REQUEST_METHOD=' + method, 'QUERY_STRING=' + query,
            'SCRIPT_FILENAME=' + HOSTED + '/cloudCore.php', 'SCRIPT_NAME=' + PREFIX + 'cloudCore.php',
            'REQUEST_URI=' + PREFIX + 'cloudCore.php' + ('?' + query if query else ''), 'SERVER_NAME=localhost', 'SERVER_PORT=80',
@@ -122,7 +134,10 @@ def run_cgi(method, query, body, content_type, fetched=None):
     for name, value in sorted((fetched or {}).items()):
         if value:
             env.append('HTTP_' + name.upper().replace('-', '_') + '=' + value)
-    done = subprocess.run(['runuser', '-u', 'www-data', '--', 'env', '-i'] + env + ['php-cgi', '-d', 'sendmail_path=/tmp/sendmail.sh'],
+    # / From v1.1.5 when the request's first line arrived, which the file PHP runs first makes REQUEST_TIME_FLOAT, as Apache's module would.
+    if began > 0:
+        env.append('HRC3_REQUEST_BEGAN=%.6f' % began)
+    done = subprocess.run(['runuser', '-u', 'www-data', '--', 'env', '-i'] + env + ['php-cgi', '-d', 'sendmail_path=/tmp/sendmail.sh', '-d', 'auto_prepend_file=' + REQUEST_BEGAN],
                           input=body, capture_output=True, timeout=120)
     raw = done.stdout
     split = raw.find(b'\r\n\r\n')
@@ -163,6 +178,7 @@ def keep_request(method, query, body, content_type, status, headers, payload):
                 answered.append((step['name'], fields['SignInAction'][0], status, payload[:300].decode('utf-8', 'replace')))
         # / From v1.1.3 a request a library is asked with, which a page's script sends as a multipart form, names its StorageAction too.
         storage_action = re.search(rb'name="StorageAction"\r\n\r\n([a-z-]{1,32})\r\n', body)
+        moments.append((time.time(), urllib.parse.parse_qs(body.decode('utf-8', 'replace')).get('SignInAction', [''])[0], storage_action.group(1).decode('ascii') if storage_action else '', status))
         requests.append((step['name'], method, 'cloudCore.php' + ('?' + query if query else ''), status, urllib.parse.parse_qs(body.decode('utf-8', 'replace')).get('SignInAction', [''])[0],
             storage_action.group(1).decode('ascii') if storage_action else ''))
         if b'<!doctype html>' in payload[:600].lower():
@@ -180,6 +196,8 @@ class Apache(http.server.BaseHTTPRequestHandler):
         return
 
     def answer_request(self):
+        # / From v1.1.5 the moment the request's first line & headers arrived, before its body, as Apache's PHP module hands it over.
+        began = time.time()
         address = urllib.parse.urlsplit(self.path)
         length = int(self.headers.get('Content-Length') or 0)
         body = self.rfile.read(length) if length > 0 else b''
@@ -194,7 +212,7 @@ class Apache(http.server.BaseHTTPRequestHandler):
             status, lines, payload = 404, [('Content-Type', 'text/plain; charset=utf-8')], b'Not found'
         else:
             fetched = {name: self.headers.get(name, '') or '' for name in ('sec-fetch-dest', 'sec-fetch-site', 'sec-fetch-mode')}
-            status, headers, payload, lines = run_cgi(self.command, address.query, body, content_type, fetched)
+            status, headers, payload, lines = run_cgi(self.command, address.query, body, content_type, fetched, began)
             keep_request(self.command, address.query, body, content_type, status, headers, payload)
         self.send_response(status)
         for name, value in lines:
@@ -216,6 +234,13 @@ class LoopbackSix(Loopback):
     address_family = socket.AF_INET6
 
 def serve():
+    # / From v1.1.5 the file PHP runs before cloudCore.php, as REQUEST_BEGAN says, which the web server account reads.
+    with open(REQUEST_BEGAN, 'w', encoding='utf-8') as began_file:
+        began_file.write("<?php\n// Written by browsercheck.py, which hands PHP's CGI the moment a request's first line arrived, as Apache's PHP module gives it.\n"
+                         "if (isset($_SERVER['HRC3_REQUEST_BEGAN']) && preg_match('/^[0-9]{10}\\.[0-9]{6}$/D', (string)$_SERVER['HRC3_REQUEST_BEGAN']) === 1) {\n"
+                         "  $_SERVER['REQUEST_TIME_FLOAT'] = (float)$_SERVER['HRC3_REQUEST_BEGAN'];\n  $_SERVER['REQUEST_TIME'] = (int)$_SERVER['REQUEST_TIME_FLOAT']; }\n"
+                         "unset($_SERVER['HRC3_REQUEST_BEGAN']);\n")
+    os.chmod(REQUEST_BEGAN, 0o644)
     try:
         servers = [Loopback(('127.0.0.1', 80), Apache)]
     except OSError as thrown:
@@ -278,6 +303,17 @@ def last_code():
     found = re.findall(r'is ([A-HJ-NP-Z2-9]{10})', open('/tmp/mailbox.txt').read())
     return found[-1] if found else ''
 
+# / The reply a sign in action was answered with, from v1.1.5, read as the page's script reads it: the last line that is JSON holding SignIn.
+def sign_in_reply(answer_text):
+    for line in reversed(str(answer_text or '').splitlines()):
+        try:
+            parsed = json.loads(line.strip())
+        except ValueError:
+            continue
+        if isinstance(parsed, dict) and isinstance(parsed.get('SignIn'), dict):
+            return parsed['SignIn']
+    return {}
+
 SERVERS = serve()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=(CHROME or None), args=['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'])
@@ -290,6 +326,19 @@ with sync_playwright() as playwright:
     # / A download is a frame's navigation that Chrome ends as aborted, so that one is noted rather than counted as a problem.
     page.on('requestfailed', lambda request: (chatter if (step['name'] in ('files-download', 'user-seal', 'user-unlock', 'choice-user', 'choice-required', 'install-found', 'user-found', 'compress-upload') and request.frame.name.startswith('hrc3FilesFrame')) else problems).append(('requestfailed', step['name'], request.url + ' ' + str(request.failure) + ' frame ' + request.frame.name)))
     page.on('dialog', lambda dialog: (problems.append(('dialog', step['name'], dialog.message)), dialog.dismiss()))
+
+    # / From v1.1.5 a trade under way keeps its number beside the key in the tab, so what the tab holds is read once no trade is under way,
+    # / in the same moment the page says none is.
+    def idle_name():
+        return str(page.wait_for_function('() => (HRC3SignIn.waiting === null) && window.name', timeout=30000).json_value())
+
+    # / From v1.1.5 what a script hands back, or what is given in its place where the page went away or the script threw, so a step a
+    # / planted fault breaks still reaches the checks that name what went wrong.
+    def settle(script, fallback=None, argument=None):
+        try:
+            return page.evaluate(script) if argument is None else page.evaluate(script, argument)
+        except Exception:
+            return fallback
 
     step['name'] = 'signin-page'
     page.goto(BASE + 'cloudCore.php')
@@ -335,7 +384,7 @@ with sync_playwright() as playwright:
     with page.expect_navigation():
         page.click("[data-hrc3-page='signin'] form[data-hrc3-signin='signin'] > button[type='submit']")
     page.wait_for_load_state('load')
-    held = page.evaluate('window.name')
+    held = idle_name()
     expect(page.title() == 'Home - HRCloud3', 'home is drawn once signed in, titled ' + page.title())
     expect(re.fullmatch(r'HRC3-SIGNIN:[a-f0-9]{96}', held) is not None, 'the tab holds a key & nothing else')
     expect(page.locator('#hrc3SignOut').count() == 1, 'the taskbar offers to sign out')
@@ -421,9 +470,9 @@ with sync_playwright() as playwright:
     page.set_viewport_size({'width': 1200, 'height': 800})
 
     step['name'] = 'trade'
-    before = page.evaluate('window.name')
+    before = idle_name()
     page.wait_for_timeout(8500)
-    after = page.evaluate('window.name')
+    after = idle_name()
     expect(after != before and re.fullmatch(r'HRC3-SIGNIN:[a-f0-9]{96}', after) is not None, 'the worker traded the key within one interval')
 
     step['name'] = 'reload'
@@ -652,12 +701,16 @@ with sync_playwright() as playwright:
         expect(files_status('Copied.'), 'a folder is copied')
         expect(wait_rows(['Holiday', 'Holiday (2)', '<i>x.txt', 'dropped.txt']), 'the copy is numbered beside it')
 
+        # / From v1.1.5 the step waits for each listing an action asks for again before it shows the other view, so the view it shows is
+        # / the listing asked for last. A page that draws a listing it has since replaced is files-crossed's to catch, which holds an
+        # / answer back on purpose, & F114-22 met that race here first in one run of v1.1.5's.
         step['name'] = 'files-trash'
         row_button('Holiday (2)', 'Delete').click()
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         expect(page.eval_on_selector('#hrc3FilesDialogMessage', 'e => e.textContent') == 'Move Holiday (2) to the trash?', 'deleting asks first')
         page.click('#hrc3FilesDialogConfirm')
         expect(files_status('Moved to the trash.'), 'it goes to the trash')
+        wait_rows(['Holiday', '<i>x.txt', 'dropped.txt'])
         page.click('#hrc3FilesTrashToggle')
         expect(wait_rows(['Holiday (2)']), 'the trash lists it')
         expect(page.eval_on_selector('#hrc3FilesNote', 'e => e.textContent') == 'What is deleted is kept here for 30 days, then deleted forever.', 'the trash says how long it keeps things')
@@ -665,6 +718,7 @@ with sync_playwright() as playwright:
         shot(page, '23-files-trash')
         row_button('Holiday (2)', 'Put back').click()
         expect(files_status('Put back.'), 'it is put back')
+        page.wait_for_function("document.getElementById('hrc3FilesEmpty').textContent === 'The trash is empty.' && !document.getElementById('hrc3FilesEmpty').hidden", timeout=20000)
         page.click('#hrc3FilesTrashToggle')
         expect(wait_rows(['Holiday', 'Holiday (2)', '<i>x.txt', 'dropped.txt']), 'and is listed where it was')
         row_button('Holiday (2)', 'Delete').click()
@@ -675,6 +729,7 @@ with sync_playwright() as playwright:
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         page.click('#hrc3FilesDialogConfirm')
         expect(files_status('Moved to the trash.'), 'and another')
+        wait_rows(['Holiday', '<i>x.txt'])
         page.click('#hrc3FilesTrashToggle')
         expect(wait_rows(['dropped.txt', 'Holiday (2)']), 'the trash lists both, newest first')
         row_button('Holiday (2)', 'Delete forever').click()
@@ -1612,7 +1667,7 @@ with sync_playwright() as playwright:
         shot(page, '90-notes-empty')
 
         step['name'] = 'apps-keep'
-        writes = sent_count('write')
+        writes, passes = sent_count('write'), sent_count('pass')
         frame.click('#notesNew')
         expect(frame_holds(frame, "() => document.getElementById('notesTitle').value === 'Untitled' && document.activeElement === document.getElementById('notesTitle')"),
                'New note makes Untitled, & chooses its title, so typing renames it')
@@ -1632,6 +1687,8 @@ with sync_playwright() as playwright:
                "the note is Apps/Notes/Shopping.txt in Drive, through the Storage Core's write action, kept as Drive keeps every file: " + json.dumps(sorted(kept)))
         if LEVEL == 'none':
             expect(open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Shopping.txt'), encoding='utf-8').read() == 'eggs & milk', 'what it holds is what was typed')
+        expect(sent_count('write') > writes and sent_count('pass') - passes >= sent_count('write') - writes,
+               'from v1.1.5 each write Notes asks for is sent with a pass the page took for it, as an upload is: ' + json.dumps([sent_count('write') - writes, sent_count('pass') - passes]))
         shot(page, '91-notes-kept')
 
         step['name'] = 'apps-reload'
@@ -1709,6 +1766,167 @@ with sync_playwright() as playwright:
         expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'nothing Notes holds is unkept when the page is left')
         go_to('apps', 'Apps - HRCloud3')
 
+    # / From v1.1.5 an upload too slow to arrive before the page has traded its key twice. The browser's own network conditions hold it to
+    # / 40 kilobytes a second, which slow the body & not the request's first line, for as many seconds as two trades & four more. It is
+    # / sent with a pass the page took for it, & kept as Drive keeps any upload, sealed with her key at the user level, because the pass
+    # / keeps her keys. Each moment is when the stand-in answered a request, so the trades counted are those answered while it arrived.
+    def slow_upload_steps():
+        step['name'] = 'files-slow-upload'
+        go_to('files', 'Files - HRCloud3')
+        wait_listed()
+        page.wait_for_function('HRC3SignIn.waiting === null', timeout=30000)
+        interval = int(page.evaluate('HRC3SignIn.interval'))
+        slow_size = 40 * 1024 * (interval * 2 + 4)
+        slow_bytes = (b'An upload sent slowly. ' * (slow_size // 23 + 1))[:slow_size]
+        cdp = context.new_cdp_session(page)
+        cdp.send('Network.enable')
+        cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 0, 'downloadThroughput': -1, 'uploadThroughput': 40 * 1024})
+        began = time.time()
+        # / The wait ends once the page says what became of the upload, or is signed out, so a fault that ends the sign in is seen at once.
+        settled = False
+        try:
+            page.set_input_files('#hrc3FilesUpload', files=[{'name': 'slow.bin', 'mimeType': 'application/octet-stream', 'buffer': slow_bytes}])
+            page.wait_for_function("() => { const e = document.getElementById('hrc3FilesStatus'); const t = e ? e.textContent.trim() : ''; return HRC3SignIn.signedIn === false || (!!e && !e.hidden && t !== '' && t.indexOf('Uploading') !== 0); }",
+                                   timeout=1000 * (interval * 2 + 4) * 6)
+            settled = True
+        except Exception:
+            settled = False
+        finally:
+            cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 0, 'downloadThroughput': -1, 'uploadThroughput': -1})
+            cdp.detach()
+        said = str(settle("(() => { const e = document.getElementById('hrc3FilesStatus'); return e ? e.textContent.trim() : ''; })()", ''))
+        passes_given = [moment for moment in moments if moment[0] >= began and moment[1] == 'pass']
+        uploads_answered = [moment for moment in moments if moment[0] >= began and moment[2] == 'upload']
+        pass_answered = passes_given[0][0] if passes_given else began
+        upload_answered = uploads_answered[0][0] if uploads_answered else time.time()
+        trades_during = [moment for moment in moments if moment[1] == 'exchange' and pass_answered < moment[0] < upload_answered]
+        expect(len(passes_given) == 1 and len(uploads_answered) == 1 and passes_given[0][3] == 200 and pass_answered < upload_answered,
+               'the upload asks for a pass, & is sent once it is given: ' + json.dumps([len(passes_given), len(uploads_answered)]))
+        expect(upload_answered - pass_answered >= interval * 2 and len(trades_during) >= 2,
+               'it took long enough for the page to trade its key twice while it was sent: %.1f seconds, %d trade(s)' % (upload_answered - pass_answered, len(trades_during)))
+        expect(settled and said == '1 file was uploaded.' and uploads_answered != [] and uploads_answered[0][3] == 200
+               and settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is True,
+               'it was signed in by its pass & kept, & the page stays signed in: ' + json.dumps([said, settled, uploads_answered[0][3] if uploads_answered else 0]))
+        listed = False
+        try:
+            page.wait_for_function("() => Array.from(document.querySelectorAll('#hrc3FilesBody tr td:nth-child(2)')).some(c => (c.querySelector('.hrc3-link-button') || c).textContent.trim() === 'slow.bin')", timeout=20000)
+            listed = True
+        except Exception:
+            listed = False
+        names, plain, opened = shown(os.path.join(drive_space(), 'Files'), state['password'])
+        kept = names.get('slow.bin', {})
+        on_disk = os.path.join(drive_space(), 'Files', kept.get('Disk', 'slow.bin'))
+        expect(listed and kept != {} and ((LEVEL == 'none' and kept.get('FileKey') == '' and open(on_disk, 'rb').read() == slow_bytes)
+               or (LEVEL == 'user' and kept.get('FileKey') in drive_namers() and kept.get('NameKey') in drive_namers())),
+               "it is listed, & kept in Drive as Drive keeps every file, sealed with her key at the user level: " + json.dumps([kept.get('FileKey', ''), LEVEL]))
+        shot(page, '95-files-slow-upload')
+
+    # / From v1.1.5 a trade whose answer is lost, as HRConvert2 v4.4.7's own browser check loses one, by a route of the page's own that sends
+    # / each trade on to the stand-in itself & hands the page what it was answered. Once armed it loses the answer to the first trade sent:
+    # / the server answers it, & the page is handed a network error in its place, or, with hold, nothing until the step has taken the page
+    # / away. lost is the key & the number the lost trade sent, lost_key the key its answer carried, & answers each trade sent after it,
+    # / with its key & number, its outcome & its key. Until v1.1.5 the page's next trade presented the key that trade had spent, which ended
+    # / the sign in with the warning that somebody else may have held a copy of the key.
+    def lose_a_trade(hold):
+        record = {'armed': False, 'lost': None, 'lost_key': '', 'answers': [], 'held': None}
+        def route_trade(route):
+            request = route.request
+            fields = urllib.parse.parse_qs(request.post_data or '', keep_blank_values=True) if 'x-www-form-urlencoded' in (request.headers.get('content-type') or '') else {}
+            if fields.get('SignInAction', [''])[0] != 'exchange':
+                route.fallback()
+                return
+            sent_pair = (fields.get('SignInKey', [''])[0], fields.get('SignInNonce', [''])[0])
+            response = route.fetch()
+            reply = sign_in_reply(response.text())
+            if record['armed'] and record['lost'] is None:
+                record['lost'], record['lost_key'] = sent_pair, str(reply.get('Key', ''))
+                if hold:
+                    record['held'] = route
+                else:
+                    route.abort('failed')
+                return
+            record['answers'].append((sent_pair, str(reply.get('Outcome', '')), str(reply.get('Key', ''))))
+            route.fulfill(response=response)
+        page.route('**/cloudCore.php*', route_trade)
+        return record, route_trade
+
+    def trade_lost_steps():
+        step['name'] = 'trade-lost'
+        go_to('home', 'Home - HRCloud3')
+        page.wait_for_function('HRC3SignIn.waiting === null', timeout=30000)
+        expect('SignInNonce' in sent.get('exchange', []), 'each trade is sent with a number of its own: ' + json.dumps(sent.get('exchange', [])))
+        interval = int(page.evaluate('HRC3SignIn.interval'))
+        record, route_trade = lose_a_trade(False)
+        try:
+            record['armed'] = True
+            traded = settle('new Promise(function (resolve) { HRC3SignIn.exchange(function (done) { resolve(done); }); })')
+            name_after_loss = str(settle('window.name', ''))
+            held_after_loss = settle('[HRC3SignIn.key, HRC3SignIn.pending]', ['', ''])
+            lost_key, lost_nonce = record['lost'] if record['lost'] else ('', '')
+            expect(traded is False and record['lost_key'] != '' and re.fullmatch(r'[a-f0-9]{32}', lost_nonce) is not None and name_after_loss == 'HRC3-SIGNIN:' + lost_key + ':T' + lost_nonce
+                   and held_after_loss == [lost_key, lost_nonce], 'a trade whose answer is lost leaves the page holding the key & the number it sent, beside each other in the tab')
+            again = settle('new Promise(function (resolve) { HRC3SignIn.exchange(function (done) { resolve(done); }); })')
+            first_after = record['answers'][0] if record['answers'] else (('', ''), '', '')
+            expect(record['lost'] is not None and first_after[0] == (lost_key, lost_nonce), 'the trade is asked again with the same key & the same number')
+            expect(again is True and first_after[1] == 'exchanged' and first_after[2] == record['lost_key'] != '', '& is answered with the key the lost answer carried')
+            traded_on = False
+            try:
+                page.wait_for_function('(k) => !!HRC3SignIn.key && HRC3SignIn.key !== k', arg=record['lost_key'], timeout=interval * 3000)
+                traded_on = True
+            except Exception:
+                traded_on = False
+            expect(traded_on and settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is True
+                   and all(answer[1] == 'exchanged' for answer in record['answers']), 'the page keeps that key, trades on from it & stays signed in: '
+                   + json.dumps([answer[1] for answer in record['answers']]))
+        finally:
+            page.unroute('**/cloudCore.php*', route_trade)
+
+        step['name'] = 'trade-lost-left'
+        # / A page a fault signed out is signed in again first, so this step is held to its own checks alone.
+        if settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is not True:
+            page.goto(BASE + 'cloudCore.php')
+            page.wait_for_load_state('load')
+            sign_in_with(state['password'], 'Home - HRCloud3')
+        page.wait_for_function('HRC3SignIn.waiting === null', timeout=30000)
+        record, route_trade = lose_a_trade(True)
+        try:
+            record['armed'] = True
+            settle('HRC3SignIn.exchange(null)')
+            for _ in range(40):
+                if record['held'] is not None:
+                    break
+                page.wait_for_timeout(250)
+            name_while_held = str(settle('window.name', ''))
+            lost_key, lost_nonce = record['lost'] if record['lost'] else ('', '')
+            expect(record['held'] is not None and lost_nonce != '' and name_while_held == 'HRC3-SIGNIN:' + lost_key + ':T' + lost_nonce,
+                   'a page left while its trade is under way leaves the key & the number in the tab')
+            try:
+                page.goto(BASE + 'cloudCore.php')
+            except Exception:
+                pass
+            try:
+                record['held'].abort('failed')
+            except Exception:
+                pass
+            came_back = False
+            for _ in range(60):
+                page.wait_for_timeout(250)
+                if settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is True:
+                    came_back = True
+                    break
+            first_after = record['answers'][0] if record['answers'] else (('', ''), '', '')
+            expect(record['lost'] is not None and first_after[0] == (lost_key, lost_nonce) and first_after[1] == 'exchanged' and first_after[2] == record['lost_key'] != '',
+                   'the page it went to asks again with them, & is answered with the key the lost answer carried')
+            expect(came_back and all(answer[1] == 'exchanged' for answer in record['answers']), '& it comes back signed in, & nothing ended the sign in: '
+                   + json.dumps([answer[1] for answer in record['answers']]))
+        finally:
+            page.unroute('**/cloudCore.php*', route_trade)
+        # / What the browser says of the trades these steps lost, & of the one a page left, is what they expect, & is not a problem.
+        page.wait_for_timeout(500)
+        problems[:] = [entry for entry in problems if not (entry[1] in ('trade-lost', 'trade-lost-left') and entry[0] in ('requestfailed', 'console-error')
+                       and ('cloudCore.php' in entry[2] or 'net::ERR_' in entry[2]))]
+        shot(page, '96-trade-lost')
+
     try:
         files_steps()
         if LEVEL in ('install', 'compress'):
@@ -1720,6 +1938,10 @@ with sync_playwright() as playwright:
         organize_steps()
         hrai_steps()
         apps_steps()
+        if LEVEL in ('none', 'user'):
+            slow_upload_steps()
+        if LEVEL == 'none':
+            trade_lost_steps()
         if LEVEL == 'compress':
             compress_steps()
     except Exception as thrown:

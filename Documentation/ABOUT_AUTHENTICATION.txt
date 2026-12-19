@@ -10,13 +10,14 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.0ur.
+v5.1.5ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from v5.1.0,
 the terms of service & the privacy policy a user may be asked to agree to, from v5.1.0, the files a signed in user keeps,
 the emails, the administrator's commands & the settings. From HRCloud3 v1.1.2 it documents an administrator's page too, which
 HRCloud3 changed the Engine to give, & --disable & --enable ending every sign in. From HRCloud3 v1.1.3 it documents the
 appearance a signed in user keeps in their account, & the frames HRCloud3 v1.1.2 kept out in full, as GHSA-m3wr-pvgw-v8p9 does.
+From HRCloud3 v1.1.5 it documents a pass that keeps the encryption keys its sign in keeps, which HRCloud3 changed the Engine to give.
 It describes the Authentication Core, the Email Core & the Authentication Manager, which are the Engine's, & the sign in pages
 of both interfaces. For the requests, see ABOUT_REST_API.txt. For the commands, see ABOUT_COMMAND_LINE_ARGUMENTS.txt.
 For what another application must supply, see ABOUT_ENGINE_CONTRACT.txt. For each warning & error, see ERROR_DESCRIPTIONS.txt.
@@ -111,6 +112,8 @@ Every request the page sends to its own core carries the key, a form, a script's
 upload alike. A request presenting the current key inside its life is signed in, & so is one
 presenting the key before it for a short grace after it was traded, so a request that crossed a
 trade in flight is not refused. The grace is a third of the key's life, & never under 3 seconds.
+It ends sooner where the page trades again first, because each trade spends the key before the
+one it trades, so it is no longer than --Sign In Exchange Interval-- seconds in practice.
 Presenting a key does not spend it.
 Every --Sign In Exchange Interval-- seconds the page trades its key for a new one, which lives
 for --Sign In Key Lifetime-- seconds. The defaults are 6 & 30. Trading spends the key.
@@ -128,11 +131,81 @@ tab whose timer was stopped for longer than a key's life, as a sleeping laptop's
 A KEY TRADED TWICE ENDS THE SIGN IN.
 A key is traded once. A spent key traded again means two pages held the same key, so the sign in
 is ended for both, the user signs in again, & a WARNING is logged. A browser that copies a page's
-key into a second tab does it too, & that ends the sign in & nothing more.
+key into a second tab does it too, & that ends the sign in & nothing more. The same trade asked
+again with its number is not a key traded twice, as below.
+
+A TRADE WHOSE ANSWER IS LOST IS ASKED AGAIN, & ANSWERED WITH THE SAME KEY, FROM v5.1.5.
+The page sends each trade with a number of its own, 32 hexadecimal digits from the browser's own
+source of randomness, & keeps it beside the key in memory & in window.name until any answer comes.
+A trade that met no answer is asked again at the next tick with the same key & the same number, &
+a page left during a trade finds both in the tab & asks again with them. The server makes the new
+key's secret as an HMAC-SHA256 of the secret it spends & the number, keyed with 32 random bytes the
+sign in keeps, so the same trade asked again works out the same key. While that key lives & has not
+been traded, the trade asked again is answered with it, & nothing is changed. One asked again once
+that key's life is over is signed-out, because the sign in lapsed. A spent key with any other
+number, or with none, still ends the sign in with the WARNING, so a copy of a key alone is caught as
+it was. Until v5.1.5 a trade whose answer was lost, to the network, to a proxy's error or to a
+page left during it, left the page holding the key that trade spent, & its next trade ended the sign
+in with the WARNING, though nobody held a copy.
+This is not a grace in which an old key is honoured. The number exists only while a trade is under
+way, in the trade itself & in the tab, & whoever could read either could read the answer or the tab
+a moment later, so asking again hands nobody a key they could not already have. It hands back the
+same key, so it never makes a second key that works. The number is never kept, & neither is any
+secret, so a copy of the accounts folder works out no key.
+
+AN UPLOAD IS SIGNED IN BY A PASS, HOWEVER LONG IT TAKES, FROM v5.1.5.
+A request is judged once the whole of it has arrived, & the page trades its key while an upload is
+sent, so until v5.1.5 an upload longer than a trade or two was judged by a key spent before it
+arrived, & was kept as a visitor's, or refused where visitors must sign in. Just before it sends an
+upload, the page asks for a PASS with the key it holds, as it asks for any action, & sends the
+upload with the pass & the key. A pass is the sign in's identifier & a secret of its own, 96
+hexadecimal digits as a key is, & the sign in keeps only a hash of it & when it was given, & its
+newest 16. An upload whose key no longer signs it in is signed in by its pass where the pass is the
+sign in's & unspent, the sign in goes on, & the upload began no earlier than the pass was given & no
+later than --Sign In Upload Pass Window-- seconds after, 5 by default. The window covers the pass
+reaching the page & the upload's first line reaching the server, & none of the time the upload
+takes. It is held to a key's life at most, so a pass never lets an upload begin later than the key
+that asked for it could have begun one. When a request began is the time PHP gives, which Apache's
+own PHP module takes as Apache reads the request's first line, before its body. A pass is spent as
+its upload is judged, whether it signs it in or not, so it signs in one upload. An upload that
+presents a pass & is signed in by neither it nor its key is refused with 403 & answered signed-out,
+nothing of it is kept, & a WARNING says so. A copy of an upload sent again is refused that way, & so
+is a request held open from before its pass was given. Nothing about how a key is judged changes.
+Where PHP is run another way that takes the time a request began once its body has arrived, a long
+upload is refused, & the page says the upload failed.
+
+A PASS KEEPS THE KEYS ITS SIGN IN KEEPS, FROM HRCloud3 v1.1.5.
+The keys a sign in keeps for a library at the user level open only with a key the sign in still
+honours, so an upload a pass signed in once its key was spent could not be sealed with its user's key,
+& was refused, & its page asked to sign in again. From HRCloud3 v1.1.5 a pass keeps them too. They are
+opened with the key that asks for the pass & wrapped again for the pass's own secret, as each trade
+wraps them for a new key, so the upload the pass signs in opens them with the pass it presents. The
+sign in keeps only a hash of the pass's secret, so a copy of the accounts folder opens none of them,
+& they leave the record with the pass, as it is spent or let go among the newest 16. A sign in that
+keeps no keys gives a pass that keeps none. Keys that cannot be wrapped for a pass are a WARNING, & the
+pass is given without them, & keys a pass keeps that cannot be opened are a WARNING, & the page is
+asked to sign in again. Nothing about how a pass is judged changes.
+
+A PAGE LEFT AS ITS KEY IS TRADED STAYS SIGNED IN, FROM HRConvert2 v4.4.4.
+Until v4.4.4 a page left while a trade was in flight lost the answer with the page, & the next
+page traded the key that trade had spent, which ended the sign in. Every form the page sends to
+its own core waits for a trade under way, one a script sends as well as one a user does, so the
+next page carries the newest key. Once a form that takes the page away is sent, no trade is begun
+for ten seconds, & the next page trades the key it was sent with. A form sent out of the page & its
+frames carries no key & waits for nothing, because the page it opens holds none.
+
+A FORM SENT OUT OF THE PAGE CARRIES NO KEY, WHEREVER ITS TARGET SENDS IT, FROM HRConvert2 v4.4.6.
+The target is the formtarget of the button that sent it, else the form's own, else the page's base
+target, & a browser reads its keywords in any case. _blank, & a name no frame of the page carries,
+which opens a window by that name, each send a form out of the page, & a key an earlier sending
+left in it is taken out first. Until v4.4.6 only a target written _blank was let go, so a form sent
+to _BLANK or to a window by name carried the key out of the page. hrconvert2-test-signin.py's
+checks 2.9 to 2.12 send each.
 
 A SIGN IN ENDS WHEN
   The user signs out, which removes it.
-  Its key was not traded inside its life.
+  Its key was not traded inside its life, or a trade asked again came after its new key's life.
+  A spent key is traded again, as above.
   --Sign In Maximum Lifetime-- has passed since it was made, however often it was traded. The
   default is 43200 seconds, which is 12 hours, & 0 keeps no limit.
   Its account is disabled, removed or given a new password.
@@ -338,6 +411,17 @@ kind is refused from that address until the oldest is that old. The defaults are
 
 A refused attempt is answered too-many, whatever the password was. The limit tripping is a
 WARNING. A correct password forgets the account's failures.
+
+EACH ATTEMPT IS COUNTED AS IT IS MADE, FROM v5.1.5. Each attempt is counted as it is made, before
+its password or its code is read, & taken back once it did not fail, so no more than --Sign In
+Attempt Limit-- of a kind are judged inside --Sign In Attempt Window--. An attempt counts toward the
+limit while it is judged, so one sent while the last the limit allows are judged is refused, even
+where its password is right. A refused attempt counts nothing. The WARNING is written as the attempt
+that reaches the limit is counted, before it is judged. An attempt whose record cannot be opened or
+written is refused, & answered too-many, & that is a WARNING, because the limit cannot be held until
+the accounts folder is put right. A subject whose every attempt was taken back keeps a record that
+holds none until the next sweep, because a record removed while another attempt waits for it would
+lose what that attempt counts.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -578,8 +662,12 @@ change, as --account's is.
   Accounts/Codes/<NAME>.php   One code. Its purpose, a hash of it, when it expires & its tries.
   Accounts/SignIns/<ID>.php   One sign in. Its account & generation, a fingerprint of the install
                               secret, when it was made & ends, hashes of its current & previous
-                              keys & when each was issued, & the last eight keys it spent.
-  Accounts/Limits/<NAME>.php  The recent failures of one kind of attempt from one subject.
+                              keys & when each was issued, & the last eight keys it spent. From
+                              v5.1.5 the random bytes its last trade made its key with, & a
+                              hash of each pass it gave & when, its newest 16, & from HRCloud3
+                              v1.1.5 the encryption keys each keeps, wrapped for that pass.
+  Accounts/Limits/<NAME>.php  The recent failures of one kind of attempt from one subject, & from
+                              v5.1.5 each attempt of that kind still being judged.
   Accounts/Keys/<NAME>.php    One account's encryption keys, from v5.1.0. Each wrapped
                               under its password & sealed for its recovery key, & the salts, & its
                               recovery key's public half. Written whole & renamed into place, never
@@ -611,7 +699,8 @@ A sweep removes what is over.
   A sign in whose key outlived its life & its grace, whose longest life has passed, or whose account
   is gone, unconfirmed, disabled or of a newer generation.
   A code that has expired.
-  The failures of a subject once the newest is older than --Sign In Attempt Window--.
+  The failures of a subject once the newest is older than --Sign In Attempt Window--, or once it
+  holds none, as one whose every attempt was taken back does from v5.1.5.
   An account that did not confirm its address inside --Unconfirmed Account Lifetime--, with its empty
   folder.
   A file a user kept longer than they chose to keep it, from v4.2.3, unless a workflow is running in
@@ -635,6 +724,8 @@ the application calls it. After unpacking a drop in, run --config --repair befor
   --User Storage Quota--             $UserStorageQuota = 1024. Megabytes each user may keep. 0 keeps none.
   --Sign In Key Lifetime--           $SignInKeyLifetime = 30. Seconds a key lives. Never under 10.
   --Sign In Exchange Interval--      $SignInExchangeInterval = 6. Seconds between trades. 2 to half a key's life.
+  --Sign In Upload Pass Window--     $SignInUploadPassWindow = 5. Seconds an upload has to begin once its
+                                     pass is given, from v5.1.5. 1 to a key's life.
   --Sign In Maximum Lifetime--       $SignInMaximumLifetime = 43200. Seconds a sign in may last. 0 keeps no limit.
   --Minimum Password Length--        $MinimumPasswordLength = 12. Never under 8.
   --Sign In Attempt Limit--          $SignInAttemptLimit = 5. Failures of one kind before it is refused.
@@ -686,6 +777,8 @@ through $GuiAuthText53 are the panel's choice of how long files are kept, from v
 
 IT DEFENDS AGAINST
   A guessed password, with the limits on attempts & a slow hash.
+  A copy of an upload sent again, from v5.1.5, because the pass it carries is spent as the first
+  is judged, & a request held open from before its pass was given cannot take the pass up.
   Learning which usernames & addresses exist, because sign in answers alike & takes as long for an
   account that exists & one that does not, & confirmation & recovery answer alike. Registering
   says a username is taken, & a fifth wrong code says a code was sent, & both are limited.
@@ -694,7 +787,9 @@ IT DEFENDS AGAINST
   A page of another site holding one of these pages in a frame, from HRCloud3 v1.1.2, which could
   read its key, or sign its user in as somebody else, until then. GHSA-m3wr-pvgw-v8p9.
   A key leaking through a log, an address, a Referer header or a cookie, because it is in none.
-  A copied key, which ends the sign in the first time both copies are traded.
+  A copied key, which ends the sign in the first time both copies are traded. From v5.1.5 a trade
+  asked again with its number is answered with the key it was answered with, & only a holder of
+  the trade itself, or of the tab while it was under way, has the number.
   A request forged by another site, because a key is never sent by the browser on its own. A page
   must present it, & another site's page cannot read it.
   A stolen accounts folder signing anybody in, because it holds hashes.

@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v1.1.4.
+// / v1.1.5.
 // / HRCloud3's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -231,7 +231,8 @@ $EngineRetiredPaths = array('Resources/ScanCore');
 // / EnableAuthentication & every setting after it are the Authentication Core's & the Email Core's. AccountLocation & UserLocation are
 // / where accounts & users' files are kept. ApplicationTitle & ServerName are what an email calls this server, & ServerName is
 // / --Server URL-- as an administrator typed it. The four after EmailRecoveryBody are the emails a signed in user's own change of address or
-// / password sends, from v0.9.9.
+// / password sends, from v0.9.9. SignInUploadPassWindow, from v1.1.5, is how long an upload has to begin once its page is given a pass
+// / for it, which the Files page takes before each upload.
 // / SupportedInterfaces & every setting after it to MarkPageComponents are the Page Core's, from v0.9.9, & live in HRCloud3's own half
 // / of config.php. StorageReserveMegabytes is the Engine's --Storage Reserve--, & the three after MarkPageComponents are the Storage
 // / Core's, from v1.0.0. LibraryLocation is where libraries without a Location of their own are kept, & StorageLibraries & TrashLifetime
@@ -252,6 +253,7 @@ $EngineSettingNames = array(
   'SignInKeyLifetime' => 'SignInKeyLifetime',
   'SignInExchangeInterval' => 'SignInExchangeInterval',
   'SignInMaximumLifetime' => 'SignInMaximumLifetime',
+  'SignInUploadPassWindow' => 'SignInUploadPassWindow',
   'MinimumPasswordLength' => 'MinimumPasswordLength',
   'SignInAttemptLimit' => 'SignInAttemptLimit',
   'SignInAttemptWindow' => 'SignInAttemptWindow',

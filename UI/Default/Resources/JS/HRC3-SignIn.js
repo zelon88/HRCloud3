@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.4.
+// / v1.1.5.
 // / The page's half of signing in. The server's half is the Engine's Authentication Core.
 // / It was taken from HRConvert2 v4.3.4's HRC2-SignIn.js, with its names changed & its endpoint & window.name prefix handed in by the
 // / page rather than written here. Saving how long files are kept moved to HRC3-Functions.js, with the rest of the settings page.
@@ -28,6 +28,12 @@
 // / is not told which, because a visitor's settings page keeps them in the tab without drawing a page again.
 // / From v1.1.4 signing out waits for a trade of the key under way, & begins none once it is sent, so the sign in it ends is the one the
 // / tab holds. So does an account action the settings page sends, until it is answered, as changeKeys() says.
+// / From v1.1.5 a trade is sent with a number of its own, & a trade that met no answer is asked again with the same key & the same number,
+// / which the Engine's Authentication Core answers with the key it answered the first with, as HRConvert2 v4.4.7's HRC2-SignIn.js does.
+// / A trade whose answer was lost, to the network or to a page left during it, ended the sign in with the warning that somebody else
+// / may have held a copy of the key.
+// / From v1.1.5 an upload is sent with a pass the Engine gives for it, which signs it in however long it takes, & which keeps the keys the
+// / sign in keeps, so it can be sealed at the user level. A long upload was judged by a key traded & spent while it was sent, & refused.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -42,17 +48,19 @@ var HRC3SignIn = {
   waiting: null,
   leavingUntil: 0,
   changing: 0,
+  pending: '',
   ticker: null,
   worker: null,
   hooked: false,
   tokens: { Token1: '', Token2: '' },
   onOutcome: null,
 
-  // / Read the key a page before this one left in the tab, or an empty string. A revival marker rides beside it.
+  // / Read the key a page before this one left in the tab, or an empty string. A revival marker rides beside it, & from v1.1.5 the
+  // / number of a trade that was under way when the page was left.
   stored: function () {
     var held = String(window.name || '');
     var found = held.indexOf(this.prefix) === 0 ? held.substring(this.prefix.length) : '';
-    return /^[a-f0-9]{96}(:R)?$/.test(found) ? found : '';
+    return /^[a-f0-9]{96}(:R)?(:T[a-f0-9]{32})?$/.test(found) ? found : '';
   },
 
   // / Say whether a key the tab kept may be taken up. On a secure page a browser enforcing Cross-Origin-Opener-Policy has cleared any name
@@ -76,10 +84,25 @@ var HRC3SignIn = {
   },
 
   // / Keep the key in memory & in the tab, or forget it in both.
+  // / From v1.1.5 the number of a trade under way rides beside the key in the tab until the trade is answered, so a page left during it
+  // / asks again with the same number. A number belongs to the key it was made for, & goes with it.
   keep: function (key, reviving) {
+    if ((key || '') !== this.key) this.pending = '';
     this.key = key || '';
-    try { window.name = this.key ? this.prefix + this.key + (reviving ? ':R' : '') : ''; }
+    try { window.name = this.key ? this.prefix + this.key + (reviving ? ':R' : '') + (this.pending ? ':T' + this.pending : '') : ''; }
     catch (thrown) { /* A tab that refuses window.name loses its key on a reload, & nothing else. */ }
+  },
+
+  // / Make the number a trade is sent with, from v1.1.5: 32 hexadecimal digits from the browser's own source of randomness, or an empty
+  // / string where it has none, & the trade is sent without one, as it was before.
+  nonce: function () {
+    var bytes = null;
+    var made = '';
+    var index = 0;
+    try { bytes = window.crypto.getRandomValues(new Uint8Array(16)); } catch (thrown) { bytes = null; }
+    if (!bytes) return '';
+    for (index = 0; index < bytes.length; index++) made += ('0' + bytes[index].toString(16)).slice(-2);
+    return made;
   },
 
   // / Say whether a request goes to this page's own endpoint, which is the only place the key is ever sent.
@@ -142,17 +165,30 @@ var HRC3SignIn = {
   // / Trade the key for a new one. Every caller waiting on a trade already under way is answered by that one.
   // / From v1.1.0 no trade is begun while a form is taking the page away, because its answer would be lost with the page, & the next page
   // / would trade the key this one spent, which ends the sign in. The page that comes next trades the key it was sent with.
-  // / From v1.1.4 no trade is begun while an account action is answered either, as changeKeys() says.
+  // / From v1.1.4 no trade is begun while an account action is answered either, as changeKeys() says, & from v1.1.5 while a pass is.
+  // / From v1.1.5 a trade is sent with a number of its own, kept beside the key until any answer comes, & a trade that met no answer is
+  // / asked again with the same key & the same number. Its answer may have been lost after the Engine traded the key, & the Engine answers
+  // / the trade asked again with the key it answered the first with. Until v1.1.5 the next trade presented the key that trade spent,
+  // / which ended the sign in with the warning that somebody else may have held a copy.
   exchange: function (onDone) {
     var self = this;
+    var fields = null;
     if (this.waiting) { if (onDone) this.waiting.push(onDone); return; }
     if (!this.key || Date.now() < this.leavingUntil || this.changing > 0) { if (onDone) onDone(false); return; }
     this.waiting = onDone ? [onDone] : [];
-    this.ask([['SignInAction', 'exchange'], ['SignInKey', this.presentable()]], function (reply) {
+    if (!this.pending) {
+      this.pending = this.nonce();
+      this.keep(this.presentable(), false);
+    }
+    fields = [['SignInAction', 'exchange'], ['SignInKey', this.presentable()]];
+    if (this.pending) fields.push(['SignInNonce', this.pending]);
+    this.ask(fields, function (reply) {
       var waiters = self.waiting || [];
       var traded = !!(reply && reply.Outcome === 'exchanged' && /^[a-f0-9]{96}$/.test(String(reply.Key || '')));
       self.waiting = null;
-      // / No answer at all is a network that failed for a moment, & the key is kept for the next tick while it lives.
+      // / No answer at all is a network that failed for a moment, or an answer lost once the key was traded, & the key & the number are
+      // / kept for the next tick while the key lives. Any answer forgets the number.
+      if (reply) self.pending = '';
       if (traded) self.keep(reply.Key, false);
       else if (reply) self.end(reply.Outcome);
       waiters.forEach(function (waiter) { waiter(traded); });
@@ -200,6 +236,7 @@ var HRC3SignIn = {
     var self = this;
     var opener = XMLHttpRequest.prototype.open;
     var sender = XMLHttpRequest.prototype.send;
+    var aborter = XMLHttpRequest.prototype.abort;
     var submitter = HTMLFormElement.prototype.submit;
     var stamp = function (form) {
       var field = form.querySelector('input[name="SignInKey"]');
@@ -221,11 +258,13 @@ var HRC3SignIn = {
     XMLHttpRequest.prototype.send = function (body) {
       var key = self.presentable();
       if (!this.hrc3Internal && key && self.ownsAddress(this.hrc3Address)) {
+        if (self.carriesFile(body)) return self.uploadWithPass(this, body, sender);
         if (typeof FormData !== 'undefined' && body instanceof FormData) { if (!body.has || !body.has('SignInKey')) body.append('SignInKey', key); }
         else if (typeof body === 'string') body = body + (body === '' ? '' : '&') + 'SignInKey=' + encodeURIComponent(key);
       }
       return sender.call(this, body);
     };
+    XMLHttpRequest.prototype.abort = function () { this.hrc3Cancelled = true; return aborter.apply(this, arguments); };
     HTMLFormElement.prototype.submit = function () {
       var form = this;
       if (!self.ownsAddress(form.action) || form.target === '_blank') return submitter.call(form);
@@ -243,6 +282,35 @@ var HRC3SignIn = {
       stamp(form);
       if (leaves(form)) self.leavingUntil = Date.now() + 10000;
     }, true);
+  },
+
+  // / Say whether a request a script sends carries a file, from v1.1.5, which is an upload, as the Files page & an app's write send one.
+  carriesFile: function (body) {
+    var entries = null;
+    var entry = null;
+    if (typeof FormData === 'undefined' || typeof Blob === 'undefined' || !(body instanceof FormData) || typeof body.entries !== 'function') return false;
+    entries = body.entries();
+    for (entry = entries.next(); !entry.done; entry = entries.next()) if (entry.value[1] instanceof Blob) return true;
+    return false;
+  },
+
+  // / Send an upload with a pass the Engine gave for it, from v1.1.5, & with the key this page holds once the pass comes.
+  // / The pass is asked for as changeKeys() sends an account action, once a trade under way is done & with no trade begun until it is
+  // / answered, & signs the upload in however long it takes, because the upload begins at once. It keeps the keys the sign in keeps, so a
+  // / long upload is sealed at the user level too. An upload met by no pass is sent with the key alone, as it was before, & a pass
+  // / answered with signed-out ends the sign in, as a failed trade does. One the page's script cancelled while it waited is not sent.
+  uploadWithPass: function (request, body, sender) {
+    var self = this;
+    this.changeKeys([['SignInAction', 'pass'], ['SignInKey', '']], function (reply) {
+      var pass = (reply && reply.Outcome === 'pass' && /^[a-f0-9]{96}$/.test(String(reply.Pass || ''))) ? String(reply.Pass) : '';
+      var key = '';
+      if (reply && reply.Outcome === 'signed-out') self.end('signed-out');
+      if (request.hrc3Cancelled) return;
+      key = self.presentable();
+      if (pass && !body.has('SignInPass')) body.append('SignInPass', pass);
+      if (key && !body.has('SignInKey')) body.append('SignInKey', key);
+      sender.call(request, body);
+    });
   },
 
   // / Go to a page by posting to it, carrying the session, the key & any fields given. From v1.1.3 it carries the interface, the language &
@@ -286,11 +354,12 @@ var HRC3SignIn = {
   // / here is the fields that draw this page again, so a page that loads again is the page the user was on.
   start: function (options) {
     var self = this;
-    var trusted, stored, home, notices, signOutButton, signInButton;
+    var trusted, stored, home, notices, signOutButton, signInButton, trade;
     this.endpoint = options.endpoint || this.endpoint;
     this.prefix = options.prefix || this.prefix;
     trusted = this.tabIsTrusted();
     stored = trusted ? this.stored() : '';
+    trade = /:T([a-f0-9]{32})$/.exec(stored);
     home = options.home || this.endpoint;
     notices = options.notices || {};
     signOutButton = document.getElementById('hrc3SignOut');
@@ -310,7 +379,10 @@ var HRC3SignIn = {
     this.interval = Number(options.interval) || 6;
     this.tokens = options.tokens || this.tokens;
     this.onOutcome = options.onOutcome || null;
-    this.key = stored;
+    // / A trade that was under way when the page before this one was left is asked again with its number, from v1.1.5.
+    if (trade) stored = stored.substring(0, stored.length - trade[0].length);
+    this.key = stored.replace(/:R$/, '');
+    this.pending = trade ? trade[1] : '';
     this.hook();
     if (this.signedIn && stored) {
       this.keep(stored.replace(/:R$/, ''), false);
