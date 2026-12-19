@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.1.4.
+// / v1.1.5.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -70,7 +70,7 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.1.4';
+  $HRCloud3Version = 'v1.1.5';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
   // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
@@ -91,7 +91,7 @@ function verifyInstallation() {
   $RequiredPipelineCoreVersion = ltrim($RequiredPipelineCoreVersion, 'vV');
   $RequiredWorkflowCoreVersion = 'v4.3.1';
   $RequiredWorkflowCoreVersion = ltrim($RequiredWorkflowCoreVersion, 'vV');
-  $RequiredAuthenticationCoreVersion = 'v5.1.4ur';
+  $RequiredAuthenticationCoreVersion = 'v5.1.5ur';
   $RequiredAuthenticationCoreVersion = ltrim($RequiredAuthenticationCoreVersion, 'vV');
   $RequiredEmailCoreVersion = 'v5.0.0';
   $RequiredEmailCoreVersion = ltrim($RequiredEmailCoreVersion, 'vV');
@@ -99,21 +99,21 @@ function verifyInstallation() {
   $RequiredEventCoreVersion = ltrim($RequiredEventCoreVersion, 'vV');
   $RequiredPageCoreVersion = 'v5.1.0ur';
   $RequiredPageCoreVersion = ltrim($RequiredPageCoreVersion, 'vV');
-  $RequiredStorageCoreVersion = 'v5.1.4ur';
+  $RequiredStorageCoreVersion = 'v5.1.5ur';
   $RequiredStorageCoreVersion = ltrim($RequiredStorageCoreVersion, 'vV');
   $RequiredEncryptionCoreVersion = 'v5.1.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   $RequiredAppCoreVersion = 'v5.1.4ur';
   $RequiredAppCoreVersion = ltrim($RequiredAppCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.1.4';
+  $RequiredInterfaceVersion = 'v1.1.5';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
   $RequiredLanguageVersion = 'v1.1.4';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the
   // / Engine & cannot write this pin, so it is moved by hand, with the version engine.php declares.
-  $RequiredEngineVersion = 'v5.1.4ur';
+  $RequiredEngineVersion = 'v5.1.5ur';
   $RequiredEngineVersion = ltrim($RequiredEngineVersion, 'vV');
   // / The bootstrap script & the install secret, each an exact match. The secret's is the format
   // / of a file the kernel writes, so no shipped file declares it & it is moved by hand.

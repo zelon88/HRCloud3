@@ -1,0 +1,178 @@
+{
+ "Product": "HRCloud3",
+ "Release": "v1.1.5",
+ "Base": "The HRCloud3 v1.1.5 tree.",
+ "Note": "The faults v1.1.5 was calibrated with, planted by plant.py beside this file, in what v1.1.5 changes. F115-01 to F115-03 are planted in the pass that keeps the keys its sign in keeps, which HRCloud3 changed the Engine to give, where test_userkeys-cli.php's Part 15 must catch them, & F115-04 in the limit on attempts for the password a signed in page gives again, where its Part 16 must. F115-05 is in opening a pass's keys, where test_hrcloud3-cli.php must catch it through the loader, & F115-06 to F115-08 in the write action's two promises no suite held until v1.1.5, REL-HRCloud3-v1.1.4 finding 4, where test_hrcloud3-cli.php must: F115-06 & F115-07 are the Inspector's I114-02 & I114-03. F115-09 is F115-01's fault for the upgrade test, which needs HRC3_OLD_TREE to name the v1.1.4 tree. F115-10 to F115-14 are in the page's half, its pass for an upload & its number for a trade, where the browser check must catch them in mode none, & F115-15 is F115-01's fault for the browser check in mode user. C115-01 & C115-02 are controls, which must survive. Finding 5's warning has no fault here: the sanity check it reports fails only where writeStorageFileOver()'s own bookkeeping is wrong, which no request can reach.",
+ "Faults": [
+  {
+   "Id": "F115-01",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    $passRing = passKeyRing($ringText, substr($signInKey, 32), $passSecret, $signInId);",
+   "Replace": "    $passRing = '';",
+   "Tool": "userkeys",
+   "Fails": "a pass keeps the keys its sign in keeps, wrapped for the pass alone",
+   "Expect": "kill",
+   "Why": "issueUploadPass() keeps no keys beside a pass, so a long upload a pass signs in cannot be sealed at the user level."
+  },
+  {
+   "Id": "F115-02",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    $ringText = hash_equals((string)($signInRecord['CurrentHash'] ?? ''), $secretHash) ? (string)($signInRecord['KeyRing'] ?? '') : (string)($signInRecord['PreviousKeyRing'] ?? '');",
+   "Replace": "    $ringText = (string)($signInRecord['KeyRing'] ?? '');",
+   "Tool": "userkeys",
+   "Fails": "a pass asked for with the key before the newest, while that key is still good, keeps the keys it opens",
+   "Expect": "kill",
+   "Why": "A pass asked for with the key before the newest wraps the keys kept for the newest, which that key cannot open, so it is given without them."
+  },
+  {
+   "Id": "F115-03",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "  $UploadPassRing = $PassIsValid ? $passRing : '';",
+   "Replace": "  $UploadPassRing = $passRing;",
+   "Tool": "userkeys",
+   "Fails": "a pass taken up too late leaves no keys for its request",
+   "Expect": "kill",
+   "Why": "spendUploadPass() leaves the keys a pass kept for a request the pass did not sign in."
+  },
+  {
+   "Id": "F115-04",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    list ($accountAllowed, $accountFailures, $accountClaim) = claimAttempt('signin', $AccountName);\n    if ($accountAllowed) list ($addressAllowed, $addressFailures, $addressClaim) = claimAttempt('signin', requestAddress());\n    if (!$accountAllowed or !$addressAllowed) $CheckOutcome = 'too-many';\n    else {\n      $passwordIsCorrect = verifyAccountPassword($accountPassword, (string)($AccountRecord['PasswordHash'] ?? ''), (string)($AccountRecord['PasswordScheme'] ?? ''));\n      if ($passwordIsCorrect) $CheckOutcome = '';\n      else {\n        $CheckOutcome = 'credentials-wrong';\n        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' '.$purposeWords.'.'); } }\n    if ($CheckOutcome !== 'credentials-wrong') {\n      withdrawAttempt('signin', $AccountName, $accountClaim);\n      withdrawAttempt('signin', requestAddress(), $addressClaim); } }",
+   "Replace": "    list ($accountAllowed, $accountFailures) = attemptIsAllowed('signin', $AccountName);\n    list ($addressAllowed, $addressFailures) = attemptIsAllowed('signin', requestAddress());\n    if (!$accountAllowed or !$addressAllowed) $CheckOutcome = 'too-many';\n    else {\n      $passwordIsCorrect = verifyAccountPassword($accountPassword, (string)($AccountRecord['PasswordHash'] ?? ''), (string)($AccountRecord['PasswordScheme'] ?? ''));\n      if ($passwordIsCorrect) $CheckOutcome = '';\n      else {\n        recordFailedAttempt('signin', $AccountName);\n        recordFailedAttempt('signin', requestAddress());\n        $CheckOutcome = 'credentials-wrong';\n        logEntry('An incorrect password was entered for '.(string)($AccountRecord['Username'] ?? '').' '.$purposeWords.'.'); } } }",
+   "Tool": "userkeys",
+   "Fails": "of twice the limit of wrong passwords a signed in page gives again at once, only the limit are judged",
+   "Expect": "kill",
+   "Why": "checkSignInPassword() counts as HRCloud3 v1.1.4 counted, word for word."
+  },
+  {
+   "Id": "F115-05",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "  else if (is_array($SignedInAccount) && (string)($SignedInAccount['SignIn'] ?? '') !== '' && requestCarriesUpload()) {",
+   "Replace": "  else if (FALSE && is_array($SignedInAccount) && (string)($SignedInAccount['SignIn'] ?? '') !== '' && requestCarriesUpload()) {",
+   "Tool": "hrcloud3",
+   "Fails": "an upload to Mine sent with a key two trades spent is signed in by the pass its page took",
+   "Expect": "kill",
+   "Why": "signedInUserKeys() never opens the keys a pass keeps, so an upload its pass signs in, once its key is spent, is not sealed at the user level."
+  },
+  {
+   "Id": "F115-06",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  else if ($fileState === 'locked') $WriteOutcome = 'locked';\n  else if ($fileState === 'keyless') $WriteOutcome = 'sign-in-again';\n  else if ($fileState !== 'plain' && $fileState !== 'encrypted') $WriteOutcome = 'unavailable';",
+   "Replace": "  else if ($fileState === 'keyless') $WriteOutcome = 'sign-in-again';\n  else if ($fileState !== 'plain' && $fileState !== 'encrypted' && $fileState !== 'locked') $WriteOutcome = 'unavailable';",
+   "Tool": "hrcloud3",
+   "Fails": "a write over a locked file, by the name it is shown by, is answered locked",
+   "Expect": "kill",
+   "Why": "writeStorageFileOver() writes over a file sealed with a key its user cannot open now, which ABOUT_APPS.txt says it never does. The Inspector's I114-02."
+  },
+  {
+   "Id": "F115-07",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = storageWriteAllows($quotaSettings, $storageSpace, $storageAccount, max(0, $writeBytes - (int)$handleStatus['size']));",
+   "Replace": "    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = array(TRUE, '');",
+   "Tool": "hrcloud3",
+   "Fails": "& one that takes 2.2 MB more is refused, quota, & changes nothing",
+   "Expect": "kill",
+   "Why": "A write over a file is never held to its user's quota. The Inspector's I114-03."
+  },
+  {
+   "Id": "F115-08",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = storageWriteAllows($quotaSettings, $storageSpace, $storageAccount, max(0, $writeBytes - (int)$handleStatus['size']));",
+   "Replace": "    if ($writeMayGoAhead) list ($quotaAllows, $quotaFinding) = storageWriteAllows($quotaSettings, $storageSpace, $storageAccount, $writeBytes);",
+   "Tool": "hrcloud3",
+   "Fails": "with at most 2 MB of his quota left, a write over it that takes 4 kB more goes ahead",
+   "Expect": "kill",
+   "Why": "A write over a file is held to the quota by all of its size, & not by how much more it takes than the file it replaces."
+  },
+  {
+   "Id": "F115-09",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    $passRing = passKeyRing($ringText, substr($signInKey, 32), $passSecret, $signInId);",
+   "Replace": "    $passRing = '';",
+   "Tool": "upgrade",
+   "Fails": "it gives a pass, which signs in an upload to Drive sent with a key two trades spent",
+   "Expect": "kill",
+   "Why": "F115-01's fault, which the upgrade test must catch through a sign in v1.1.4 began, at the user level."
+  },
+  {
+   "Id": "F115-10",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "        if (self.carriesFile(body)) return self.uploadWithPass(this, body, sender);",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "the upload asks for a pass, & is sent once it is given",
+   "Expect": "kill",
+   "Why": "The page sends an upload without a pass, so one that takes longer than two trades is judged by a key spent while it was sent, & refused."
+  },
+  {
+   "Id": "F115-11",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    if (this.pending) fields.push(['SignInNonce', this.pending]);",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "each trade is sent with a number of its own",
+   "Expect": "kill",
+   "Why": "The page sends a trade without its number, so a trade whose answer was lost cannot be asked again, & the next ends the sign in."
+  },
+  {
+   "Id": "F115-12",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "      if (reply) self.pending = '';",
+   "Replace": "      self.pending = '';",
+   "Tool": "browser:none",
+   "Fails": "a trade whose answer is lost leaves the page holding the key & the number it sent",
+   "Expect": "kill",
+   "Why": "The page forgets a trade's number when no answer came, so it asks again with another, which ends the sign in."
+  },
+  {
+   "Id": "F115-13",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "(this.pending ? ':T' + this.pending : '')",
+   "Replace": "''",
+   "Tool": "browser:none",
+   "Fails": "a page left while its trade is under way leaves the key & the number in the tab",
+   "Expect": "kill",
+   "Why": "The page keeps a trade's number in memory alone, so a page left during the trade takes it with it, & the next page ends the sign in."
+  },
+  {
+   "Id": "F115-14",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    this.pending = trade ? trade[1] : '';",
+   "Replace": "    this.pending = '';",
+   "Tool": "browser:none",
+   "Fails": "the page it went to asks again with them, & is answered with the key the lost answer carried",
+   "Expect": "kill",
+   "Why": "A page loaded after one left during a trade forgets the number its tab kept, & asks with another, which ends the sign in."
+  },
+  {
+   "Id": "F115-15",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    $passRing = passKeyRing($ringText, substr($signInKey, 32), $passSecret, $signInId);",
+   "Replace": "    $passRing = '';",
+   "Tool": "browser:user",
+   "Fails": "it was signed in by its pass & kept, & the page stays signed in",
+   "Expect": "kill",
+   "Why": "F115-01's fault, which the browser check must catch at the user level, where a long upload's pass opens no keys & Drive refuses it."
+  },
+  {
+   "Id": "C115-01",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "// / A function to wrap the keys a sign in keeps for the key that asks for a pass, for the pass's own secret, from HRCloud3 v1.1.5.",
+   "Replace": "// / A function to wrap the keys a sign in keeps for the key that asks for a pass, for the pass's own secret, from HRCloud3 v1.1.5, a control.",
+   "Tool": "userkeys",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. It changes a comment of passKeyRing() alone."
+  },
+  {
+   "Id": "C115-02",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "// / A function to write one file a page sent over a file of a personal space that is there, from HRCloud3 v1.1.4.",
+   "Replace": "// / A function to write one file a page sent over a file of a personal space that is there, from HRCloud3 v1.1.4, a control.",
+   "Tool": "hrcloud3",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. It changes a comment of writeStorageFileOver() alone."
+  }
+ ]
+}

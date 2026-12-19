@@ -26,7 +26,13 @@ HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pa
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.4 is HRCloud3 on the HRProprietary Engine v5.1.4, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators, & apps, each in a sandbox of its own, of which Notes is the first. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.5 is HRCloud3 on the HRProprietary Engine v5.1.5, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators, & apps, each in a sandbox of its own, of which Notes is the first. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.5 added:
+- An upload stays signed in however long it takes. Your page takes a pass for each upload, which signs it in once it arrives, & keeps your keys, so a long upload to a library kept with your own key is still sealed with it. An app's save takes one too.
+- A trade of your page's key whose answer is lost, to the network or to a page you left during it, no longer signs you out. Your page asks again, & is answered with the same key.
+- The HRProprietary Engine v5.1.5, which hardens the limit on attempts.
+- Upgrading needs `--config --repair`, which adds `--Sign In Upload Pass Window--`, as below.
 
 What v1.1.4 added:
 - Apps. Each app is a tile on the Apps page, & opens in a sandboxed frame of a page of its own. An app runs in your browser alone, can reach nothing itself, & keeps what it keeps in a folder of yours, `Apps` & then its name, in your own library, where your quota, encryption & the trash hold for it as for anything of yours.
@@ -196,7 +202,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php --config --repair
 sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 ```
 
-`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, the terms of service & privacy policy for v1.1.0, & `--Require Current Dependency Approvals--` for v1.1.1, each of which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, the terms of service & privacy policy for v1.1.0, `--Require Current Dependency Approvals--` for v1.1.1, & `--Sign In Upload Pass Window--` for v1.1.5, each of which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
 
 ## 📚 Documentation
 

@@ -1,9 +1,10 @@
 <?php
-// HRProprietary Engine v5.1.0ur, as HRCloud3 v1.1.3 carries it. The unit suite of what the Engine gives an administrator's page, from
+// HRProprietary Engine v5.1.5ur, as HRCloud3 v1.1.5 carries it. The unit suite of what the Engine gives an administrator's page, from
 // HRCloud3 v1.1.2, held to every rule ABOUT_AUTHENTICATION.txt & ABOUT_LOGGING.txt say it has: the account actions an administrator's
 // page sends, the password each asks for again, every account described for that page, --account's disable & enable, the newest
 // warnings & errors read out of the log, & the policy that keeps every page out of a frame of a page of another site. From HRCloud3
 // v1.1.3 it holds the appearance action, which a user's own page sends to keep their interface, language & color, to the same rules.
+// From HRCloud3 v1.1.5 it lifts claimAttempt() & withdrawAttempt() too, which checkSignInPassword() counts each check with.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_administration-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -69,7 +70,7 @@ liftFunctions($tree.'/Resources/Engine/Cores/encryptionCore.php', array('encrypt
 liftFunctions($authenticationCoreFile, array('authenticationSettings', 'authenticationInput', 'accountUsernameIsUsable', 'accountAddressIsUsable', 'requestAddress', 'authenticationFolder',
   'authenticationRecordText', 'parseAuthenticationRecord', 'authenticationRecordPath', 'readAuthenticationRecord', 'lockAuthenticationRecord', 'saveAuthenticationRecord',
   'releaseAuthenticationRecord', 'accountsSalt', 'accountRecordName', 'hashAccountPassword', 'unknownAccountHash', 'verifyAccountPassword', 'attemptIsAllowed', 'recordFailedAttempt',
-  'forgetFailedAttempts', 'emailCoreIsLoaded', 'accountByUsername', 'keepAccountCode', 'issueAccountCode', 'checkAccountCode', 'sendAccountCode', 'registerAccount', 'resetAccountPassword',
+  'claimAttempt', 'withdrawAttempt', 'forgetFailedAttempts', 'emailCoreIsLoaded', 'accountByUsername', 'keepAccountCode', 'issueAccountCode', 'checkAccountCode', 'sendAccountCode', 'registerAccount', 'resetAccountPassword',
   'signInFingerprint', 'startSignIn', 'signInAccount', 'signInIsLive', 'presentSignInKey', 'sendAccountNotice', 'changeAccountPassword', 'accountFolderPath', 'answerAuthenticationAction',
   'confirmAccount', 'resendAccountCode', 'requestAccountRecovery', 'accountFileLifetimes', 'setAccountFileLifetime', 'requestAddressChange', 'confirmAddressChange',
   'accountKeysAreUsable', 'accountKeysAreOffered', 'emptyAccountKeys', 'accountKeysAreWhole', 'readAccountKeys', 'accountKeyIds', 'settleAccountKeys', 'openAccountKeys', 'rewrapAccountKeys',

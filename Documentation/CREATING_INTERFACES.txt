@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.4.
+v1.1.5.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -221,7 +221,11 @@ the page sends cloudCore.php & to no other, & trades it on the timer. From v1.1.
 as every button that goes to another page does, waits for a trade under way, as a form a user sends
 always has, & no trade is begun while a form takes the page away, so the next page never trades a key
 this one spent, which would end the sign in. A page that loads without being
-signed in, with a key in its tab, trades it & loads itself again, as the page it was. See
+signed in, with a key in its tab, trades it & loads itself again, as the page it was. From v1.1.5
+it sends each trade with a number of its own, kept beside the key in the tab until any answer comes,
+& asks again with the same key & number where none came, which the Engine answers with the key it
+answered the first with, & it sends every upload, the Files page's & an app's write alike, with a
+pass it takes for it just before, which signs the upload in however long it takes. See
 ABOUT_AUTHENTICATION.txt for why the key is held this way & what that defends against.
   hrc3SignInBar                  The account's place in the taskbar, which says why a sign in ended.
   hrc3SignOut & hrc3SignInLink   The buttons that sign out & that go to the sign in page.

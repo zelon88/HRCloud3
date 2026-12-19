@@ -160,6 +160,12 @@ WHAT IS HERE.
                                      the hash a user agrees to, an account made & signed in only once it agrees, agreeing again
                                      once a document changes or once only, a document that cannot be read, what root's -v judges
                                      the web server account may read, & what a wrong password learns, which is nothing new.
+                                     From v5.1.5, the limit on attempts, what an attempt that did not fail takes back, & an
+                                     attempt whose record cannot be opened, which is refused. From v5.1.5, a trade asked again
+                                     with its number, & a pass for an upload, each request's $_FILES & start made up. From
+                                     HRCloud3 v1.1.5, a pass that keeps the keys its sign in keeps, which open with the pass alone
+                                     once the page's key is spent, & a pass whose keys did not wrap or were changed, & the limit on
+                                     attempts for the password a signed in page gives again, as for signing in.
   test_administration-cli.php        What the Engine gives an administrator's page, from HRCloud3 v1.1.2, through the
                                      Authentication Core's own functions against accounts it makes: the four account actions
                                      & SignInAccount, the password a page gives again for keys & for administration, refused
@@ -324,10 +330,12 @@ HRCLOUD3'S OWN.
                                      site, every page is kept out of every frame & Notes's page is not, the loader answers each of
                                      Notes's files to whoever asks & an app's page only into a frame of this site, & a user keeps
                                      a file through the Storage Core's write action, new & over one that is there, & is refused
-                                     what it refuses. It reads every version it checks
-                                     from the tree, the kernel's, the Engine's & each core's among them from v1.0.1, so a release
-                                     changes it only where its checks change. It installs, so it runs inside
-                                     contained-install.sh, from the root of the HRCloud3 tree.
+                                     what it refuses. From v1.1.5 a write over a file locked to its user is refused & leaves it as
+                                     it was, a write over is held to the quota by how much more it takes, & an upload to Mine sent
+                                     with a key two trades spent is signed in by its pass & sealed with his key, & refused sent again.
+                                     It reads every version it checks from the tree, the kernel's, the Engine's & each core's among
+                                     them from v1.0.1, so a release changes it only where its checks change. It installs, so it runs
+                                     inside contained-install.sh, from the root of the HRCloud3 tree.
 
     cd /path/to/HRCloud3
     sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -351,14 +359,20 @@ plant.py, which also writes each fault into the copy of the tree it is handed, &
   Browser/run-browsers.sh            setting kept as it changes & a level changed through its dialog. From v1.1.4 it opens Notes
                                      from the App Launcher, keeps, reads back, renames & deletes a note, has the page ask before it
                                      is left while a note is not kept, & has Notes's frame ask what the page must refuse & try to
-                                     leave for another site. A request for cloudCore.php is answered by php-cgi as the web server
+                                     leave for another site. From v1.1.5 it sends an upload the browser slows until the page has
+                                     traded its key twice, which its pass signs in & Drive keeps, sealed at the user level, & loses
+                                     the answer to a trade, to the network & with the page left during it, & finds the page asks
+                                     again with the same key & number & stays signed in. From v1.1.5 PHP is handed the moment each
+                                     request's first line arrived as REQUEST_TIME_FLOAT, as Apache's PHP module hands it over, by a
+                                     file it runs first. A request for cloudCore.php is answered by php-cgi as the web server
                                      account, from v1.1.4 through a server on the sandbox's loopback that the browser connects to,
                                      so PHP is handed what the browser says of where each request is going, as Apache hands it
                                      over. Every other address is answered from the hosted location, & a request for any other
                                      site is refused. It saves each
                                      page as it was sent, & a picture of each step, & holds what each step leaves on the disk to
                                      what the documents say, opening every sealed name with shownames.php, which uses sodium alone.
-                                     run-browsers.sh runs it once for each mode, none, install, user, choice, compress & mark.
+                                     run-browsers.sh runs it once for each mode, none, install, user, choice, compress & mark. The
+                                     slow upload is sent in none & user, & the lost trade in none.
                                      It needs Python 3 with Playwright, & Chrome or Chromium, named by HRC3_CHROME where it is set.
     sudo bash Documentation/Build/Browser/run-browsers.sh <results folder> [mode ...]
 
@@ -369,16 +383,44 @@ plant.py, which also writes each fault into the copy of the tree it is handed, &
   Faults/plant.py                    The fault planter, which calibrates every tool above. It plants each fault a declared list names
   Faults/v1.1.3.json                 into a copy of the tree, one at a time, runs the tool that must catch it, puts the file back as it
   Faults/v1.1.4.json                 was, & says KILLED only where the check the list names failed. A control, which changes only a
-  Faults/planter-check.json          comment, must survive, so a planter or a runner that calls anything a failure is seen to.
-                                     v1.1.3.json declares the faults v1.1.3 was calibrated with, & v1.1.4.json those of v1.1.4.
+  Faults/v1.1.5.json                 comment, must survive, so a planter or a runner that calls anything a failure is seen to.
+  Faults/planter-check.json          v1.1.3.json declares the faults v1.1.3 was calibrated with, v1.1.4.json those of v1.1.4, &
+                                     v1.1.5.json those of v1.1.5.
                                      planter-check.json calibrates the planter itself: each of its five faults must come out as its
                                      Why says, one for each verdict the planter gives, & the planter must then exit 1.
-    sudo python3 -I -B Documentation/Build/Faults/plant.py <copy of the tree> Documentation/Build/Faults/v1.1.4.json <results folder> [id ...]
+    sudo python3 -I -B Documentation/Build/Faults/plant.py <copy of the tree> Documentation/Build/Faults/v1.1.5.json <results folder> [id ...]
 
   Upgrade/upgrade-cli.php            The upgrade test, from the release before to this one, which each release changes to begin at the
                                      one before it. It installs the older tree, uses it as an administrator & a user would, unpacks
                                      the newer over it as README.md says, & holds what each kept to what it should be.
-    sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Upgrade/upgrade-cli.php <v1.1.3 tree> <v1.1.4 tree>
+    sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Upgrade/upgrade-cli.php <v1.1.4 tree> <v1.1.5 tree>
+
+From the root of the HRCloud3 v1.1.5 tree, made from a git archive of c4d20bd with the drop-in unpacked over it, on canon v5.1.5 with
+HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0, each suite by its own command, & every fault planted by Faults/plant.py from
+Faults/v1.1.5.json, & from Faults/v1.1.4.json but F114-06 to F114-08, whose upgrade test began at v1.1.3. The browser was Chrome for
+Testing 153.0.8010.12, headless, driven by Playwright 1.63.0, & PHP was handed the moment each request began, as Apache's module hands it:
+  test_userkeys-cli.php              91 checks, every one passed, inside contained.sh. Its Parts 13 & 14 are canon v5.1.5's, its Part 15
+                                     holds a pass that keeps keys, & its Part 16 the limit on attempts for the password a signed in page
+                                     gives again. F115-01 to F115-04 each failed the check it names, & the control, C115-01, passed.
+  test_hrcloud3-cli.php              291 checks, every one passed, inside contained-install.sh. F115-05 to F115-08 each failed the check
+                                     it names, & the control, C115-02, passed. F115-06 & F115-07 are the Inspector's I114-02 & I114-03,
+                                     which v1.1.4's copy let through.
+  test_administration-cli.php        60 checks, every one passed, inside contained.sh. Its first run on a draft of this tree stopped
+                                     before its first check, because it lifted checkSignInPassword(), which counts with claimAttempt()
+                                     from v1.1.5, & not claimAttempt(). It lifts claimAttempt() & withdrawAttempt() now.
+  Every other suite but test_starter-cli.php passed, inside contained.sh, 2,533 checks over twenty one suites, & run-suites.sh gave
+  every count again.
+  The browser check passed in every mode, none with 253 checks, install 243, user 277, choice 301, compress 255 & mark 253, & vnu found
+  no error in the 355 pages the six modes saved. F115-10 to F115-14 each failed the check it names in mode none, & F115-15 in mode
+  user. Before this tree it failed one check in modes none & user, which read the tab while a trade was under way, when the tab holds
+  the trade's number too, & it reads the tab once no trade is under way now. The planter's first run found two of its new steps weak:
+  a fault that ended the sign in stopped the slowed upload's step before its checks ran, & the lost trade's first check read the tab &
+  not the number the page holds. Each is fixed. F114-22 met the Files page's own race in files-trash before files-crossed could catch
+  it on purpose, so the trash step waits for each listing an action asks for again before it shows the other view.
+  The upgrade test from v1.1.4, 12 checks, every one passed. F115-09 failed the check it names.
+  v1.1.4.json's faults but F114-06 to F114-08, planted in this tree, each failed the check it names, & its three controls passed.
+  planter-check.json's five faults came out SURVIVED, KILLED ELSEWHERE, CAUGHT, NOT PLANTED & KILLED, as each says it must, & the
+  planter exited 1.
 
 From the root of the HRCloud3 v1.1.4 tree, made from a git archive of 45847f0 with the drop-in unpacked over it, on canon v5.1.4 with
 HRCloud3's changes, with PHP 8.3.6 & bubblewrap 0.9.0, each suite by its own command, & every fault planted by Faults/plant.py from

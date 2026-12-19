@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.4.
+v1.1.5.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,25 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/18/2026
+v1.1.5 - Long uploads stay signed in. The Engine is canon v5.1.5.
+
+-v1.1.5.
+-Engine updated to canon HRProprietary v5.1.5. Every change HRCloud3 made that canon has not taken is kept.
+-Harden the limit on attempts.
+-A page sends each trade of its key with a number of its own, & asks again with it where no answer came. A lost answer no longer ends the sign in.
+-An upload is sent with a pass its page takes for it, & stays signed in however long it takes. So is a save of an app's.
+-A pass keeps the keys its sign in keeps, so a long upload to a library at the user level is sealed with its user's key.
+-New --Sign In Upload Pass Window--, 5 seconds by default. Run --config --repair once the release is unpacked, as README.md says.
+-A write over whose own sanity check fails is a warning.
+-engine.php, the Authentication Core & the Storage Core are v5.1.5ur. The interface is v1.1.5.
+-test_userkeys-cli.php is canon's, with Parts 13 & 14, & HRCloud3's Parts 15 & 16.
+-test_hrcloud3-cli.php writes over a locked file, holds a write over to the quota by how much more it takes, & uploads with a pass once its key is spent.
+-The browser check slows an upload until its page has traded its key twice, & loses the answer to a trade. Its server hands PHP when each request began, as Apache does.
+-test_administration-cli.php lifts what checkSignInPassword() counts with. The browser check's trash step waits for each listing it asked for again.
+-The upgrade test walks v1.1.4 to v1.1.5. v1.1.5.json plants faults in what this release changes.
 
 --------------------
 COMMIT 12/11/2026

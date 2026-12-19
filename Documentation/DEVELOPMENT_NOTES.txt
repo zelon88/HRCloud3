@@ -3049,6 +3049,26 @@ DISABLING AN ACCOUNT ENDS ITS SIGN INS. v5.1.1.
 stopped each request, & enabling the account again revived every key held before. HRCloud3 found it.
 Disable & enable now move the account's Generation on, as a new password does, so a key held before
 either is ended for good, & an account an older Engine disabled revives nothing when it is enabled.
+
+THE LIMIT ON ATTEMPTS COUNTS AN ATTEMPT BEFORE IT JUDGES IT. v5.1.5.
+claimAttempt() counts an attempt under its record's lock before it is judged, & refuses it once the
+limit is reached. withdrawAttempt() takes back that one claim where the attempt did not fail. The
+ten functions that judge a password or a code claim first. attemptIsAllowed() &
+recordFailedAttempt() are kept: registerAccount() still reads the first, so too-many is said before
+anything else, & unlockAccountKeys() counts a recovery key that unlocks nothing with the second. An
+attempt whose record cannot be opened or written is refused, answered too-many & warned of, by the
+Owner's decision. Taken from HRConvert2 v4.4.7. Purple_Team SOP-002: the account of what it fixes is
+the Owner's, kept privately until he sets a date.
+
+A TRADE ASKED AGAIN, & A PASS FOR AN UPLOAD. v5.1.5.
+Both are HRConvert2 v4.4.7's, taken as its reconciliation file says, with one change in canon.
+exchangeSignInKey() takes the trade's number as an optional second argument. One left out is a trade
+with none, answered as before, so HRCloud3's suites & any caller written for one argument keep
+working, where HRConvert2 made it required. A page gains nothing until its interface makes & keeps a
+number & asks for a pass, as HRC2-SignIn.js does. An application that seals an upload at the user
+level, as HRCloud3 does, has no keys for one signed in by its pass, because signedInUserKeys() opens
+them with the key. HRConvert2's reconciliation file gives the shape of a fix. Until it is built,
+such an application asks for no pass.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------

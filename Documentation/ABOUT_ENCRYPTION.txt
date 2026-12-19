@@ -10,13 +10,14 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.0ur.
+v5.1.5ur.
 This file documents the Encryption Core, which keeps every file a library at the install level holds encrypted with the installation's
 data key, & from v5.1.0 every file a personal library at the user level holds encrypted with its user's own key. It describes
 the levels & the level each user may choose, the data key & where it is kept, a user's own key, their recovery key & where each is
 kept, what an administrator allows of recovery keys, the format every encrypted file is written in, what each library & each space
 records, what an upload, a download & a copy do, --storage --encrypt & how a user's page converts what their library held before,
 backing up & restoring, what -v & -fp say, & what each level does not protect against, & from v5.1.0 how each name is sealed.
+From HRCloud3 v1.1.5 it says that a pass for an upload keeps a user's keys, as the sign in that gave it does.
 The Encryption Core is new in v5.1.0, from HRCloud3's copy of the Engine, which added it & changed the Storage & Authentication
 Cores with it, for each user's own key, the level each user chooses, --Recovery Keys-- & sealed names.
 HRCloud3 v1.1.1 changed the Encryption Core & the Storage Core again, so a file may be compressed as it is encrypted, as the format's
@@ -202,7 +203,9 @@ sealed with XChaCha20-Poly1305 under a key BLAKE2b derives from the page's secre
 in's identifier bound to the seal. The sign in keeps only the SHA-256 of the page's secret, so its record opens nothing, & a copy of
 the accounts folder opens no key. Each exchange wraps them again for the page's new key, & keeps them for the key before it for the
 grace that key is good for. A request a library answers reads the page's key again & opens them, & they are shredded once it is
-answered.
+answered. From HRCloud3 v1.1.5 each pass a sign in gives for an upload keeps them too, wrapped the same way for the pass's own secret,
+of which the sign in keeps only the SHA-256, so the upload the pass signs in is sealed with its user's key once its page's key is
+spent. They leave the sign in's record with the pass. See ABOUT_AUTHENTICATION.txt.
 
 A NEW PASSWORD WRAPS EVERY KEY AGAIN. A user who changes their own password has every key it opens wrapped under the new one, with a
 new salt, before the account takes it, & the wrap under the one before is kept as Previous. A change cut short at any moment leaves
