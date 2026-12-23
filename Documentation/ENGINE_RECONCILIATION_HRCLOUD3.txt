@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.5.
+v1.1.6.
 This plain text file records every difference between the HRProprietary Engine this application carries & the Engine as it is distributed, with the reason for each, so that each can be taken upstream or dropped deliberately.
 
 HARDWARE REQUIREMENTS ...
@@ -18,7 +18,7 @@ This application requires at least a Raspberry Pi Model B+ or greater.
 This application will run on just about any x86 or x64 computer.
 
 DEPENDENCY REQUIREMENTS ...
-This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.5 as canon distributes it, with the changes HRCloud3 v1.1.5 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
+This file describes the Engine the application carries, which is the HRProprietary Engine v5.1.5 as canon distributes it, with the changes HRCloud3 v1.1.6 makes, entered below. Run  php cloudCore.php -v  to see what this installation has.
 
 <3 Open-Source
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -39,15 +39,18 @@ A change is written so that it could be applied to the Engine as it stands. It n
 application, asks nothing of one that the contract does not already ask, & leaves the
 reference application behaving as it did.
 
-A versioned Engine file this application changes is stamped with the number of the canon it was
-taken at & ur, for un-reconciled, as v5.1.4ur, & is not stamped again until it changes, so
-pageCore.php, which v1.1.3 changed, is still v5.1.0ur. ERROR_DESCRIPTIONS.txt keeps its own canon
+A versioned Engine file this application changes is stamped with its own number, the one canon's copy
+of that file carries, & ur, for un-reconciled, as SOP-005 rule 6 says from 12/19/2026, so storageCore.php,
+which v1.1.6 changed, is v5.1.0ur, ABOUT_STORAGE.txt & test_storage-cli.php v5.0.0ur &
+ABOUT_AUTHENTICATION.txt v4.2.0ur. Until v1.1.6 a file was stamped with the
+number of the canon it was taken at, as v5.1.5ur, & one changed then keeps that stamp until it changes
+again, so pageCore.php, which v1.1.3 changed, is still v5.1.0ur. ERROR_DESCRIPTIONS.txt keeps its own canon
 number, v3.9.7ur, as it has since HRCloud3 first changed it, & ABOUT_ENGINE_CONTRACT.txt & ABOUT_COMPONENTS.txt keep theirs,
-v3.8.9ur & v3.8.8ur. A file this application adds, as appCore.php, takes the number too. A file it carries unchanged keeps
-canon's stamp. The HRProprietary conversation merges every application's copy into canon, & only
+v3.8.9ur & v3.8.8ur. A file this application adds, as appCore.php, keeps the number it was added at, v5.1.4ur. A file it
+carries unchanged keeps canon's stamp. The HRProprietary conversation merges every application's copy into canon, & only
 canon is stamped plainly.
 
-The baseline is canon v5.1.5, the HRProprietary repository's main at 5775f81, merged on 12/18/2026.
+The baseline is canon v5.1.5, the HRProprietary repository's main at 5775f81, merged on 12/18/2026, which v1.1.6 keeps.
 Its kernel & its Dependency, Pipeline, Gate, Storage & Encryption Cores are v5.1.0, its Engine & its
 Authentication Core v5.1.5, its Setup & Environment Cores v5.1.2, the Authentication Manager v5.1.1,
 the Email & Page Cores v5.0.0, & the Workflow & Event Cores v4.3.1. Until v1.1.5 the baseline was
@@ -63,7 +66,8 @@ canon's from v5.0.0.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What This Application Took From The Kit--
 
-HRCloud3 v1.1.5 took canon v5.1.5, unchanged, as v1.1.4 took canon v5.1.4, v1.1.1 canon v5.1.0 & v1.0.1 canon v5.0.1:
+HRCloud3 v1.1.5 took canon v5.1.5, unchanged, which v1.1.6 keeps, as v1.1.4 took canon v5.1.4, v1.1.1 canon v5.1.0 & v1.0.1
+canon v5.0.1:
   Resources/Kernel/                 The kernel.
   Resources/Engine/                 engine.php, engineConfig.php, config-template.php, depends.php, every Core,
                                     every Manager, Sandbox/ & UI/.
@@ -106,6 +110,10 @@ HRCloud3 v0.9.9 added UI/, its interfaces, & CREATING_INTERFACES.txt, which are 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Changes To The Engine--
 
+v1.1.6 keeps canon v5.1.5, & every change below, & has the App Core hand an app the file its user opened it with, & the Storage Core
+give each file a version, which a write over may name, & hold a file while one is written over it, & lose neither a file nor a record
+of a library's own on a network share, nor a file written over on a disk that has not kept what was sent, as entered first & second
+below.
 v1.1.5 takes canon v5.1.5, keeping every change below that canon has not taken, has a pass keep the keys its sign in keeps, as
 entered first below, counts each check of the password a signed in page gives again as canon counts its own from v5.1.5, under
 ADMINISTRATION, & logs a write over whose sanity check fails, under APPS.
@@ -118,6 +126,96 @@ its sign ins, & to read the newest warnings & errors back out of the log, entere
 end every sign in & to keep every page out of a frame of a page of another site, which are canon's from v5.1.1. v1.1.1 changed it
 to compress what a library keeps encrypted, where an administrator turns it on or offers it to each user, entered after that.
 Every other file of the Engine's is canon v5.1.5's byte for byte, but for HRCloud3's own lines in the two documents above.
+
+OPENING A FILE WITH AN APP, & WRITING OVER ONLY THE VERSION READ. NEW IN v1.1.6. Resources/Engine/Cores/appCore.php, v5.1.4ur, &
+Resources/Engine/Cores/storageCore.php, v5.1.0ur.
+  What. The App Core takes a second permission, open, which an app asks for to be handed the one file its user opened it with, & a
+  tenth key of a manifest, Opens, which lists the kinds of file the app opens: 1 to 16 extensions, each 1 to 16 lowest case letters &
+  digits, & each once, as new appOpensAreUsable() says. A manifest names Opens exactly where its Permissions name open, & is refused
+  whole otherwise, for a reason ERROR_DESCRIPTIONS.txt gives. readAppManifest() hands every manifest it takes back with Opens, as an
+  empty list where it names none, so a manifest written before is read as it was, & describeAppForPage() & -v carry it. New
+  openingApps() lists the apps that may be served & open files, by their names, titles & Opens alone, for a page that offers to open a
+  file. New requestedAppOpen() reads the file a request names for an app, from a form alone, as AppOpenLibrary, AppOpenFolder &
+  AppOpenName, each text, & hands it back by its library, its folder, its name & its kind, only where the app asks to open files & the
+  kind is one its Opens names. New openedNameIsUsable() checks a name whole, as the Storage Core checks one. The App Core reads nothing
+  from a library for it: the page reads the file through the Storage Core, as its user.
+  The Storage Core gives each file a version, through new storageFileVersion() & storagePathVersion(): the first 32 hexadecimal
+  digits of a SHA-256. For a file of up to 1 MiB it is of its size & of all it holds as it is kept, so it is another as soon as
+  anything in it is, & the same whatever inode & time the disk gives it. A longer file is not read whole for it, so it is of the
+  device, the inode, the time it was last written, the size & the first 4 KiB. A rename keeps a file's version, & what a space
+  encrypts begins with what was made at random for that write, so there every write is another. sendStorageFile() sends it with
+  every file, as Storage-Version, & writeStorageFile() with every file written, new or over another, for which storeUploadedFileAt()
+  & storeUploadedFiles() hand back the version of what they kept after what they handed back before. A write over may name the
+  version it expects to replace, in a new field, StorageWriteExpect, which storageInput() reads as a new kind, version, &
+  answerStorageAction() hands writeStorageFileOver() as its upload's Expect. One it cannot use, or one sent for a new file, is
+  refused, action-invalid, & never written as if it named none.
+  New lockStorageFile() takes the lock every write over one file takes: an exclusive one on a file of its own in Libraries, named
+  for a SHA-256 of the file's path, opened to be written, tried 100 times 20 ms apart, & taken again where its name no longer names
+  it. New holdStorageFile() reads the file's version once the lock is held, & closes it again, & new releaseStorageFile() takes the
+  lock file away as it lets go. writeStorageFileOver() holds it while it compares the version expected with the file's & puts what
+  was written in its place, so two writes that expect one version never both find it, unless the first wrote what was there already,
+  & is answered changed where the file is another version now, & busy where the lock could not be had. A hold whose sanity check
+  fails, & a lock that cannot be made, are each a warning ERROR_DESCRIPTIONS.txt documents, & are answered unavailable. No
+  function's arguments changed. writeStorageFileOver() hands back a third value, the version it put in place, after the two it
+  handed back before, so a caller that reads two reads what it always did. The application pins the Storage Core at v5.1.0ur, its
+  own number in canon, & the App Core at v5.1.4ur, which it added.
+  Why. Justin chose v1.1.6's work after v1.1.5, & froze it on 12/21/2026: a file opened with an app from the Files page, a picture
+  viewer & a music player, & Notes writing over only what it read. A file is handed to an app by a form, never by the address, so the
+  name of a user's file never reaches a server's log or a browser's history. The app is told only its name & its kind, because the page
+  reads it, from the library & folder it was handed, & never from anything the app sends. Until v1.1.6 a note open in two places kept
+  what was saved last, & what the other had saved was lost without a word. A version the page read & names with its write lets the
+  server refuse what would lose a change, & the hold makes the compare & the rename one step.
+  The reference application. HRConvert2 pins no App Core, so it never loads it. Its pages send no write action, so no write of its is
+  held or refused. A file the Storage Core sends carries Storage-Version, which a page that does not read it never sees.
+  How to take it. Copy the App Core's four new functions, & the changes to appPermissions(), readAppManifest(), describeAppForPage()
+  & appReportSections(), with ABOUT_APPS.txt's --Opening A File--. Take test_apps-cli.php's Part 12 with them. The Storage Core's
+  half is taken with the entry below, in one piece.
+
+A WRITE OVER A FILE, & A RECORD REPLACED, ON A NETWORK SHARE. NEW IN v1.1.6. Resources/Engine/Cores/storageCore.php, v5.1.0ur.
+  What. New replaceStoredFile() puts what a write over wrote in place of the file. It asks the disk first, with nothing of a user's
+  at stake, by renaming what was written over an empty file it holds open in the space's incoming folder. A disk that does that puts
+  it in place of the user's file the same way, in one step, as before. Where the disk will not, or cannot be asked, new
+  replaceStoredFileAside() sets the user's file aside first, as encryptStoredFile() does: in a folder of its own in the incoming
+  folder, under the space's lock, & only once what was written & recordEncryptingOrigin()'s record are on the disk.
+  returnStoredFile() & recoverEncryptingFolders(), unchanged, put back what a stopped write left. Each returns what was wrong & a
+  sanity check. New storageHandleIsNamed() says whether a name names the very file a handle is open on, which storagePathVersion(),
+  lockStorageFile(), releaseStorageFile() & openStorageFileToReplace() ask. What is written is given its time by this server's clock,
+  because a share keeps its own, & a long file's version holds the time.
+  For the moment a file is set aside nothing has its name, & a write over that looked for it then was answered missing, so its page made
+  another file. New openStorageFileToReplace() finds & opens the file a write over is to replace, & looks for one nothing has the name
+  of once more with the space's lock held, which new waitForStorageSpace() takes as replaceStoredFileAside() waits for it. The write
+  then holds the file before it judges what has the name, & holds it once more where whatever seals the space had it aside.
+  New storageFileIsOnDisk() hands what a write over was sent to the disk with fsync(), & holds its size to what the page sent, or, where
+  it was sealed, to its header, which names that. writeStorageFileOver() asks it once what was sent is whole in the incoming folder, &
+  before the file is held or the disk is asked anything, so it holds for both ways a file is replaced, on every disk & at every level.
+  Where the disk does not say that it holds all of it the write is answered upload-failed, with a warning of its own, & the file is as
+  it was.
+  writeStorageRecord() tries its rename again, up to 100 times 20 ms apart, until the record has the name. trashStorageItem() writes
+  who added what it trashes through writeStorageRecord(), in place of two lines of its own that did the same without trying again.
+  Why. NCR-0041, which held v1.1.6's first final, & what looking for the same thing elsewhere found. On an SMB share, as Linux
+  mounts one, a rename over a file that anything has open is refused, & the share then takes that file away as it is closed, though
+  it reads as it was until then. So a write over lost both the file & what was written where something had the file open, as a
+  download of it has, from v1.1.4 on, & v1.1.6's first final held it open itself, to lock it. On NFS no handle opened only to be
+  read is given an exclusive lock, so there that lock was never had. A record of a library's own was lost the same way where
+  something read it as it was replaced: which keys the library's files need, the level a user chose, how far a conversion got, & who
+  added what was trashed. Justin had the record's fix put in as he froze v1.1.6, on 12/22/2026.
+  NCR-0064, which held v1.1.6's second final, is what storageFileIsOnDisk() is for. A write over, from v1.1.4 on, was renamed over the
+  file with nothing asked of the disk. XFS keeps the rename before the text it names, so a power cut within about half a minute left the
+  file at 0 bytes, with the old text gone. An NFS server with no room left for the account kept the part it had room for, & said so only
+  as the file was closed, which PHP passes over, so the write was answered written. ext4 writes the text out before such a rename by
+  itself, which is why nothing here had met it.
+  The reference application. HRConvert2's pages send no write action, so it writes over no file of a library. Its libraries' records
+  are replaced by writeStorageRecord(), which does what it did on every disk that does the rename the first time. Where one never
+  does, it answers FALSE after about two seconds, where it answered at once.
+  How to take it. Copy the eleven functions new in v1.1.6, storageFileVersion(), storageHandleIsNamed(), storagePathVersion(),
+  lockStorageFile(), holdStorageFile(), releaseStorageFile(), openStorageFileToReplace(), waitForStorageSpace(),
+  storageFileIsOnDisk(), replaceStoredFileAside() & replaceStoredFile(), & the changes to
+  writeStorageRecord(), trashStorageItem(), storeUploadedFileAt(), storeUploadedFiles(), writeStorageFileOver(), writeStorageFile(),
+  sendStorageFile(), storageInput() & answerStorageAction(), with the three warnings & ABOUT_STORAGE.txt's lines on a share. Take
+  test_storage-cli.php's Part 19 with them, which holds the versions, each kind of share, a disk that does not keep what it is handed &
+  each moment a write can be stopped, on stand-ins, & needs no network. It was seen on real ones as well: NFS 4.2 & 3 & SMB 3.1.1,
+  from Linux 6.8's NFS server & Samba 4.19.5, an XFS disk cut off a moment after a save, & an NFS share that holds the account to a
+  quota. An upload & a copy are still kept without the disk being asked, as canon's are. That is NCR-0065, for a later version.
 
 A PASS KEEPS THE KEYS ITS SIGN IN KEEPS. NEW IN v1.1.5. Resources/Engine/Cores/authenticationCore.php, v5.1.5ur.
   What. Canon v5.1.5 gives a page a pass for each upload, which signs the upload in however long it takes, once the key the page
@@ -1014,6 +1112,23 @@ DOCUMENTS & TESTS.
   DEVELOPMENT_NOTES.txt, ENGINE_CHANGELOG.txt & config-template.php are canon v5.1.5's byte for byte. The contract maps canon's
   new --Sign In Upload Pass Window-- as SignInUploadPassWindow.
 
+  In v1.1.6, ABOUT_APPS.txt, v5.1.4ur, describes the open permission, Opens, the open message & the version a read & a write carry,
+  under --Opening A File--, & HRCloud3's Images & Music, what a version is made of, & what a write over does on a network share.
+  ABOUT_STORAGE.txt, v5.0.0ur, its own number in canon, names StorageWriteExpect, changed, busy & Storage-Version, & says what a
+  library on a share is held to. ABOUT_AUTHENTICATION.txt, v4.2.0ur, its own number in canon, says a page being left begins no trade.
+  ERROR_DESCRIPTIONS.txt, v3.9.7ur, gives the manifest's reasons for Opens, gains the hold's warning & the lock's, & says of error 53006
+  & three warnings about a file set aside that a write over sets one aside too. test_storage-cli.php, v5.0.0ur, its own number in canon,
+  has a Part 19, for versions & shares. test_userkeys-cli.php, v5.1.0ur, its own number in canon, holds in its Part 15 that a pass signs nothing in
+  once its account is disabled or given a new password, REL-HRCloud3-v1.1.5 finding 2, & that a request held as one sign in opens no
+  keys with another's pass, the Inspector's I115-06. test_apps-cli.php, v5.1.4ur, holds the open permission in a Part 12.
+  New Build/Shares/share-cli.php, HRCloud3's own beside its browser check, runs HRCloud3 itself with every library on a folder it is
+  handed, as a network share is, & Build/Tests/README.txt says how.
+  ABOUT_ENCRYPTION.txt, v5.1.0ur, its own number in canon, says under --Levels-- that every name in a library above none is sealed,
+  from v5.1.0, as its contents are, & what the disk still shows, where it said a file's name is never encrypted. NCR-0038. Canon &
+  HRConvert2 are given the same words, so the copies stay alike. It also says, under --What It Does Not Protect--, that whoever can
+  write a library's disk, as whoever runs a share can, can put a file there that is not encrypted, which is read as it is, & take away
+  the record of a level a user chose. Both are so in canon too.
+
 STILL TO PROPOSE. Each is entered here in the build that makes it.
   A file shared by a link, or with one other user. The header's domain is kept for it.
   Compressing what a space already holds, where nothing else writes it again.
@@ -1030,7 +1145,8 @@ STILL TO PROPOSE. Each is entered here in the build that makes it.
   The page's half of apps. HRC3-Apps.js answers what an app asks, as ABOUT_APPS.txt describes the messages, & is the client of the
   App Core & the Storage Core as HRC3-SignIn.js is of the Authentication Core. It holds no string a user reads, & takes its endpoint
   from the page, so it could be the Engine's beside the sign in half, as --What The Engine Assumes About An Application-- proposes
-  for that half, & every interface would answer an app the same way.
+  for that half, & every interface would answer an app the same way. From v1.1.6 it hands an app the file it was opened with, & the
+  version each read & write carries.
   Installing an app from an archive, which an administrator enables, as the planning record has it, & permissions beyond an app's
   own folder.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1092,6 +1208,10 @@ From v1.1.5 HRC3-SignIn.js sends each trade with a number of its own, & asks aga
 answer came, & sends every upload with a pass it takes for it, as canon v5.1.5 describes & HRConvert2 v4.4.7's
 HRC2-SignIn.js does. A request that carries a file is an upload, whatever sends it, so an app's write takes a pass too.
 Proposal 1's script should do the same.
+From v1.1.6 HRC3-SignIn.js begins no trade once its page is being left, however it is left, until its key has one interval
+left to live. A browser shows the page that comes next only what window.name held before the leaving began, so a trade the
+old page made after that spent the key the next page took up, & ended the sign in. NCR-0045. Until then only a form's
+leaving was held, & for ten seconds. Proposal 1's script should do the same.
 
 AN APPLICATION THAT DRAWS PAGES MAY SERVE NO LOCATION. Met in v0.9.9.
 The warning on every page is fixed in engine.php, above. Two quieter assumptions remain, in files left plain.

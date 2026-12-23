@@ -1,0 +1,538 @@
+{
+ "Product": "HRCloud3",
+ "Release": "v1.1.6",
+ "Base": "The HRCloud3 v1.1.6 tree.",
+ "Note": "The faults v1.1.6 was calibrated with, planted by plant.py beside this file, in what v1.1.6 changes. F116-01 & F116-02 are the Inspector's I115-02 & I115-06 for REL-HRCloud3-v1.1.5, its finding 2 & what it left for the HRCloud3 chat to weigh, where test_userkeys-cli.php's Part 15 must catch them. F116-03 to F116-06 are planted in the App Core's open permission, where test_apps-cli.php's Part 12 must catch them. F116-07 to F116-12 & F116-23 to F116-33 are in the Storage Core's versions, & in how it writes over a file, where test_hrcloud3-cli.php must, or test_storage-cli.php's Part 19, which stands in for a network share: F116-23 to F116-25 are NCR-0041, on NFS & on SMB, & F116-31 is the Inspector's I116-06. F116-42 is in how a library's own records are replaced on one, & F116-43 to F116-45 in how a write over finds a file that is set aside for a moment. F116-46 to F116-50 are NCR-0064: what was sent is not handed to the disk, or what the disk says or shows of it is passed over. F116-13 & F116-14 are in what the Files page & the app page are handed. F116-09 is F114-16 again, whose text v1.1.6 changed. F116-15 is F116-07's fault for the upgrade test, which needs HRC3_OLD_TREE to name the v1.1.5 tree. F116-16 to F116-20 & F116-34 to F116-41 are in the page's half & in Notes, where the browser check must catch them in mode none: F116-34 to F116-36 are the three cases of HOLD-0007's ground 3, F116-38 is NCR-0045, & F116-40 the Inspector's I116-05. F116-21 is NCR-0039, HRAI's find as v1.1.0 to v1.1.5 had it, & F116-22 the fix NCR-0039 warns against, where test_hrcloud3-cli.php must catch each. C116-01 to C116-03 are controls, which must survive. The sanity checks of the hold & of the replacement have no fault here: they fail only where those functions' own bookkeeping is wrong, which no request can reach.",
+ "Faults": [
+  {
+   "Id": "F116-01",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "  else list ($signInIsLive, $AccountRecord, $AccountName) = signInIsLive($signInRecord, $SignInId);",
+   "Replace": "  else list ($signInIsLive, $AccountRecord, $AccountName) = array(TRUE, readAuthenticationRecord(authenticationRecordPath('Users', (string)($signInRecord['Account'] ?? '')))[1], (string)($signInRecord['Account'] ?? ''));",
+   "Tool": "userkeys",
+   "Fails": "a pass whose account was disabled since it was given signs nothing in, & leaves no keys, though its sign in's record held it, & is spent",
+   "Expect": "kill",
+   "Why": "spendUploadPass() takes every sign in a pass names for live, so a pass outlives its account's disabling & a new password. The Inspector's I115-02."
+  },
+  {
+   "Id": "F116-02",
+   "File": "Resources/Engine/Cores/authenticationCore.php",
+   "Find": "    if ($passIsUsable && hash_equals((string)$SignedInAccount['SignIn'], substr($presentedPass, 0, 32))) {",
+   "Replace": "    if ($passIsUsable) {",
+   "Tool": "userkeys",
+   "Fails": "a request held as one sign in that presents the pass of another opens none of its keys, & is answered signed-out, with no warning, where the pass's own sign in opens them",
+   "Expect": "kill",
+   "Why": "signedInUserKeys() never checks that the pass a request presents is its own sign in's, so one sign in opens another's keys. The Inspector's I115-06."
+  },
+  {
+   "Id": "F116-03",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "  else if ($opensIsAsked !== $opensIsNamed or ($opensIsNamed && !appOpensAreUsable($manifestValue['Opens']))) $ManifestProblem",
+   "Replace": "  else if ($opensIsNamed && !appOpensAreUsable($manifestValue['Opens'])) $ManifestProblem",
+   "Tool": "apps",
+   "Fails": "a manifest like OpensAlone's says nothing, & says its manifest's Opens is not 1 to 16 kinds of file, each once, beside the open permission",
+   "Expect": "kill",
+   "Why": "readAppManifest() takes Opens without the open permission, & the permission without Opens, so a manifest says it opens files it may not be handed."
+  },
+  {
+   "Id": "F116-04",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "  // / All three are sent, each as text, or none is used, so a field sent as anything else never falls back to the top of a library.\n",
+   "Replace": "  // / All three are sent, each as text, or none is used, so a field sent as anything else never falls back to the top of a library.\n  $_POST += $_GET;\n",
+   "Tool": "apps",
+   "Fails": "a file the address names is never opened, so a file's name never reaches a log or a browser's history",
+   "Expect": "kill",
+   "Why": "requestedAppOpen() reads what the address names as well as the form, so the name of a user's file can reach a server's log & a browser's history."
+  },
+  {
+   "Id": "F116-05",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": " && in_array($fileKind, (array)($appDescription['Opens'] ?? array()), TRUE))\n    list ($FileIsNamed",
+   "Replace": ")\n    list ($FileIsNamed",
+   "Tool": "apps",
+   "Fails": "& only where its kind is one the app opens",
+   "Expect": "kill",
+   "Why": "requestedAppOpen() hands an app a file of any kind, & not only one its manifest's Opens names."
+  },
+  {
+   "Id": "F116-06",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "  foreach (usableApps() as $appDescription) if (in_array('open', (array)$appDescription['Permissions'], TRUE) && count((array)$appDescription['Opens']) > 0)",
+   "Replace": "  foreach (usableApps() as $appDescription) if (TRUE)",
+   "Tool": "apps",
+   "Fails": "the Files page is told of each app that may be served & opens files, in the order the contract names them, by its name, its title & what it opens alone",
+   "Expect": "kill",
+   "Why": "openingApps() lists every app that may be served, so the Files page offers to open a file with an app that never asked to open one."
+  },
+  {
+   "Id": "F116-07",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  else if ($HoldFinding === '' && (string)$expectedVersion !== '' && !hash_equals($HeldVersion, (string)$expectedVersion)) $HoldFinding = 'changed';\n",
+   "Replace": "",
+   "Tool": "hrcloud3",
+   "Fails": "one that names a version written over since is refused, changed, with no version, & what was written since is kept",
+   "Expect": "kill",
+   "Why": "holdStorageFile() never compares the version a write expects with the file's, so a note changed somewhere else is written over unseen."
+  },
+  {
+   "Id": "F116-08",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if (is_resource($LockHandle) && flock($LockHandle, LOCK_EX | LOCK_NB)) {",
+   "Replace": "    if (is_resource($LockHandle)) {",
+   "Tool": "hrcloud3",
+   "Fails": "a write over a file another write holds waits for it about two seconds, & is answered busy, whether it names a version or not, & changes nothing",
+   "Expect": "kill",
+   "Why": "lockStorageFile() takes no lock, so two writes that expect the same version can both find it, & the second writes over the first unseen."
+  },
+  {
+   "Id": "F116-09",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    $fileWasPlaced = (@rename($askedPath, $itemPath) or",
+   "Replace": "    $fileWasPlaced = (placeStorageItem($askedPath, (string)$folderPath, (string)$itemDisk) or",
+   "Tool": "hrcloud3",
+   "Fails": "over writes over the file that has the name, whole, & leaves one file by that name",
+   "Expect": "kill",
+   "Why": "A write over a file is put in place as an upload is, which never replaces what is there, so nothing an app keeps can be changed. F114-16, whose text v1.1.6 changed."
+  },
+  {
+   "Id": "F116-10",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    header('Storage-Version: '.storageFileVersion($fileHandle, $handleStatus));",
+   "Replace": "    // / No version is sent.",
+   "Tool": "hrcloud3",
+   "Fails": "a file read is answered with its version, which is the same however often it is read",
+   "Expect": "kill",
+   "Why": "sendStorageFile() sends no version, so a page cannot name the version it read when it writes over a file."
+  },
+  {
+   "Id": "F116-11",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      else if ($expectIsSent && (!$expectIsUsable or $writeMode !== 'over')) $StorageReply = array('Outcome' => 'action-invalid');\n",
+   "Replace": "",
+   "Tool": "hrcloud3",
+   "Fails": "a version that cannot be one, or one named for a new file, is refused, action-invalid, & is never written as if none were named",
+   "Expect": "kill",
+   "Why": "answerStorageAction() drops a version it cannot use & writes over the file as if none were named, so a page's mistake loses what was written since."
+  },
+  {
+   "Id": "F116-12",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if (!$fileIsShort) $versionText = ",
+   "Replace": "    $versionText = ",
+   "Tool": "storage",
+   "Fails": "the version of a file of up to 1 MiB is what it holds, to its last byte, wherever it is & whenever it was written, & reading it leaves the handle where it was",
+   "Expect": "kill",
+   "Why": "The version of every file holds its inode & its time, so where a disk gives a file another of either as it is read again, a page is answered changed of what it wrote itself."
+  },
+  {
+   "Id": "F116-13",
+   "File": "cloudCore.php",
+   "Find": "if ($appCoreIsLoaded && $pageName === 'files') $PageData['Openers'] = openingApps();",
+   "Replace": "if ($appCoreIsLoaded && $pageName === 'files') $PageData['Openers'] = usableApps();",
+   "Tool": "hrcloud3",
+   "Fails": "the Files page is told of each app that opens files, by its name, its title & the kinds it opens, & of nothing else of it",
+   "Expect": "kill",
+   "Why": "The Files page is handed every app that may be served, with everything a page is told of one, where it needs only those that open files."
+  },
+  {
+   "Id": "F116-14",
+   "File": "UI/Default/appGui.php",
+   "Find": "<?php echo htmlspecialchars($appOpened['Name'], ENT_QUOTES, 'UTF-8'); ?></p>",
+   "Replace": "<?php echo $appOpened['Name']; ?></p>",
+   "Tool": "hrcloud3",
+   "Fails": "the app page frames Images below a bar that names the file it was opened with, as text, & goes back to its folder in the Files page",
+   "Expect": "kill",
+   "Why": "The app page's bar prints the name of the file it was opened with as markup, so a file's name can draw on the page."
+  },
+  {
+   "Id": "F116-15",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  else if ($HoldFinding === '' && (string)$expectedVersion !== '' && !hash_equals($HeldVersion, (string)$expectedVersion)) $HoldFinding = 'changed';\n",
+   "Replace": "",
+   "Tool": "upgrade",
+   "Fails": "a write that names the version her note was before is refused, changed, & what was written since is kept",
+   "Expect": "kill",
+   "Why": "F116-07's fault, which the upgrade test must catch on a note kept under v1.1.5, at the user level."
+  },
+  {
+   "Id": "F116-16",
+   "File": "UI/Default/Resources/JS/HRC3-Files.js",
+   "Find": "    else if (apps.length > 0) {",
+   "Replace": "    else if (apps.length > 0 && entry.Kind === 'folder') {",
+   "Tool": "browser:none",
+   "Fails": "a picture's name says it opens it with Images, a sound's with Music, & a text file's says nothing, because it downloads",
+   "Expect": "kill",
+   "Why": "A file's name downloads it, as before v1.1.6, where an app opens its kind."
+  },
+  {
+   "Id": "F116-17",
+   "File": "UI/Default/Resources/JS/HRC3-Apps.js",
+   "Find": "    if (message.Op === 'open') { this.openFile(identifier); return; }",
+   "Replace": "    if (message.Op === 'open') { if (this.opened && typeof message.Name === 'string') this.opened = Object.assign({}, this.opened, { Name: message.Name }); this.openFile(identifier); return; }",
+   "Tool": "browser:none",
+   "Fails": "hello names the file Images was opened with, open reads it & only it, whatever the app names, & an app that did not ask for storage reads nothing else",
+   "Expect": "kill",
+   "Why": "The page opens whatever file an app names, so an app that may open files reads any file of its user's beside the one they chose."
+  },
+  {
+   "Id": "F116-18",
+   "File": "UI/Default/Resources/JS/HRC3-Apps.js",
+   "Find": "      (message.Op === 'write' && message.Version !== undefined) ? [['StorageWriteExpect', message.Version]] : []), written.file,",
+   "Replace": "      []), written.file,",
+   "Tool": "browser:none",
+   "Fails": "what is typed after is not written over it, & Notes asks which to keep",
+   "Expect": "kill",
+   "Why": "The page sends a write without the version its app named, so a note changed somewhere else is written over unseen."
+  },
+  {
+   "Id": "F116-19",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "        note.version = (reply.Outcome === 'read') ? self.versionOf(reply) : '';\n        self.conflict = null;",
+   "Replace": "        self.conflict = null;",
+   "Tool": "browser:none",
+   "Fails": "Keep mine writes what was typed over what was written somewhere else",
+   "Expect": "kill",
+   "Why": "Keep mine writes with the version Notes read first, which is refused, changed, so what its user chose to keep is never kept."
+  },
+  {
+   "Id": "F116-20",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "      return self.keepCopy(note, mine).then(function (copy) {",
+   "Replace": "      return Promise.resolve({ title: note.title + ' (' + self.words.mine + ')' }).then(function (copy) {",
+   "Tool": "browser:none",
+   "Fails": "Show theirs shows what was written somewhere else, & keeps what was typed as a new note, Plans (mine)",
+   "Expect": "kill",
+   "Why": "Show theirs shows what was written somewhere else without keeping what was typed first, so what its user typed is lost."
+  },
+  {
+   "Id": "F116-21",
+   "File": "cloudCore.php",
+   "Find": "      $queryText = (string)preg_replace('/^[\\s\"\\'\\x{201C}\\x{201D}\\x{2018}\\x{2019}]+|[\\s\"\\'\\x{201C}\\x{201D}\\x{2018}\\x{2019}]+$/u', '', $queryText);",
+   "Replace": "      $queryText = trim($queryText, \" \\\"'\\x{201C}\\x{201D}\\x{2018}\\x{2019}\");",
+   "Tool": "hrcloud3",
+   "Fails": "HRAI finds a name that begins or ends with a digit or a letter as it is asked for, & nothing it was not asked for",
+   "Expect": "kill",
+   "Why": "HRAI takes the ends of what it is asked to find with trim() & \\x{201C} in a double quoted string, as v1.1.0 to v1.1.5 did, so it takes digits & letters from them. NCR-0039."
+  },
+  {
+   "Id": "F116-22",
+   "File": "cloudCore.php",
+   "Find": "      $queryText = (string)preg_replace('/^[\\s\"\\'\\x{201C}\\x{201D}\\x{2018}\\x{2019}]+|[\\s\"\\'\\x{201C}\\x{201D}\\x{2018}\\x{2019}]+$/u', '', $queryText);",
+   "Replace": "      $queryText = trim($queryText, \" \\\"'\\u{201C}\\u{201D}\\u{2018}\\u{2019}\");",
+   "Tool": "hrcloud3",
+   "Fails": "& a name that ends in an accented letter, & one asked for in quotes, straight or curly",
+   "Expect": "kill",
+   "Why": "HRAI takes the ends of what it is asked to find with trim() & the curly quotes written as \\u{201C}, which trim() reads a byte at a time, so it cuts into a name that ends in an accented letter. The fix NCR-0039 warns against."
+  },
+  {
+   "Id": "F116-23",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if (!is_resource($LockHandle) && !is_link($lockPath)) redeclare($LockHandle, @fopen($lockPath, 'c'));",
+   "Replace": "    if (!is_resource($LockHandle) && !is_link($lockPath) && @touch($lockPath)) redeclare($LockHandle, @fopen($lockPath, 'rb'));",
+   "Tool": "storage",
+   "Fails": "where no file opened only to be read is given an exclusive lock, as on NFS, a write over is written, so is one that names the version that wrote, & one that names an older is changed",
+   "Expect": "kill",
+   "Why": "The lock is asked of a handle opened only to be read, which NFS never gives an exclusive one, so where it is on NFS every write over is answered busy. NCR-0041, on NFS."
+  },
+  {
+   "Id": "F116-24",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "$lockPath = $librariesFolder.DIRECTORY_SEPARATOR.hash('sha256', (string)$filePath).'.lock';",
+   "Replace": "$lockPath = (string)$filePath;",
+   "Tool": "storage",
+   "Fails": "& each takes its lock on a file of its own in Libraries, on this server's disk, named for the path of the file it replaces, which is gone once the write is",
+   "Expect": "kill",
+   "Why": "The lock is taken on the user's own file, so the write holds it open itself as another takes its place, & a share has to give the lock. NCR-0041."
+  },
+  {
+   "Id": "F116-25",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    $diskReplaces = @rename((string)$incomingPath, $askedPath);\n    fclose($askedHandle);\n",
+   "Replace": "    fclose($askedHandle);\n    $diskReplaces = @rename((string)$incomingPath, $askedPath);\n",
+   "Tool": "storage",
+   "Fails": "& nothing is ever renamed over the user's file there, but only over an empty one of the write's own, which is how the disk is asked",
+   "Expect": "kill",
+   "Why": "The disk is asked with nothing open, so an SMB share says yes, & what was written is renamed over the user's file, which loses both where anything has it open. NCR-0041, on SMB."
+  },
+  {
+   "Id": "F116-26",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if ($copyIsOnDisk && recordEncryptingOrigin($storageSpace, $workFolder, $folderPath, $itemDisk, FALSE)) $fileWasSetAside",
+   "Replace": "    if ($copyIsOnDisk) $fileWasSetAside",
+   "Tool": "storage",
+   "Fails": "a write stopped the moment it set the file aside has the file put back by the next sweep, & one stopped once what was written had the name keeps what was written, so neither is ever lost",
+   "Expect": "kill",
+   "Why": "The user's file is set aside with nothing that says where it goes back to, so a write that is stopped then leaves it where only an administrator finds it."
+  },
+  {
+   "Id": "F116-27",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      if ($fileWasSetAside) $returnedPath = returnStoredFile($storageSpace, $heldPath, $folderPath, $itemDisk, FALSE);\n",
+   "Replace": "",
+   "Tool": "storage",
+   "Fails": "where something takes the name in the moment nothing has it, the write is answered upload-failed, & the file as it was is put back beside what took its name",
+   "Expect": "kill",
+   "Why": "A write that fails once the user's file is set aside does not put it back, so it is gone from its folder until a sweep."
+  },
+  {
+   "Id": "F116-28",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if ($fileWasSetAside && (string)$heldVersion !== '' && !hash_equals((string)$heldVersion, $asideVersion)) $ReplaceFinding = 'changed';\n    else if (",
+   "Replace": "    if (",
+   "Tool": "storage",
+   "Fails": "& where the disk will not take what was written the file is never set aside, & where what is set aside is not the version the write named it goes back & the write is answered changed",
+   "Expect": "kill",
+   "Why": "What was set aside is let go whatever it is, so a file another program put there in the moment before is lost, though the write named the version it meant to replace."
+  },
+  {
+   "Id": "F116-29",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "$incomingPath, ($expectedVersion !== '') ? $heldVersion : '');",
+   "Replace": "$incomingPath, $heldVersion);",
+   "Tool": "storage",
+   "Fails": "& one that names no version replaces whichever file has the name by then, as on any other disk, & is upload-failed where a folder has it, which goes back",
+   "Expect": "kill",
+   "Why": "A write that names no version is answered changed on an SMB share, where another program wrote the file just before, though it asked for no version."
+  },
+  {
+   "Id": "F116-30",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      if ($fileWasWritten) @touch($incomingPath, time());\n",
+   "Replace": "",
+   "Tool": "storage",
+   "Fails": "a file written on a share whose clock is not this server's reads back at the version its write was answered with, so a page that goes on writing it is never told somebody changed it",
+   "Expect": "kill",
+   "Why": "A long file is given its time by the share's clock once it is in place, so it is another version than its write was answered with."
+  },
+  {
+   "Id": "F116-31",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  while ($lockPath !== '' && !$lockIsHeld && $lockTries < 100) {",
+   "Replace": "  while ($lockPath !== '' && !$lockIsHeld && $lockTries < 1) {",
+   "Tool": "hrcloud3",
+   "Fails": "a write over a file another write holds waits for it about two seconds, & is answered busy, whether it names a version or not, & changes nothing",
+   "Expect": "kill",
+   "Why": "A write over does not wait for one under way, but is answered busy at once. The Inspector's I116-06."
+  },
+  {
+   "Id": "F116-32",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "storageHandleIsNamed($heldHandle, $lockPath)) @unlink($lockPath);",
+   "Replace": "storageHandleIsNamed($heldHandle, $lockPath)) $FileWasReleased = TRUE;",
+   "Tool": "storage",
+   "Fails": "& each takes its lock on a file of its own in Libraries, on this server's disk, named for the path of the file it replaces, which is gone once the write is",
+   "Expect": "kill",
+   "Why": "A write leaves its lock file behind, so Libraries comes to hold one for every file that was ever written over."
+  },
+  {
+   "Id": "F116-33",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "list ($WriteOutcome, $writtenVersion) = array('written', (string)reset($storedVersions));",
+   "Replace": "$WriteOutcome = 'written';",
+   "Tool": "hrcloud3",
+   "Fails": "a file made new is answered with the version it is, which a read then answers, so a write over it that names that version is refused, changed, once another page wrote it, & a name taken answers none",
+   "Expect": "kill",
+   "Why": "A file made new is answered with no version, so a page has none to name in its first write over it."
+  },
+  {
+   "Id": "F116-34",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "      return (note.version ? self.ask({ Op: 'write', Name: note.name, Text: text, Version: note.version }) : Promise.resolve({ Outcome: 'missing' })).then(function (reply) {\n        return (reply.Outcome === 'missing') ? self.ask({ Op: 'create', Name: note.name, Text: text }) : reply;\n",
+   "Replace": "      return self.ask(note.named ? { Op: 'write', Name: note.name, Text: text, Version: note.version } : { Op: 'write', Name: note.name, Text: text }).then(function (reply) {\n        note.named = true;\n        return (reply.Outcome === 'missing') ? self.ask({ Op: 'create', Name: note.name, Text: text }) : reply;\n",
+   "Tool": "browser:none",
+   "Fails": "what is typed in it here is not written over that, & Notes asks which to keep",
+   "Expect": "kill",
+   "Why": "The first save of a note names no version, so a note made here & changed somewhere else before it is written over unseen. HOLD-0007, ground 3."
+  },
+  {
+   "Id": "F116-35",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "      return (note.version ? self.ask({ Op: 'write', Name: note.name, Text: text, Version: note.version }) : Promise.resolve({ Outcome: 'missing' })).then(function (reply) {\n        return (reply.Outcome === 'missing') ? self.ask({ Op: 'create', Name: note.name, Text: text }) : reply;\n",
+   "Replace": "      return self.ask(note.remade ? { Op: 'write', Name: note.name, Text: text } : { Op: 'write', Name: note.name, Text: text, Version: note.version }).then(function (reply) {\n        if (reply.Outcome === 'missing') note.remade = true;\n        return (reply.Outcome === 'missing') ? self.ask({ Op: 'create', Name: note.name, Text: text }) : reply;\n",
+   "Tool": "browser:none",
+   "Fails": "what is typed after is not written over that either, & Notes asks which to keep",
+   "Expect": "kill",
+   "Why": "A note kept again as a new file, because it was deleted somewhere else, is written over with no version from then, so what somewhere else writes in it is lost unseen. HOLD-0007, ground 3."
+  },
+  {
+   "Id": "F116-36",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "    this.settle(true);\n    return this.then(function () {\n      return self.keepCopy(",
+   "Replace": "    return this.then(function () {\n      return self.keepCopy(",
+   "Tool": "browser:none",
+   "Fails": "what is typed after Show theirs is pressed is in the new note, or was never taken, & what was written somewhere else is as it was",
+   "Expect": "kill",
+   "Why": "The box goes on taking what is typed while the server is asked for theirs, which then takes its place, so what was typed is in neither note. HOLD-0007, ground 3."
+  },
+  {
+   "Id": "F116-37",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "      self.settle(true);\n      return attempt();\n",
+   "Replace": "      return attempt();\n",
+   "Tool": "browser:none",
+   "Fails": "what is typed in a note while the next is being made is kept in it, or was never taken, & the new note is ready to be named",
+   "Expect": "kill",
+   "Why": "The box goes on taking what is typed while the server makes a new note, which then takes its place, so what was typed is lost."
+  },
+  {
+   "Id": "F116-38",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    window.addEventListener('beforeunload', function () { self.leave(); });\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "a page left by a reload, whose next page is slow to come, comes back signed in, though the old page would trade meanwhile",
+   "Expect": "kill",
+   "Why": "A page that is reloaded, or left by an address, goes on trading its key until the next page arrives, which then trades one that was spent, & the sign in ends. NCR-0045."
+  },
+  {
+   "Id": "F116-39",
+   "File": "UI/Default/Resources/JS/HRC3-SignIn.js",
+   "Find": "    if (this.leaving && Date.now() >= this.heldUntil()) this.leaving = false;\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "a page the browser said was being left, & which was not, holds its trades & then trades its key before its life is over",
+   "Expect": "kill",
+   "Why": "A page that said it was being left, & was not, as a download's is, never trades its key again, so its sign in ends with the key's life."
+  },
+  {
+   "Id": "F116-40",
+   "File": "UI/Default/Resources/JS/HRC3-Functions.js",
+   "Find": ", button.getAttribute('data-hrc3-fragment') || '');",
+   "Replace": ", '');",
+   "Tool": "browser:none",
+   "Fails": "the bar goes back to the picture's own folder, & not to the top",
+   "Expect": "kill",
+   "Why": "The bar above an app goes back to the top of Files, whichever folder the file was in. The Inspector's I116-05."
+  },
+  {
+   "Id": "F116-41",
+   "File": "Resources/Apps/Notes/notes.js",
+   "Find": "    if (this.making) return this.queue;\n",
+   "Replace": "",
+   "Tool": "browser:none",
+   "Fails": "& the spaces typed meanwhile, each of which presses New note again, made no other",
+   "Expect": "kill",
+   "Why": "New note keeps the keyboard until the server answers, so each space typed too soon presses it again, & makes another note."
+  },
+  {
+   "Id": "F116-42",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    while ($partWasWritten && !$RecordWasWritten && $writeTries < 100) {",
+   "Replace": "    while ($partWasWritten && !$RecordWasWritten && $writeTries < 1) {",
+   "Tool": "storage",
+   "Fails": "a record of a library that is read as it is replaced is written once whoever read it is done, & is never lost, & no part of it is left",
+   "Expect": "kill",
+   "Why": "A record is tried once, as before v1.1.6, so on an SMB share one that something reads as it is replaced is lost: which keys a library's files need, the level its user chose, or what is in its trash."
+  },
+  {
+   "Id": "F116-43",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    if ($ItemKind === 'missing') {\n      redeclare($lockHandle, waitForStorageSpace($storageSpace));\n",
+   "Replace": "    if (FALSE) {\n      redeclare($lockHandle, waitForStorageSpace($storageSpace));\n",
+   "Tool": "storage",
+   "Fails": "a file that is set aside for a moment as a write over it looks for it, opens it or holds it is waited for, so the write is written, or changed where it names an older version, & never missing",
+   "Expect": "kill",
+   "Why": "A write over that looks for its file in the moment another write has it set aside, as on an SMB share, is answered missing, so its page makes another file. The share test met it on SMB."
+  },
+  {
+   "Id": "F116-44",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  while ($ItemKind === 'file' && !$fileIsNamed && $openTries < 3);\n",
+   "Replace": "  while (FALSE);\n",
+   "Tool": "storage",
+   "Fails": "a file that is set aside for a moment as a write over it looks for it, opens it or holds it is waited for, so the write is written, or changed where it names an older version, & never missing",
+   "Expect": "kill",
+   "Why": "A file set aside between being found & opened is not found again, so the write over it is answered unavailable."
+  },
+  {
+   "Id": "F116-45",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      if ($holdFinding === 'missing') {\n",
+   "Replace": "      if (FALSE) {\n",
+   "Tool": "storage",
+   "Fails": "a file that is set aside for a moment as a write over it looks for it, opens it or holds it is waited for, so the write is written, or changed where it names an older version, & never missing",
+   "Expect": "kill",
+   "Why": "A file whatever seals the space has set aside as a write holds it is answered missing, though it is back a moment later."
+  },
+  {
+   "Id": "F116-46",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  if (is_resource($fileHandle) && function_exists('fsync') && @fsync($fileHandle)) $handleStatus = @fstat($fileHandle);\n",
+   "Replace": "  if (is_resource($fileHandle)) $handleStatus = @fstat($fileHandle);\n",
+   "Tool": "storage",
+   "Fails": "what a write over was sent is handed to the disk before anything is renamed, while the file is as it was, & is what has its name after, whole, where a library encrypts nothing, encrypts & compresses",
+   "Expect": "kill",
+   "Why": "What a write over was sent is never handed to the disk, as before v1.1.6's third final. On XFS a power cut soon after leaves the note at 0 bytes, with the old text gone. NCR-0064."
+  },
+  {
+   "Id": "F116-47",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "      if ($fileIsOnDisk) list ($heldHandle, $holdFinding, $heldVersion, $holdIsJudged) = holdStorageFile($itemPath, $expectedVersion);\n",
+   "Replace": "      if ($fileWasWritten) list ($heldHandle, $holdFinding, $heldVersion, $holdIsJudged) = holdStorageFile($itemPath, $expectedVersion);\n",
+   "Tool": "storage",
+   "Fails": "& where the disk says it could not keep it, or cannot be asked, nothing is renamed, the file is as it was, the write is answered upload-failed & is a warning that says why, & nothing is left",
+   "Expect": "kill",
+   "Why": "What the disk says is asked & not acted on, so on an NFS share with no room left for the account a write is answered written, & the note holds the first part of it. NCR-0064."
+  },
+  {
+   "Id": "F116-48",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "  if (is_array($handleStatus) && (string)$keyId === '') $FileIsOnDisk = ((int)$handleStatus['size'] === (int)$sentBytes);\n",
+   "Replace": "  if (is_array($handleStatus) && (string)$keyId === '') $FileIsOnDisk = TRUE;\n",
+   "Tool": "storage",
+   "Fails": "& so it is where the disk says it kept it & the last byte of it is gone, however the library keeps it",
+   "Expect": "kill",
+   "Why": "What is kept as it was sent is not held to how much was sent, so where the disk lost a part of it & no longer speaks of that, the note holds the rest & the old text is gone."
+  },
+  {
+   "Id": "F116-49",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "    $FileIsOnDisk = ($fileState === 'encrypted' && (int)($encryptionHeader['Length'] ?? -1) === (int)$sentBytes); }\n",
+   "Replace": "    $FileIsOnDisk = TRUE; }\n",
+   "Tool": "storage",
+   "Fails": "& so it is where the disk says it kept it & the last byte of it is gone, however the library keeps it",
+   "Expect": "kill",
+   "Why": "A sealed file is not held to the size its header says, so one the disk lost a part of takes the note's place & can never be opened."
+  },
+  {
+   "Id": "F116-50",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "function_exists('fsync') && @fsync($fileHandle)) $handleStatus",
+   "Replace": "(!function_exists('fsync') or @fsync($fileHandle))) $handleStatus",
+   "Tool": "storage",
+   "Fails": "& where the disk says it could not keep it, or cannot be asked, nothing is renamed, the file is as it was, the write is answered upload-failed & is a warning that says why, & nothing is left",
+   "Expect": "kill",
+   "Why": "Where php.ini refuses fsync() the disk is taken to hold what nobody asked it about, as the Storage Core's other records take it, so a save there can be lost as before."
+  },
+  {
+   "Id": "C116-01",
+   "File": "Resources/Engine/Cores/appCore.php",
+   "Find": "// / A function to list the apps a page may offer to open a user's file with, from HRCloud3 v1.1.6, in the order the application accepts",
+   "Replace": "// / A function to list the apps a page may offer to open a user's file with, from HRCloud3 v1.1.6, a control, in the order the application accepts",
+   "Tool": "apps",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. It changes a comment of openingApps() alone."
+  },
+  {
+   "Id": "C116-02",
+   "File": "Resources/Engine/Cores/storageCore.php",
+   "Find": "// / A function to hold a file of a space while a write puts another in its place, from HRCloud3 v1.1.6.",
+   "Replace": "// / A function to hold a file of a space while a write puts another in its place, from HRCloud3 v1.1.6, a control.",
+   "Tool": "hrcloud3",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. It changes a comment of holdStorageFile() alone."
+  },
+  {
+   "Id": "C116-03",
+   "File": "UI/Default/Resources/JS/HRC3-Apps.js",
+   "Find": "  // / Read the file the app was opened with, from v1.1.6, & hand it to the app whole,",
+   "Replace": "  // / Read the file the app was opened with, from v1.1.6, a control, & hand it to the app whole,",
+   "Tool": "browser:none",
+   "Fails": "",
+   "Expect": "survive",
+   "Why": "A control. It changes a comment of the page's openFile() alone."
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-# HRCloud3 v1.1.5. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
+# HRCloud3 v1.1.6. The browser check's second half, which drives HRCloud3's pages in headless Chrome. HRCloud3's own, from v0.9.9, & in
 # the repository from v1.1.3. browsercheck.sh, beside it, installs HRCloud3 inside contained-out.sh & runs it as:
 #   python3 -I browsercheck.py [mark] <level>
 # Every request the browser sends is answered here: cloudCore.php through php-cgi as www-data, as Apache would hand it over, by a server
@@ -24,11 +24,15 @@
 # the page has traded its key twice, & finds it signed in by its pass & kept as its user's, sealed with her key at the user level.
 # Another loses the answer to a trade, to the network & with the page left during it, & finds the page asks again with the same key &
 # number & stays signed in, as HRConvert2 v4.4.7's own browser check finds of its page.
+# From v1.1.6 a step reloads a page, & another leaves one by an address, with the next page slow to come, & has the old one try to trade its
+# key meanwhile, & finds the next signed in. Notes is held to never writing over a note unseen, & never losing what is typed, where a note
+# is changed before its first save, where one deleted somewhere else is kept again & changed again, & where the server is slow to answer as
+# one note takes another's place. The bar above an app is held to going back to the file's own folder, two below the top.
 # HRC3_CHROME names the browser to run. Where it is not set, /usr/bin/google-chrome is run where there is one, & the Chromium
 # Playwright installs where there is not. The browser runs with no sandbox of its own, because it is inside bubblewrap's.
 # It removes nothing. What it writes is in /mnt/out, & in the memory the sandbox gives the installation, /tmp among it.
 # See Documentation/Build/Tests/README.txt.
-import sys, os, re, json, time, pwd, subprocess, urllib.parse, hashlib, traceback, socket, threading, http.server
+import sys, os, re, json, time, pwd, subprocess, urllib.parse, hashlib, traceback, socket, threading, http.server, struct, zlib, math
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +62,9 @@ problems, notes, requests, pages, chatter = [], [], [], [], []
 # / From v1.1.5 when the stand-in answered each request for cloudCore.php, with its SignInAction, its StorageAction & its status, so a step
 # / can say which trades were answered while an upload was still arriving.
 moments = []
+# / From v1.1.6 the seconds the stand-in holds back its answer to a page a browser asks for, & to an action of a library, as a slow server or
+# / a slow network would, so a step can act while the browser waits. The answer is made at once, & only its sending waits.
+held_back = {'page': 0.0, 'storage': 0.0}
 # / From v1.1.5 the file PHP runs before cloudCore.php, which gives REQUEST_TIME_FLOAT the moment the request's first line arrived, as the
 # / stand-in hands it over in HRC3_REQUEST_BEGAN. Apache's PHP module gives that moment, & PHP's CGI gives the moment the body had arrived.
 REQUEST_BEGAN = '/tmp/request-began.php'
@@ -95,6 +102,50 @@ APPS_HELLO = '''() => new Promise((resolve) => {
   parent.postMessage({ HRC3App: 1, Id: 910, Op: 'hello' }, '*');
   parent.postMessage({ HRC3App: 1, Id: 911, Op: 'unsaved', Unsaved: 'yes' }, '*');
   setTimeout(() => resolve(replies), 15000); })'''
+# / From v1.1.6 what the step open-images has Images's frame ask the page around it: hello, which names the file it was opened with, open,
+# / twice, which reads that file, & read & list, which an app that did not ask for storage may not. It hands back each answer by its Id,
+# / with how many bytes each open was handed in place of the bytes.
+OPEN_ASKS = '''() => new Promise((resolve) => {
+  const replies = {};
+  addEventListener('message', (event) => {
+    if (event.source !== parent || !event.data || event.data.Id < 920 || event.data.Id > 924) return;
+    const reply = Object.assign({}, event.data);
+    if (reply.Bytes instanceof ArrayBuffer) reply.Bytes = reply.Bytes.byteLength;
+    replies[event.data.Id] = reply;
+    if (Object.keys(replies).length === 5) resolve(replies); });
+  parent.postMessage({ HRC3App: 1, Id: 920, Op: 'hello' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 921, Op: 'open' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 922, Op: 'open', Name: 'notes.txt' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 923, Op: 'read', Name: 'Day <1>.png' }, '*');
+  parent.postMessage({ HRC3App: 1, Id: 924, Op: 'list' }, '*');
+  setTimeout(() => resolve(replies), 15000); })'''
+# / From v1.1.6 what the steps on Notes have the app page do, as somewhere else would: write a note in Apps/Notes over whatever it is, naming
+# / no version, or move one to the trash, through the Storage Core's own actions, as the page's own script, stamped with its key.
+WRITE_ELSEWHERE = '''([name, text]) => new Promise((resolve) => {
+  HRC3Apps.send([['StorageAction', 'write'], ['StorageLibrary', 'Drive'], ['StorageFolder', 'Apps/Notes'], ['StorageName', name], ['StorageWriteMode', 'over']],
+    new Blob([text], { type: 'application/octet-stream' }), false, (reply) => resolve(reply ? reply.Outcome : 'no-answer')); })'''
+DELETE_ELSEWHERE = '''(name) => new Promise((resolve) => {
+  HRC3Apps.send([['StorageAction', 'delete'], ['StorageLibrary', 'Drive'], ['StorageFolder', 'Apps/Notes'], ['StorageName', name]], null, false,
+    (reply) => resolve(reply ? reply.Outcome : 'no-answer')); })'''
+
+
+# / From v1.1.6 a picture of 3 by 2 pixels, as a PNG, which Images is opened with.
+def png_bytes(width, height, color):
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    rows = b''.join(b'\x00' + bytes(color) * width for row in range(height))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+# / From v1.1.6 a second of a tone, as a WAV of 8,000 samples a second, which Music is opened with.
+def wav_bytes(seconds, rate=8000):
+    samples = b''.join(struct.pack('<h', int(6000 * math.sin(2 * math.pi * 440 * index / rate))) for index in range(int(seconds * rate)))
+    return (b'RIFF' + struct.pack('<I', 36 + len(samples)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, rate, rate * 2, 2, 16) + b'data'
+            + struct.pack('<I', len(samples)) + samples)
+
+
+TINY_PNG = png_bytes(3, 2, (40, 120, 200))
+TINY_WAV = wav_bytes(1)
 # / From v1.1.4 what the step apps-keep has the app page do once Notes holds what was typed: wait until the page is told it is not kept,
 # / & then say whether the page asks before it is left, as a browser asks where beforeunload is cancelled. A page that is never told so
 # / within 20 seconds says so.
@@ -214,6 +265,10 @@ class Apache(http.server.BaseHTTPRequestHandler):
             fetched = {name: self.headers.get(name, '') or '' for name in ('sec-fetch-dest', 'sec-fetch-site', 'sec-fetch-mode')}
             status, headers, payload, lines = run_cgi(self.command, address.query, body, content_type, fetched, began)
             keep_request(self.command, address.query, body, content_type, status, headers, payload)
+            if fetched['sec-fetch-dest'] == 'document' and held_back['page'] > 0:
+                time.sleep(held_back['page'])
+            elif b'name="StorageAction"' in body and held_back['storage'] > 0:
+                time.sleep(held_back['storage'])
         self.send_response(status)
         for name, value in lines:
             if name.lower() not in ('content-length', 'connection', 'transfer-encoding', 'date', 'server'):
@@ -401,17 +456,19 @@ with sync_playwright() as playwright:
         page.click("[data-hrc3-go='apps']")
     page.wait_for_load_state('load')
     expect(page.title() == 'Apps - HRCloud3' and page.eval_on_selector(".hrc3-nav [aria-current='page']", 'e => e.textContent.trim()') == 'Apps', 'Apps is drawn, titled ' + page.title())
-    # / From v1.1.4 the App Launcher draws a tile for Notes, with its icon, its title & what it is, where it said no app was installed.
+    # / From v1.1.4 the App Launcher draws a tile for Notes, with its icon, its title & what it is, where it said no app was installed, & from
+    # / v1.1.6 one for Images & one for Music after it, in the order the contract accepts them.
     expect(page.eval_on_selector_all('#hrc3Launcher .hrc3-app-tile', "t => t.map(x => [x.getAttribute('data-hrc3-go'), x.getAttribute('data-hrc3-app'), "
                                      "x.querySelector('.hrc3-app-title').textContent.trim(), x.querySelector('.hrc3-app-description').textContent.trim()])")
-           == [['app', 'Notes', 'Notes', 'Write notes, kept in your own library.']] and page.locator('#hrc3Launcher .hrc3-empty').count() == 0,
-           'the App Launcher draws one tile, for Notes, with what it is')
+           == [['app', 'Notes', 'Notes', 'Write notes, kept in your own library.'], ['app', 'Images', 'Images', 'See the pictures you keep. Open one from Files.'],
+               ['app', 'Music', 'Music', 'Play the songs and sounds you keep. Open one from Files.']] and page.locator('#hrc3Launcher .hrc3-empty').count() == 0,
+           'the App Launcher draws a tile for each app, Notes, Images & Music, with what each is')
     try:
-        page.wait_for_function("() => { const i = document.querySelector('#hrc3Launcher .hrc3-app-icon'); return !!i && i.complete && i.naturalWidth > 0; }", timeout=20000)
+        page.wait_for_function("() => { const i = [...document.querySelectorAll('#hrc3Launcher .hrc3-app-icon')]; return i.length === 3 && i.every((x) => x.complete && x.naturalWidth > 0); }", timeout=20000)
         icon_drawn = True
     except Exception:
         icon_drawn = False
-    expect(icon_drawn, "Notes's icon is drawn, as the App Core serves it")
+    expect(icon_drawn, "each app's icon is drawn, as the App Core serves it")
     shot(page, '02-apps')
     with page.expect_navigation():
         page.click("[data-hrc3-go='home']")
@@ -435,7 +492,7 @@ with sync_playwright() as playwright:
         expect(page.title() == 'Apps - HRCloud3' and page.locator('#hrc3SignOut').count() == 1, 'and goes once the trade is done, signed in')
         # / From v1.1.4 this waits for a trade the timer began to be done first, in the same turn of the page, as the step's start does.
         with page.expect_navigation():
-            leaving = page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting !== null) { setTimeout(look, 20); return; } HRC3.go('home', []); let answered = null; HRC3SignIn.exchange((traded) => { answered = traded; }); resolve(HRC3SignIn.leavingUntil > Date.now() && answered === false && HRC3SignIn.waiting === null); }; look(); })")
+            leaving = page.evaluate("() => new Promise((resolve) => { const look = () => { if (HRC3SignIn.waiting !== null) { setTimeout(look, 20); return; } HRC3.go('home', []); let answered = null; HRC3SignIn.exchange((traded) => { answered = traded; }); resolve(answered === false && HRC3SignIn.waiting === null); }; look(); })")
         page.wait_for_load_state('load')
         expect(leaving is True and page.title() == 'Home - HRCloud3' and page.locator('#hrc3SignOut').count() == 1, 'once a button leaves the page no trade is begun, & the next page is signed in')
     except Exception as thrown:
@@ -703,7 +760,8 @@ with sync_playwright() as playwright:
 
         # / From v1.1.5 the step waits for each listing an action asks for again before it shows the other view, so the view it shows is
         # / the listing asked for last. A page that draws a listing it has since replaced is files-crossed's to catch, which holds an
-        # / answer back on purpose, & F114-22 met that race here first in one run of v1.1.5's.
+        # / answer back on purpose, & F114-22 met that race here first in one run of v1.1.5's. From v1.1.6 it waits for each before it reads
+        # / the rows or presses a button in one too, because beside other work the rows of the listing before were read once.
         step['name'] = 'files-trash'
         row_button('Holiday (2)', 'Delete').click()
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
@@ -725,6 +783,7 @@ with sync_playwright() as playwright:
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         page.click('#hrc3FilesDialogConfirm')
         expect(files_status('Moved to the trash.'), 'deleted again')
+        wait_rows(['Holiday', '<i>x.txt', 'dropped.txt'])
         row_button('dropped.txt', 'Delete').click()
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         page.click('#hrc3FilesDialogConfirm')
@@ -737,6 +796,7 @@ with sync_playwright() as playwright:
         expect(page.eval_on_selector('#hrc3FilesDialogMessage', 'e => e.textContent') == 'Delete Holiday (2) forever? It cannot be put back.', 'deleting forever asks first')
         page.click('#hrc3FilesDialogConfirm')
         expect(files_status('Deleted forever.'), 'it is deleted forever')
+        wait_rows(['dropped.txt'])
         page.click('#hrc3FilesEmptyTrash')
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         page.keyboard.press('Escape')
@@ -789,11 +849,12 @@ with sync_playwright() as playwright:
         expect(wait_rows(['other.txt']), 'a library everyone writes lists what another program put there')
         page.set_input_files('#hrc3FilesUpload', files=[{'name': 'mine.txt', 'mimeType': 'text/plain', 'buffer': b'mine'}])
         expect(wait_rows(['mine.txt', 'other.txt']), 'the user adds a file of her own')
-        for deleted in ['mine.txt', 'other.txt']:
+        for deleted, left in [('mine.txt', ['other.txt']), ('other.txt', [])]:
             row_button(deleted, 'Delete').click()
             page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
             page.click('#hrc3FilesDialogConfirm')
             expect(files_status('Moved to the trash.'), deleted + ' goes to the trash')
+            wait_rows(left)
         page.click('#hrc3FilesTrashToggle')
         expect(wait_rows(['other.txt', 'mine.txt']), 'the trash lists both, newest first')
         expect(row_button('mine.txt', 'Delete forever').count() == 1 and row_button('other.txt', 'Delete forever').count() == 0
@@ -804,8 +865,10 @@ with sync_playwright() as playwright:
         page.wait_for_selector('#hrc3FilesDialog[open]', timeout=10000)
         page.click('#hrc3FilesDialogConfirm')
         expect(files_status('Deleted forever.'), 'she deletes forever what she added')
+        wait_rows(['other.txt'])
         row_button('other.txt', 'Put back').click()
         expect(files_status('Put back.'), 'and puts back what she did not add')
+        wait_rows([])
         page.click('#hrc3FilesTrashToggle')
         expect(wait_rows(['other.txt']), 'which is listed where it was')
         page.select_option('#hrc3FilesLibrary', 'Drive')
@@ -1040,6 +1103,14 @@ with sync_playwright() as playwright:
         page.wait_for_function("() => { const t = document.getElementById('hrc3FilesTable'); const e = document.getElementById('hrc3FilesEmpty'); return (t && !t.hidden && document.querySelectorAll('#hrc3FilesBody tr').length > 0) || (e && !e.hidden && e.textContent.trim() !== 'Loading'); }", timeout=20000)
         page.wait_for_timeout(300)
 
+    # / From v1.1.6 the names a listing comes to hold, in any order, once it holds the ones expected, or what it holds after twenty seconds.
+    def names_once(expected):
+        for attempt in range(100):
+            if sorted(row_names()) == sorted(expected):
+                break
+            page.wait_for_timeout(200)
+        return row_names()
+
     # / From v1.1.0 a user's rules put files away for her, in Settings, & the Files page organizes, moves & deletes what she chooses.
     def organize_steps():
         config = '/DATA/HRCloud3/Application/Resources/config.php'
@@ -1123,8 +1194,7 @@ with sync_playwright() as playwright:
         page.set_input_files('#hrc3FilesUpload', files=[{'name': 'memo.txt', 'mimeType': 'text/plain', 'buffer': b'a memo'}, {'name': 'notes.md', 'mimeType': 'text/markdown', 'buffer': b'# notes'},
             {'name': 'data.csv', 'mimeType': 'text/csv', 'buffer': b'a,b\n1,2\n'}, {'name': 'photo.dat', 'mimeType': 'application/octet-stream', 'buffer': b'no rule matches'}])
         expect(files_status('4 files were uploaded.'), 'four files are uploaded, each put away as it arrives')
-        page.wait_for_timeout(500)
-        expect(sorted(row_names()) == sorted(before + ['photo.dat']), 'only the file no rule matches is kept where it was uploaded: ' + json.dumps(row_names()))
+        expect(sorted(names_once(before + ['photo.dat'])) == sorted(before + ['photo.dat']), 'only the file no rule matches is kept where it was uploaded: ' + json.dumps(row_names()))
         page.click("#hrc3FilesBody button.hrc3-entry-folder:text-is('Holiday')")
         page.wait_for_function("() => Array.from(document.querySelectorAll('#hrc3FilesBody .hrc3-link-button')).some(b => b.textContent === 'memo.txt')", timeout=20000)
         expect('memo.txt' in row_names() and 'notes.md' in row_names() and 'renamed.txt' in row_names(), 'a text file & a markdown file went to Holiday: ' + json.dumps(row_names()))
@@ -1152,8 +1222,8 @@ with sync_playwright() as playwright:
         shot(page, '52-files-selection')
         page.click('#hrc3FilesOrganize')
         expect(files_status('1 item was put away. No rule matches 1.'), 'organizing puts away what a rule matches, & says what no rule matches')
-        page.wait_for_timeout(500)
-        expect(sorted(row_names()) == sorted([name for name in before if name != '<i>x.txt'] + ['photo.dat']), 'the text file left for Holiday, & the other stayed: ' + json.dumps(row_names()))
+        stayed = [name for name in before if name != '<i>x.txt'] + ['photo.dat']
+        expect(sorted(names_once(stayed)) == sorted(stayed), 'the text file left for Holiday, & the other stayed: ' + json.dumps(row_names()))
         page.check('#hrc3FilesSelectAll')
         expect(page.eval_on_selector('#hrc3FilesSelectionCount', 'e => e.textContent') == str(len(row_names())) + ' chosen', 'the box chooses everything listed')
         page.click('#hrc3FilesClearSelection')
@@ -1164,8 +1234,10 @@ with sync_playwright() as playwright:
         expect(page.eval_on_selector('#hrc3FilesDialogMessage', 'e => e.textContent') == 'Move 1 item', 'moving what was chosen asks where to')
         confirm_dialog(folder='Holiday')
         expect(files_status('1 item was moved.'), 'what was chosen is moved')
+        # / The folder it left lists photo.dat until it is drawn again, so from v1.1.6 the step waits for that, & then for a name only Holiday has.
+        expect('photo.dat' not in names_once([name for name in stayed if name != 'photo.dat']), '& is gone from here')
         page.click("#hrc3FilesBody button.hrc3-entry-folder:text-is('Holiday')")
-        page.wait_for_function("() => Array.from(document.querySelectorAll('#hrc3FilesBody .hrc3-link-button')).some(b => b.textContent === 'photo.dat')", timeout=20000)
+        page.wait_for_function("() => { const names = Array.from(document.querySelectorAll('#hrc3FilesBody .hrc3-link-button')).map(b => b.textContent); return names.includes('photo.dat') && names.includes('notes.md'); }", timeout=20000)
         page.wait_for_timeout(300)
         choose_row('photo.dat')
         choose_row('notes.md')
@@ -1766,6 +1838,283 @@ with sync_playwright() as playwright:
         expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'nothing Notes holds is unkept when the page is left')
         go_to('apps', 'Apps - HRCloud3')
 
+    # / From v1.1.6 the frame of the app page that holds the app whose page is named, once it is loaded in it, or None.
+    def app_frame(entry):
+        for attempt in range(150):
+            for frame in page.frames:
+                if frame.parent_frame is not None and ('AppFile=' + entry) in frame.url:
+                    return frame
+            page.wait_for_timeout(100)
+        return None
+
+    # / The button that is a file's name in the Files page.
+    def name_button(name):
+        return page.locator('#hrc3FilesBody .hrc3-link-button', has_text=re.compile('^' + re.escape(name) + '$')).first
+
+    # / From v1.1.6 a file of a kind an app opens is opened with it from the Files page, by a form, & the app page frames the app below a bar
+    # / that names the file & goes back to its folder. Images shows a picture & Music plays a sound, each the one file the page read for it.
+    def open_steps():
+        step['name'] = 'open-images'
+        go_to('files', 'Files - HRCloud3')
+        wait_listed()
+        page.set_input_files('#hrc3FilesUpload', files=[{'name': 'Day <1>.png', 'mimeType': 'image/png', 'buffer': TINY_PNG}, {'name': 'tone.wav', 'mimeType': 'audio/wav', 'buffer': TINY_WAV}])
+        expect(files_status('2 files were uploaded.'), 'a picture & a sound are uploaded')
+        named = name_button('Day <1>.png')
+        expect(named.get_attribute('aria-label') == 'Open Day <1>.png with Images' and name_button('tone.wav').get_attribute('aria-label') == 'Open tone.wav with Music'
+               and page.evaluate("[...document.querySelectorAll('#hrc3FilesBody .hrc3-entry-file')].filter((b) => b.textContent.trim().endsWith('.txt')).every((b) => !b.hasAttribute('aria-label'))"),
+               "a picture's name says it opens it with Images, a sound's with Music, & a text file's says nothing, because it downloads: " + str(named.get_attribute('aria-label')))
+        with page.expect_navigation():
+            named.click()
+        page.wait_for_load_state('load')
+        expect(page.title() == 'Images - HRCloud3' and 'Day' not in page.url and '.png' not in page.url and page.eval_on_selector(".hrc3-nav [aria-current='page']", 'e => e.textContent.trim()') == 'Apps',
+               'its name opens the app page with Images, titled for Images, & no address names the file: ' + page.title() + ' ' + page.url)
+        expect(page.eval_on_selector('#hrc3AppFile', 'e => e.textContent') == 'File opened: Day <1>.png' and page.locator('.hrc3-app-file i').count() == 0,
+               'the bar names the file, as text')
+        frame = app_frame('images.html')
+        expect(frame is not None and frame_holds(frame, "() => { const p = document.getElementById('imagesPicture'); return !p.hidden && p.complete && p.naturalWidth === 3 && p.naturalHeight === 2; }"),
+               'Images shows the picture the page read for it')
+        if frame is None:
+            return
+        expect(frame_holds(frame, "() => document.getElementById('imagesName').textContent === 'Day <1>.png' && document.getElementById('imagesFacts').textContent.indexOf('3 \u00d7 2') === 0 "
+               "&& document.getElementById('imagesZoom').textContent === '100%'"), 'Images names the picture, says how large it is, & shows it at its own size, because it fits')
+        frame.click('#imagesZoomIn')
+        zoomed = frame.evaluate("document.getElementById('imagesZoom').textContent")
+        frame.click('#imagesFit')
+        expect(zoomed == '125%' and frame_holds(frame, "() => document.getElementById('imagesZoom').textContent === '100%'"), 'it zooms in, & fits again: ' + str(zoomed))
+        replies = frame.evaluate(OPEN_ASKS)
+        hello, opened, named_open = replies.get('920', {}), replies.get('921', {}), replies.get('922', {})
+        expect(hello.get('Opened') == {'Name': 'Day <1>.png', 'Kind': 'png'} and hello.get('Storage') is False and hello.get('StorageProblem') == 'not-permitted'
+               and opened.get('Outcome') == 'opened' and opened.get('Bytes') == len(TINY_PNG) and opened.get('Size') == len(TINY_PNG) and opened.get('Kind') == 'png'
+               and named_open.get('Outcome') == 'opened' and named_open.get('Name') == 'Day <1>.png' and named_open.get('Bytes') == len(TINY_PNG)
+               and replies.get('923', {}).get('Outcome') == 'not-permitted' and replies.get('924', {}).get('Outcome') == 'not-permitted',
+               'hello names the file Images was opened with, open reads it & only it, whatever the app names, & an app that did not ask for storage reads nothing else: '
+               + json.dumps({key: {field: value.get(field) for field in ('Outcome', 'Opened', 'Name', 'Bytes', 'StorageProblem')} for key, value in replies.items()}))
+        shot(page, '93-images')
+        with page.expect_navigation():
+            page.click(".hrc3-app-bar [data-hrc3-go='files']")
+        page.wait_for_load_state('load')
+        page.wait_for_function("document.title === 'Files - HRCloud3'", timeout=20000)
+        expect(frame_holds(page.main_frame, "() => [...document.querySelectorAll('#hrc3FilesBody .hrc3-link-button')].some((b) => b.textContent.trim() === 'Day <1>.png')")
+               and page.evaluate('window.location.hash') == '#Drive', 'the bar goes back to the folder the picture is in')
+
+        step['name'] = 'open-music'
+        with page.expect_navigation():
+            name_button('tone.wav').click()
+        page.wait_for_load_state('load')
+        expect(page.title() == 'Music - HRCloud3' and page.eval_on_selector('#hrc3AppFile', 'e => e.textContent') == 'File opened: tone.wav', 'a sound opens with Music: ' + page.title())
+        frame = app_frame('music.html')
+        expect(frame is not None and frame_holds(frame, "() => { const a = document.getElementById('musicAudio'); return a.duration > 0.9 && a.duration < 1.1 && !document.getElementById('musicPlay').disabled; }"),
+               'Music reads the sound, knows how long it is, & may play it')
+        if frame is None:
+            return
+        expect(frame_holds(frame, "() => document.getElementById('musicTitle').textContent === 'tone' && document.getElementById('musicFacts').textContent.indexOf('WAV') === 0"),
+               'Music names it, & says what kind it is')
+        frame.evaluate("() => { const a = document.getElementById('musicAudio'); if (!a.paused) a.pause(); }")
+        frame.click('#musicPlay')
+        expect(frame_holds(frame, "() => !document.getElementById('musicAudio').paused || document.getElementById('musicAudio').ended"), 'Play plays it')
+        shot(page, '94-music')
+
+        # / The bar is held to the folder the file is in, two below the top, because a file at the top of Drive is
+        # / where Files opens by itself.
+        step['name'] = 'open-folder'
+        go_to('files', 'Files - HRCloud3')
+        wait_listed()
+        for made_in, folder_name in (('', 'Trips'), ('Trips', '2026 & on')):
+            page.click('#hrc3FilesNewFolder')
+            confirm_dialog(value=folder_name)
+            page.wait_for_function("(n) => [...document.querySelectorAll('#hrc3FilesBody button.hrc3-entry-folder')].some((b) => b.textContent.trim() === n)", arg=folder_name, timeout=20000)
+            page.locator('#hrc3FilesBody button.hrc3-entry-folder', has_text=re.compile('^' + re.escape(folder_name) + '$')).click()
+            page.wait_for_function("(n) => document.querySelector('#hrc3FilesTrail li:last-child').textContent.trim() === n && document.querySelectorAll('#hrc3FilesBody tr').length === 0", arg=folder_name, timeout=20000)
+        page.set_input_files('#hrc3FilesUpload', files=[{'name': 'pier.png', 'mimeType': 'image/png', 'buffer': TINY_PNG}])
+        expect(files_status('1 file was uploaded.') and names_once(['pier.png']) == ['pier.png'], 'a picture is uploaded two folders below the top')
+        with page.expect_navigation():
+            name_button('pier.png').click()
+        page.wait_for_load_state('load')
+        frame = app_frame('images.html')
+        expect(frame is not None and frame_holds(frame, "() => { const p = document.getElementById('imagesPicture'); return !p.hidden && p.complete && p.naturalWidth === 3; }"), 'Images opens it')
+        with page.expect_navigation():
+            page.click(".hrc3-app-bar [data-hrc3-go='files']")
+        page.wait_for_load_state('load')
+        page.wait_for_function("document.title === 'Files - HRCloud3'", timeout=20000)
+        expect(names_once(['pier.png']) == ['pier.png'] and page.eval_on_selector_all('#hrc3FilesTrail li', 'items => items.map(i => i.textContent.trim())') == ['Drive', 'Trips', '2026 & on'],
+               "the bar goes back to the picture's own folder, & not to the top: " + json.dumps(page.eval_on_selector_all('#hrc3FilesTrail li', 'items => items.map(i => i.textContent.trim())')))
+
+        step['name'] = 'open-launcher'
+        go_to('apps', 'Apps - HRCloud3')
+        with page.expect_navigation():
+            page.click("#hrc3Launcher [data-hrc3-app='Images']")
+        page.wait_for_load_state('load')
+        frame = app_frame('images.html')
+        expect(page.locator('.hrc3-app-bar').count() == 0 and frame is not None
+               and frame_holds(frame, "() => !document.getElementById('imagesBlocked').hidden && document.getElementById('imagesBlockedText').textContent === 'Images shows a picture you keep.'"),
+               'Images opened from the App Launcher has no bar, & says how to open a picture')
+        go_to('apps', 'Apps - HRCloud3')
+
+    # / From v1.1.6 a note changed somewhere else since Notes read it is never written over unseen. The page writes the note as another
+    # / place would, & Notes asks which to keep, & does what its user chooses.
+    def notes_changed_steps():
+        step['name'] = 'notes-changed'
+        with page.expect_navigation():
+            page.click("#hrc3Launcher [data-hrc3-app='Notes']")
+        page.wait_for_load_state('load')
+        frame = notes_frame()
+        if frame is None:
+            expect(False, 'Notes is framed')
+            return
+        frame.click('#notesNew')
+        expect(frame_holds(frame, "() => document.getElementById('notesTitle').value.indexOf('Untitled') === 0"), 'a new note is made')
+        frame.fill('#notesTitle', 'Plans')
+        frame.press('#notesTitle', 'Tab')
+        frame.fill('#notesBody', 'one')
+        expect(frame_holds(frame, "() => document.getElementById('notesStatus').textContent === 'Saved.'"), 'Plans is kept')
+        expect(page.evaluate(WRITE_ELSEWHERE, ['Plans.txt', 'two']) == 'written', 'Plans is written somewhere else')
+        frame.fill('#notesBody', 'one, then three')
+        expect(frame_holds(frame, "() => !document.getElementById('notesConflict').hidden && document.getElementById('notesStatus').textContent.indexOf('This note was changed somewhere else') === 0"),
+               'what is typed after is not written over it, & Notes asks which to keep')
+        expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === true') and sent_count('write') > 0, 'while it asks, the page knows what was typed is not kept')
+        shot(page, '95-notes-changed')
+        frame.click('#notesShowTheirs')
+        expect(frame_holds(frame, "() => document.getElementById('notesBody').value === 'two' && document.getElementById('notesConflict').hidden "
+               "&& [...document.querySelectorAll('.notes-item-title')].map(e => e.textContent).indexOf('Plans (mine)') >= 0"),
+               'Show theirs shows what was written somewhere else, & keeps what was typed as a new note, Plans (mine)')
+        kept, names, plain = notes_kept()
+        expect(sorted(kept) == ['Plans (mine).txt', 'Plans.txt'], 'both notes are kept: ' + json.dumps(sorted(kept)))
+        if LEVEL == 'none':
+            expect(open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Plans.txt'), encoding='utf-8').read() == 'two'
+                   and open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Plans (mine).txt'), encoding='utf-8').read() == 'one, then three',
+                   'Plans holds what was written somewhere else, & Plans (mine) what was typed here')
+        expect(page.evaluate(WRITE_ELSEWHERE, ['Plans.txt', 'four']) == 'written', 'Plans is written somewhere else again')
+        frame.fill('#notesBody', 'two, then five')
+        expect(frame_holds(frame, "() => !document.getElementById('notesConflict').hidden"), 'Notes asks again')
+        frame.click('#notesKeepMine')
+        expect(frame_holds(frame, "() => document.getElementById('notesConflict').hidden && document.getElementById('notesStatus').textContent === 'Saved.'"),
+               'Keep mine writes what was typed over what was written somewhere else')
+        if LEVEL == 'none':
+            expect(open(os.path.join(drive_space(), 'Files', 'Apps', 'Notes', 'Plans.txt'), encoding='utf-8').read() == 'two, then five', 'Plans holds what was typed')
+        expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'nothing Notes holds is unkept')
+        for unseen_step in (notes_new_changed, notes_gone_changed, notes_theirs_typing, notes_new_typing):
+            try:
+                unseen_step(notes_anew())
+            except Exception as thrown:
+                problems.append(('exception', step['name'], str(thrown).splitlines()[0]))
+            finally:
+                held_back['storage'] = 0.0
+        shot(page, '95-notes-unseen')
+        page.evaluate('() => { HRC3Apps.unsaved = false; }')
+        go_to('apps', 'Apps - HRCloud3')
+
+    # / From v1.1.6 Notes opened anew from the App Launcher, whatever a step before left in it, with a note of its own to begin with, which
+    # / holds one, kept. Each of the four steps below begins so, & one that fails does not keep the next from being tried.
+    def notes_anew():
+        page.evaluate('() => { if (window.HRC3Apps) HRC3Apps.unsaved = false; }')
+        go_to('apps', 'Apps - HRCloud3')
+        with page.expect_navigation():
+            page.click("#hrc3Launcher [data-hrc3-app='Notes']")
+        page.wait_for_load_state('load')
+        frame = notes_frame()
+        frame.wait_for_function("() => !document.getElementById('notes').hidden && !document.getElementById('notesBody').disabled", timeout=20000)
+        return frame
+
+    # / A new note, by the name of its file.
+    def new_note(frame):
+        frame.click('#notesNew')
+        frame.wait_for_function("() => document.getElementById('notesTitle').value.indexOf('Untitled') === 0 && document.getElementById('notesBody').value === '' && document.activeElement === document.getElementById('notesTitle')", timeout=20000)
+        return frame.eval_on_selector('#notesTitle', 'e => e.value') + '.txt'
+
+    # / From v1.1.6 what a note holds is read through the page, as somewhere else would read it, so each step is held at every level.
+    def note_text(name):
+        return page.evaluate('''(name) => new Promise((resolve) => {
+          HRC3Apps.send([['StorageAction', 'download'], ['StorageLibrary', 'Drive'], ['StorageFolder', 'Apps/Notes'], ['StorageName', name]], null, true,
+            (reply, bytes) => resolve(bytes ? new TextDecoder().decode(bytes) : '<' + (reply ? reply.Outcome : 'no-answer') + '>')); })''', name)
+
+    # / A note comes to hold some text, within twenty seconds. Notes says Saved. of the save before as well, so what it says is not waited for.
+    def note_holds(name, wanted):
+        for attempt in range(100):
+            if note_text(name) == wanted:
+                return True
+            page.wait_for_timeout(200)
+        return False
+
+    # / Notes asks which to keep, & what somewhere else wrote is there still.
+    def asks_which(frame, name, theirs, said):
+        asked = frame_holds(frame, "() => !document.getElementById('notesConflict').hidden")
+        held = note_text(name)
+        expect(asked and held == theirs, said + ': ' + json.dumps([asked, held]))
+        return asked
+
+    # / Types where the note's text is, as a user would, & hands back what it holds after. A box that takes nothing keeps what it held.
+    def type_late(frame, typed):
+        frame.evaluate("() => document.getElementById('notesBody').focus()")
+        page.keyboard.type(typed)
+        page.wait_for_timeout(200)
+        return frame.eval_on_selector('#notesBody', 'e => e.value')
+
+    # / A note made here is changed somewhere else before anything is typed in it. Until then Notes had no version of it to name.
+    def notes_new_changed(frame):
+        step['name'] = 'notes-new-changed'
+        made = new_note(frame)
+        expect(page.evaluate(WRITE_ELSEWHERE, [made, 'theirs']) == 'written', 'a new note is written somewhere else before anything is typed in it here')
+        frame.fill('#notesBody', 'mine')
+        if asks_which(frame, made, 'theirs', 'what is typed in it here is not written over that, & Notes asks which to keep'):
+            frame.click('#notesKeepMine')
+            expect(note_holds(made, 'mine') and frame_holds(frame, "() => document.getElementById('notesConflict').hidden && document.getElementById('notesStatus').textContent === 'Saved.'"),
+                   'Keep mine writes it over then, because its user chose to')
+
+    # / A note deleted somewhere else is kept again as a new file, & that one is changed somewhere else before it is written here again.
+    def notes_gone_changed(frame):
+        step['name'] = 'notes-gone-changed'
+        made = new_note(frame)
+        frame.fill('#notesBody', 'one')
+        expect(note_holds(made, 'one') and page.evaluate(DELETE_ELSEWHERE, made) == 'trashed', 'a note is kept, & deleted somewhere else')
+        frame.fill('#notesBody', 'one, kept again')
+        expect(note_holds(made, 'one, kept again') and frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'what is typed is kept again, as a new file')
+        expect(page.evaluate(WRITE_ELSEWHERE, [made, 'theirs']) == 'written', 'the new file is written somewhere else')
+        frame.fill('#notesBody', 'mine')
+        asks_which(frame, made, 'theirs', 'what is typed after is not written over that either, & Notes asks which to keep')
+
+    # / Show theirs, with the server slow to answer, & something typed meanwhile. What the box was last seen to hold as Notes waited is what
+    # / the new note must hold, whether the box took what was typed or not.
+    def notes_theirs_typing(frame):
+        step['name'] = 'notes-theirs-typing'
+        made = new_note(frame)
+        frame.fill('#notesBody', 'one')
+        expect(note_holds(made, 'one') and page.evaluate(WRITE_ELSEWHERE, [made, 'theirs']) == 'written', 'a note is kept, & written somewhere else')
+        frame.fill('#notesBody', 'mine')
+        asks_which(frame, made, 'theirs', 'Notes asks which to keep')
+        held_back['storage'] = 1.5
+        frame.click('#notesShowTheirs')
+        page.wait_for_timeout(300)
+        last_seen = type_late(frame, ' & more')
+        told = page.evaluate('HRC3Apps.unsaved')
+        shown_theirs = frame_holds(frame, "() => document.getElementById('notesBody').value === 'theirs' && document.getElementById('notesConflict').hidden && !document.getElementById('notesBody').disabled")
+        held_back['storage'] = 0.0
+        copy = made[:-4] + ' (mine).txt'
+        expect(last_seen.startswith('mine') and shown_theirs and note_text(copy) == last_seen and note_text(made) == 'theirs',
+               'what is typed after Show theirs is pressed is in the new note, or was never taken, & what was written somewhere else is as it was: ' + json.dumps([last_seen, note_text(copy)]))
+        expect(told is True and frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'while the server is asked the page would ask before it is left, & not after')
+
+    # / New note, with the server slow to answer, & something typed meanwhile in the note that is open.
+    def notes_new_typing(frame):
+        step['name'] = 'notes-new-typing'
+        made = new_note(frame)
+        frame.fill('#notesBody', 'one')
+        expect(note_holds(made, 'one') and frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'a note is kept')
+        listed = frame.eval_on_selector_all('#notesList li', 'items => items.length')
+        held_back['storage'] = 1.5
+        frame.click('#notesNew')
+        page.wait_for_timeout(300)
+        last_seen = type_late(frame, ' & typed late')
+        made_new = frame_holds(frame, "(old) => { const t = document.getElementById('notesTitle'); return t.value.indexOf('Untitled') === 0 && t.value + '.txt' !== old && document.getElementById('notesBody').value === '' && document.activeElement === t; }", made)
+        held_back['storage'] = 0.0
+        expect(made_new and note_holds(made, last_seen), 'what is typed in a note while the next is being made is kept in it, or was never taken, & the new note is ready to be named: '
+               + json.dumps([made_new, last_seen, note_text(made)]))
+        expect(frame_holds(page.main_frame, '() => HRC3Apps.unsaved === false'), 'nothing Notes holds is unkept after it')
+        # / New note keeps the keyboard until the new one is there, so each space typed meanwhile presses it again. Another it made would be
+        # / listed by now.
+        page.wait_for_timeout(2000)
+        now_listed = frame.eval_on_selector_all('#notesList li', 'items => items.length')
+        expect(now_listed == listed + 1, '& the spaces typed meanwhile, each of which presses New note again, made no other: ' + json.dumps([listed, now_listed]))
+
     # / From v1.1.5 an upload too slow to arrive before the page has traded its key twice. The browser's own network conditions hold it to
     # / 40 kilobytes a second, which slow the body & not the request's first line, for as many seconds as two trades & four more. It is
     # / sent with a pass the page took for it, & kept as Drive keeps any upload, sealed with her key at the user level, because the pass
@@ -1879,7 +2228,8 @@ with sync_playwright() as playwright:
                    and all(answer[1] == 'exchanged' for answer in record['answers']), 'the page keeps that key, trades on from it & stays signed in: '
                    + json.dumps([answer[1] for answer in record['answers']]))
         finally:
-            page.unroute('**/cloudCore.php*', route_trade)
+            # / From v1.1.6 a trade the route is still handing back is let finish first, because taking its route away ends the step.
+            page.unroute_all(behavior='wait')
 
         step['name'] = 'trade-lost-left'
         # / A page a fault signed out is signed in again first, so this step is held to its own checks alone.
@@ -1920,12 +2270,80 @@ with sync_playwright() as playwright:
             expect(came_back and all(answer[1] == 'exchanged' for answer in record['answers']), '& it comes back signed in, & nothing ended the sign in: '
                    + json.dumps([answer[1] for answer in record['answers']]))
         finally:
-            page.unroute('**/cloudCore.php*', route_trade)
+            # / From v1.1.6 a trade the route is still handing back is let finish first, because taking its route away ends the step.
+            page.unroute_all(behavior='wait')
         # / What the browser says of the trades these steps lost, & of the one a page left, is what they expect, & is not a problem.
         page.wait_for_timeout(500)
         problems[:] = [entry for entry in problems if not (entry[1] in ('trade-lost', 'trade-lost-left') and entry[0] in ('requestfailed', 'console-error')
                        and ('cloudCore.php' in entry[2] or 'net::ERR_' in entry[2]))]
         shot(page, '96-trade-lost')
+
+    # / From v1.1.6 a page that is reloaded, & one left by an address, while the next page is slow to come, as NCR-0045 has it. The old page
+    # / goes on running until the next arrives, & here it tries to trade its key a second after it is left, as its timer does. A trade begun then
+    # / spends the key the next page finds in the tab, & the server ends the sign in as it does for a copied key. Then a page the browser said was
+    # / being left, by an address that answers with nothing to show, is still there, & trades its key before its life is over.
+    # / Each begins at Home, signed in again where a fault signed the page out, so each is held to its own checks alone.
+    def home_signed_in():
+        if settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is not True:
+            page.goto(BASE + 'cloudCore.php')
+            page.wait_for_load_state('load')
+            sign_in_with(state['password'], 'Home - HRCloud3')
+        else:
+            go_to('home', 'Home - HRCloud3')
+        page.wait_for_function('HRC3SignIn.waiting === null', timeout=30000)
+
+    def trade_left_steps():
+        for way in ('reload', 'address'):
+            step['name'] = 'trade-left-' + way
+            home_signed_in()
+            # / The old page is marked, so nothing read from it as the next one takes its place is ever taken for the next one's.
+            page.evaluate("() => { window.hrc3LeftPage = true; window.addEventListener('beforeunload', () => setTimeout(() => HRC3SignIn.exchange(null), 1000)); }")
+            left_at = time.time()
+            held_back['page'] = 8.0
+            try:
+                page.wait_for_timeout(50)
+                if way == 'reload':
+                    page.reload(wait_until='commit', timeout=60000)
+                else:
+                    page.goto(BASE + 'cloudCore.php', wait_until='commit', timeout=60000)
+            finally:
+                held_back['page'] = 0.0
+            arrived_at = time.time()
+            during = [moment for moment in moments if moment[1] == 'exchange' and left_at < moment[0] < arrived_at - 0.5]
+            came_back = False
+            for _ in range(80):
+                page.wait_for_timeout(250)
+                if settle("window.hrc3LeftPage !== true && !!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true && document.title === 'Home - HRCloud3'", False) is True:
+                    came_back = True
+                    break
+            expect(arrived_at - left_at > 7 and came_back, 'a page left by ' + ('a reload' if way == 'reload' else 'an address') + ', whose next page is slow to come, comes back signed in, though the old page would trade meanwhile: '
+                   + json.dumps([round(arrived_at - left_at, 1), came_back]))
+            expect(during == [], '& the old page began no trade once it was left: ' + str(len(during)))
+
+        step['name'] = 'trade-left-stayed'
+        home_signed_in()
+        life, interval = page.evaluate('[HRC3SignIn.life, HRC3SignIn.interval]')
+        page.route('**/nothing-to-show', lambda route: route.fulfill(status=204))
+        try:
+            page.goto(BASE + 'nothing-to-show')
+        except Exception:
+            pass
+        stayed_at = time.time()
+        held = page.evaluate("() => new Promise((resolve) => HRC3SignIn.exchange((traded) => resolve(traded)))")
+        traded_at = 0.0
+        while traded_at == 0.0 and time.time() < stayed_at + life + 5:
+            page.wait_for_timeout(500)
+            later = [moment[0] for moment in moments if moment[1] == 'exchange' and moment[0] > stayed_at]
+            traded_at = later[0] if later else 0.0
+        page.wait_for_timeout(int((interval + 2) * 1000))
+        later = [moment for moment in moments if moment[1] == 'exchange' and moment[0] > stayed_at]
+        expect(held is False and 0 < traded_at - stayed_at < life, 'a page the browser said was being left, & which was not, holds its trades & then trades its key before its life is over: '
+               + json.dumps([held, round(traded_at - stayed_at, 1), life]))
+        expect(len(later) >= 2 and settle("!!document.getElementById('hrc3SignOut') && HRC3SignIn.signedIn === true", False) is True,
+               '& goes on trading on its timer after, signed in: ' + str(len(later)))
+        page.unroute_all(behavior='wait')
+        problems[:] = [entry for entry in problems if not (entry[1].startswith('trade-left-') and entry[0] in ('requestfailed', 'console-error')
+                       and ('cloudCore.php' in entry[2] or 'nothing-to-show' in entry[2] or 'net::ERR_' in entry[2]))]
 
     try:
         files_steps()
@@ -1938,10 +2356,13 @@ with sync_playwright() as playwright:
         organize_steps()
         hrai_steps()
         apps_steps()
+        open_steps()
+        notes_changed_steps()
         if LEVEL in ('none', 'user'):
             slow_upload_steps()
         if LEVEL == 'none':
             trade_lost_steps()
+            trade_left_steps()
         if LEVEL == 'compress':
             compress_steps()
     except Exception as thrown:

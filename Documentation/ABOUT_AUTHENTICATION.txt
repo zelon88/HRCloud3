@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.5ur.
+v4.2.0ur.
 This file documents accounts. Signing in, the key a signed in page holds, registering, confirming an address, recovering an
 account, changing a password or an address while signed in, each user's own encryption key & recovery key, from v5.1.0,
 the terms of service & the privacy policy a user may be asked to agree to, from v5.1.0, the files a signed in user keeps,
@@ -193,6 +193,19 @@ its own core waits for a trade under way, one a script sends as well as one a us
 next page carries the newest key. Once a form that takes the page away is sent, no trade is begun
 for ten seconds, & the next page trades the key it was sent with. A form sent out of the page & its
 frames carries no key & waits for nothing, because the page it opens holds none.
+
+A PAGE BEING LEFT BEGINS NO TRADE, HOWEVER IT IS LEFT, FROM HRCLOUD3 v1.1.6.
+A page goes on running after a reload or an address begins, until the next page arrives, & so does its
+timer. A browser hands the next page what the tab held as the first was left, & not what the first
+wrote into it since, as Chrome 158 does. So a trade begun between the two spent the key the next page
+found, with no number beside it, & the server ended the sign in as it must for a copied key. From
+v1.1.6 HRCloud3's page begins none once the browser says it is being left, by a reload, an address, a
+link or a form, & the next page trades the key it finds. A browser never says that a page was not left
+after all, because its user stayed, or what they asked for was a download. So a page that is still
+there trades its key once it has one --Sign In Exchange Interval-- left to live, which is 24 seconds
+after it came by default, & goes on as before. A next page that takes longer than that to arrive may
+still find its key spent. A trade already under way as the page is left is asked again, as above. A
+spent key traded again still ends the sign in.
 
 A FORM SENT OUT OF THE PAGE CARRIES NO KEY, WHEREVER ITS TARGET SENDS IT, FROM HRConvert2 v4.4.6.
 The target is the formtarget of the button that sent it, else the form's own, else the page's base

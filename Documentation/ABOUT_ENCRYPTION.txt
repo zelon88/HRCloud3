@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.5ur.
+v5.1.0ur.
 This file documents the Encryption Core, which keeps every file a library at the install level holds encrypted with the installation's
 data key, & from v5.1.0 every file a personal library at the user level holds encrypted with its user's own key. It describes
 the levels & the level each user may choose, the data key & where it is kept, a user's own key, their recovery key & where each is
@@ -126,8 +126,9 @@ level each plain file is encrypted with the data key, & at the user level each p
 with their key. A FILE IS NEVER KEPT LESS ENCRYPTED THAN IT WAS. A space its user lowers keeps every file as it is, & only what it is
 given after is kept at the lower level.
 
-A FILE'S NAME IS NEVER ENCRYPTED. Its contents are. A folder's names, a file's name, its size to within a few bytes & when it
-was last changed can be read from the disk.
+EVERY NAME IN A LIBRARY ABOVE NONE IS SEALED, from v5.1.0, as its contents are. What the disk still shows is a name's length,
+rounded up to 16 bytes, how many names a folder holds, which entries are folders, each file's size to within a few bytes & when
+each was last changed. See --Sealed Names--.
 
 A LIBRARY AT INSTALL IS NEVER WRITTEN UNENCRYPTED. Where the Encryption Core, PHP's sodium extension or the data key is not
 there, every upload & copy into it is answered unavailable, & error 53000 or 53001 says why, & every other library still works.
@@ -702,7 +703,11 @@ ENCRYPTION AT THE INSTALL LEVEL PROTECTS A DISK, NOT A SERVER. These are its lim
   One key at a time       Secrets holds one data key, so files two keys encrypted can never both be read. -fp refuses to make the
                           second.
   Moving a file           A file is not bound to its name or its library, so whoever can write the disk can swap two encrypted files,
-                          or put an older copy of one back. Each opens as what it is.
+                          or put an older copy of one back. Each opens as what it is. One they put there that is not encrypted is
+                          read as it is too, because a library may hold both, so a file that opens is no proof of who wrote it.
+  A level a user chose    From v5.1.0 it is recorded beside their files, so whoever can write the disk can take the record away, &
+                          what is written after is kept at the library's Encryption. On a disk somebody else runs, such as their
+                          network share, set Encryption itself to the level you want. config.php keeps that, & no library's disk does.
 
 ENCRYPTION AT THE USER LEVEL PROTECTS A USER'S FILES FROM A COPY OF THE SERVER, from v5.1.0. A copy of the data location,
 the installation & Secrets, the data key included, opens nothing a user's key sealed without their password or their recovery key.

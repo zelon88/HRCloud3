@@ -13,9 +13,11 @@ Security fixes are made for these two, and nothing else.
 
 | Version | What it is | Supported |
 | :--- | :--- | :---: |
-| **The latest tagged release** | The newest `vX.Y.Z` tag. `php cloudCore.php -u` installs it when `--Automatic Update Target Version--` is `'latest'`. | ✅ |
-| **Bleeding Edge** | The `master` branch. An update installs it when `--Automatic Update Target Version--` is `'edge'`. | ✅ |
+| **The latest tagged release** | The newest `vX.Y.Z` tag. | ✅ |
+| **Bleeding Edge** | The `master` branch, as it stands. | ✅ |
 | **Any older tagged release** | Fixes are never backported. Update to the latest tagged release to receive them. | ❌ |
+
+**To install a fix,** unpack the release over your installation's `Application` folder, then run `--config --repair` and `-fp`, as *Upgrading* in the [README](../README.md) says. `php cloudCore.php -u` installs no release of HRCloud3 yet. It stops with error 29006 and changes nothing, because a release of HRCloud3 holds no `config.php`.
 
 ---
 
@@ -63,7 +65,7 @@ Nothing about a vulnerability is made public before it is patched.
 > [!NOTE]
 > **The sandbox is the security boundary.** Every dependency that parses an uploaded file is assumed to be exploitable, so it runs inside bubblewrap with no network. Sanitizers, filters and lint checks are convenience layers and are never relied on as a boundary.
 
-HRCloud3 sets no cookie, keeps no database and makes no third party connection. A signed in page holds a short lived key in its memory, never in a cookie. Serve accounts over HTTPS, as [ABOUT_AUTHENTICATION.txt](ABOUT_AUTHENTICATION.txt) says.
+HRCloud3 sets no cookie, keeps no database and makes no third party connection unless you ask for one. A signed in page holds a short lived key in its memory, never in a cookie. Serve accounts over HTTPS, as [ABOUT_AUTHENTICATION.txt](ABOUT_AUTHENTICATION.txt) says.
 
 A way past a convenience layer is still a vulnerability, and is still credited, even when the sandbox contains it.
 

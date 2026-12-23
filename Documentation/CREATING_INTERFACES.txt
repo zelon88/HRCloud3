@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.5.
+v1.1.6.
 This file describes HRCloud3's interfaces. What the Default interface holds, what each of its files does, the names its
 components & scripts share, & how to make an interface of your own, a color or a language pack.
 The Engine's Page Core builds every page from these files. ABOUT_PAGES.txt says how it chooses & builds, & this file says what
@@ -116,7 +116,12 @@ HRCloud3's, from applicationPageData() in cloudCore.php.
   App                            From v1.1.4, on every page whose request names an app that may be opened,
                                  that app, as Apps describes one, so the footer draws the page again with it.
                                  On the app page it says whether it may be Framed, which it may only where the
-                                 Engine sent the policy that keeps the page's frames on this site.
+                                 Engine sent the policy that keeps the page's frames on this site. From v1.1.6 an
+                                 app is described with the kinds of file it Opens as well, & App carries Open,
+                                 the file the request's form names for it, as its Library, Folder, Name & Kind,
+                                 where it names one the app opens, so the footer draws the page again with it.
+  Openers                        From v1.1.6, & only on the Files page, each app that opens files, by its Name,
+                                 its Title & the kinds it Opens, in the order the contract accepts them.
 
 EVERY STRING IS ESCAPED WHERE IT IS WRITTEN, with htmlspecialchars() for the page & json_encode()
 with JSON_HEX_TAG, JSON_HEX_AMP, JSON_HEX_APOS & JSON_HEX_QUOT for a script, so no value can close
@@ -133,6 +138,8 @@ HRC3-Functions.js IS THE LIBRARY. footer.php starts it as HRC3.start() with the 
 tokens, the choices in use & the outcome messages.
   data-hrc3-go='<page>'          A button that posts to the page, carrying the session & the interface,
                                  the language & the color in use, so a user's choices follow them.
+  data-hrc3-fragment='<text>'    From v1.1.6, with data-hrc3-go, what the page it goes to is given after #, as
+                                 the app page's bar gives the Files page a library & a folder.
   data-hrc3-action='<action>'    A form sent as one of the Engine's account actions, with the page's key,
                                  never posted as a page. password, address & address-confirm, & from
                                  v1.0.3 recovery-make & recovery-unlock.
@@ -302,12 +309,18 @@ figures is written again as the page's language writes them.
 
 HRC3-Apps.js IS THE APP PAGE'S HALF OF APPS, from v1.1.4, & the Engine's App Core & Storage Core are the server's.
 appGui.php starts it as HRC3Apps.configure() with the app, whether the page is signed in, the choices in use & the
-direction. It answers what the app in the frame asks, by message, as ABOUT_APPS.txt says, & reads one line of JSON
-under Storage for each, through requests HRC3-SignIn.js stamps with the page's key. It holds no string a user reads.
-While the app says it holds work it has not kept, the page asks its user before it is left, in the browser's words.
+direction, & from v1.1.6 the file the app was opened with, as opened, or null. It answers what the app in the frame
+asks, by message, as ABOUT_APPS.txt says, & reads one line of JSON under Storage for each, through requests
+HRC3-SignIn.js stamps with the page's key. It holds no string a user reads. While the app says it holds work it has
+not kept, the page asks its user before it is left, in the browser's words.
   hrc3AppFrame                   The app's frame, sandboxed to allow-scripts & nothing else. Only a message from it
                                  is read, & only it is answered.
   data-hrc3-app='<name>'         With data-hrc3-go='app', a tile of the App Launcher, which carries its app as App.
+  hrc3AppFile                    From v1.1.6, the bar's name of the file the app was opened with, as text.
+
+HRC3-Files.js OPENS A FILE WITH AN APP, from v1.1.6. filesGui.php hands it openers, each app that opens files, as
+Openers describes one. A file of a kind one opens is opened with it, by HRC3.go() to the app page with App,
+AppOpenLibrary, AppOpenFolder & AppOpenName, in a form & never in the address, as ABOUT_APPS.txt says.
 
 AN INTERFACE THAT REPLACES A COMPONENT KEEPS THESE NAMES, OR REPLACES THE SCRIPT THAT READS THEM TOO.
 They are the only contract between the markup & the scripts.

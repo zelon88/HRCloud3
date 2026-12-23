@@ -8,7 +8,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / File Information ...
-// / v1.1.5.
+// / v1.1.6.
 // / HRCloud3's Engine settings, loaded after engineConfig.php, so anything it sets wins.
 // / A package ships a configuration with working defaults, & the thing being configured drops a file beside it that overrides what it needs, as Apache & PHP do.
 // / engineConfig.php belongs to the Engine & is replaced wholesale when a newer Engine arrives, while this file belongs to the application & survives that.
@@ -124,9 +124,13 @@ $EngineAcceptedPipelines = array();
 // / The apps this application accepts & the exact version each must report, from v1.1.4.
 // / This is an allowlist too. A folder under Resources/Apps that is not named here is never read, however it got there. Each is a
 // / folder of files a browser runs, which the Engine's App Core serves into a sandboxed frame of the app page, & an app's manifest says
-// / what it may ask that page for. Notes is HRCloud3's first. See Documentation/ABOUT_APPS.txt.
+// / what it may ask that page for. Notes is HRCloud3's first. From v1.1.6 Images shows a picture & Music plays a song or a sound, each
+// / the one file its user opened it with from the Files page, & the order here is the order the Files page offers them in.
+// / See Documentation/ABOUT_APPS.txt.
 $EngineAcceptedApps = array(
-  'Notes' => 'v1.0.0');
+  'Notes' => 'v1.0.1',
+  'Images' => 'v1.0.0',
+  'Music' => 'v1.0.0');
 
 // / The pages HRCloud3 draws through the Engine's Page Core, each as the components it is drawn from, in order.
 // / Every interface in UI carries these, or takes them from Default, which every other inherits from & falls back to.

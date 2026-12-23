@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.2.
+v1.1.6.
 This plain text file is the security policy. It says which releases receive security fixes, how to report a vulnerability & how a reporter is credited.
 
 HARDWARE REQUIREMENTS ...
@@ -28,10 +28,14 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 
 Security fixes are made for two things & nothing else.
 
-  The latest tagged release      The newest vX.Y.Z tag. php cloudCore.php -u installs it when --Automatic Update Target Version-- is 'latest'.
-  Bleeding Edge                  The master branch. An update installs it when --Automatic Update Target Version-- is 'edge'.
+  The latest tagged release      The newest vX.Y.Z tag.
+  Bleeding Edge                  The master branch, as it stands.
 
 Every older tagged release is unsupported. A fix is never backported to one. Update to the latest tagged release to receive it.
+
+TO INSTALL A FIX, unpack the release over your installation's Application folder, then run --config --repair & -fp, as Upgrading in README.md
+says. php cloudCore.php -u installs no release of HRCloud3 yet. It stops with error 29006 & changes nothing, because a release of HRCloud3
+holds no config.php.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -81,7 +85,7 @@ A reporter who asks not to be named is not named.
 
 The sandbox is the security boundary. Every dependency that parses an uploaded file is assumed to be exploitable, so it runs inside bubblewrap with no network.
 Sanitizers, filters & lint checks are convenience layers. They are never relied on as a boundary.
-HRCloud3 sets no cookie, keeps no database & makes no third party connection. A signed in page holds a short lived key in its memory, never in a cookie.
+HRCloud3 sets no cookie, keeps no database & makes no third party connection unless you ask for one. A signed in page holds a short lived key in its memory, never in a cookie.
 Serve accounts over HTTPS, as ABOUT_AUTHENTICATION.txt says.
 A way past a convenience layer is still a vulnerability & is still credited, even when the sandbox contains it.
 

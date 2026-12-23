@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.4.
+// / v1.1.6.
 // / The end of every page. It starts the script library, & the sign in library where accounts are on, & closes what header.php opened.
 // / From v1.1.0 it draws a button for each of this server's terms of service & privacy policy the Engine offers, below every page. Each
 // / sends a form of its own, which opens the document in a new tab, & which a button on the sign in page sends as well, by its id.
@@ -20,6 +20,8 @@
 // / & never in a page.
 // / From v1.1.4 a page whose request named an app draws itself again with that app, so a page that loads again, & a sign in on its way to
 // / the app page, still lead to the app.
+// / From v1.1.6 it draws itself again with the file the app was opened with as well, in the form it posts & never in the address, so a
+// / page that loads again, & a key traded on the way to it, still open that file.
 // / It reads $PageName, $InterfaceAssets, $InterfaceToUse, $LanguageToUse, $ColorToUse, $PageData, $EnginePageState & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt.
 // /
@@ -44,6 +46,8 @@ $footerHome = 'cloudCore.php?interface='.rawurlencode((string)$InterfaceToUse).'
 // / The fields that draw this page again. A sign in page draws the page its request asked for, which is where signing in leads.
 $footerHere = array(array('page', ($PageName === 'engine' ? (string)($PageData['Resume'] ?? 'home') : (string)$PageName)), array('interface', (string)$InterfaceToUse), array('language', (string)$LanguageToUse), array('color', (string)$ColorToUse));
 if (isset($PageData['App']['Name']) && is_string($PageData['App']['Name'])) $footerHere[] = array('App', $PageData['App']['Name']);
+if (isset($PageData['App']['Open']) && is_array($PageData['App']['Open'])) array_push($footerHere, array('AppOpenLibrary', (string)($PageData['App']['Open']['Library'] ?? '')),
+  array('AppOpenFolder', (string)($PageData['App']['Open']['Folder'] ?? '')), array('AppOpenName', (string)($PageData['App']['Open']['Name'] ?? '')));
 $footerMessages = $TextOutcomes;
 $footerMessages['password-short'] = $TextOutcomes['password-short'].' '.(int)($footerState['MinimumPasswordLength'] ?? 12).'.';
 $footerFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;

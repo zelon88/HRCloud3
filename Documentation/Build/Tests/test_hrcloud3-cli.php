@@ -1,5 +1,5 @@
 <?php
-// HRCloud3 v1.1.5. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
+// HRCloud3 v1.1.6. HRCloud3's acceptance test. It installs HRCloud3 & runs it as an administrator & a user would.
 //
 //   cd /path/to/HRCloud3
 //   sudo bash Documentation/Build/Tests/contained-install.sh php Documentation/Build/Tests/test_hrcloud3-cli.php
@@ -134,6 +134,11 @@ function namesBeneath($folderPath) {
     $foundNames[] = $entryName;
     if (is_dir($folderPath.'/'.$entryName) && !is_link($folderPath.'/'.$entryName)) $foundNames = array_merge($foundNames, namesBeneath($folderPath.'/'.$entryName)); }
   return $foundNames; }
+
+// Lists every name beneath a folder that is not in the form a sealed name is written in, from v1.1.6: ~ & letters of the alphabet
+// nameFormat() names, made at random, in which a short word may be found by chance, as big is in about one run in two hundred.
+function unsealedNamesBeneath($folderPath) {
+  return array_values(array_filter(namesBeneath($folderPath), function ($foundName) { return preg_match('/^~[a-z2-7]+$/D', (string)$foundName) !== 1; })); }
 
 // Says whether a logfile the web server account wrote holds every line named. A web request logs there & nowhere else.
 function webLogSays($expectedLines) {
@@ -882,7 +887,7 @@ check('files uploaded to Vault are kept encrypted, each the size the format says
   && strlen($storedBig) === 200192 && substr($storedBig, 0, 8) === 'HRPCRYPT' && strpos($storedBig, substr($bigFile, 5000, 32)) === FALSE
   && strpos((string)@file_get_contents(onDisk($bobVault.'/Files/hello.txt')), 'Hello') === FALSE && filesize(onDisk($bobVault.'/Files/hello.txt')) === 128 + strlen($hello) + 16
   && filesize(onDisk($bobVault.'/Files/empty.txt')) === 144 && webOwns(onDisk($bobVault.'/Files/big.bin'), 0600) && namesIn($bobVault.'/Incoming') === array()
-  && onDisk($bobVault.'/Files/big.bin') !== $bobVault.'/Files/big.bin' && count(preg_grep('/big|hello|empty/', namesBeneath($bobVault))) === 0
+  && onDisk($bobVault.'/Files/big.bin') !== $bobVault.'/Files/big.bin' && count(preg_grep('/big|hello|empty/', unsealedNamesBeneath($bobVault))) === 0
   && shownNamesBeneath($bobVault.'/Files') === array('big.bin', 'empty.txt', 'hello.txt'), $page.implode(' ', namesBeneath($bobVault)));
 check('Vault records the key its files need, in .hrcloud3 at its top, beside the space of each account', (string)@file_get_contents($vaultFolder.'/.hrcloud3/Encryption') === 'KeyId '.$dataKeyId."\n"
   && webOwns($vaultFolder.'/.hrcloud3/Encryption', 0600) && webOwns($vaultFolder.'/.hrcloud3', 0700) && namesIn($vaultFolder) === array('.hrcloud3', $bobFolder), implode(' ', namesIn($vaultFolder)));
@@ -914,7 +919,7 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
   'StorageDestinationFolder' => '', 'StorageWhenTaken' => 'keep'));
 list ($getStatus, $getHeaders, $getPage) = storageAsk('bob', array('StorageAction' => 'download', 'StorageLibrary' => 'Vault', 'StorageFolder' => 'Photos', 'StorageName' => 'greeting.txt'));
 check('& a folder copied into Vault is encrypted file by file, & sent decrypted', field($reply, 'Outcome') === 'copied'
-  && substr((string)@file_get_contents(onDisk($bobVault.'/Files/Photos/greeting.txt')), 0, 8) === 'HRPCRYPT' && $getPage === $hello && count(preg_grep('/Photos|greeting/', namesBeneath($bobVault))) === 0,
+  && substr((string)@file_get_contents(onDisk($bobVault.'/Files/Photos/greeting.txt')), 0, 8) === 'HRPCRYPT' && $getPage === $hello && count(preg_grep('/Photos|greeting/', unsealedNamesBeneath($bobVault))) === 0,
   $page.$getPage);
 
 $storedBigPath = mustBeInstallFolder(onDisk($bobVault.'/Files/big.bin'));
@@ -1056,7 +1061,7 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('S
 check('what bob uploads to Mine is sealed with his key, which each header names, & nothing of what he uploaded is on the disk', field($reply, 'Outcome') === 'uploaded'
   && sealedWith(onDisk($bobMine.'/Files/mine.txt')) === $bobKeyId && sealedWith(onDisk($bobMine.'/Files/mine-big.bin')) === $bobKeyId
   && strpos((string)@file_get_contents(onDisk($bobMine.'/Files/mine-big.bin')), substr($mineBig, 3000, 32)) === FALSE && strpos((string)@file_get_contents(onDisk($bobMine.'/Files/mine.txt')), 'Hello') === FALSE
-  && webOwns(onDisk($bobMine.'/Files/mine.txt'), 0600) && namesIn($bobMine.'/Incoming') === array() && count(preg_grep('/mine/', namesBeneath($bobMine.'/Files'))) === 0
+  && webOwns(onDisk($bobMine.'/Files/mine.txt'), 0600) && namesIn($bobMine.'/Incoming') === array() && count(preg_grep('/mine/', unsealedNamesBeneath($bobMine.'/Files'))) === 0
   && sealedNameTag(basename(onDisk($bobMine.'/Files/mine.txt'))) === nameKeyTag($bobKeyId), $page);
 check('his space records the key its files need, in Encryption beside Files, & Mine records no data key, because none was used',
   (string)@file_get_contents($bobMine.'/Encryption') === 'KeyId '.$bobKeyId."\n" && webOwns($bobMine.'/Encryption', 0600) && !file_exists($mineFolder.'/.hrcloud3/Encryption'),
@@ -1502,6 +1507,31 @@ check('HRAI finds files by what their names hold in every library he may open, t
   field($reply, 'Outcome') === 'found' && field($reply, 'Query') === 'greeting' && in_array('Drive/Photos/greeting.txt', $foundPlaces, TRUE) && in_array('Vault/Photos/greeting.txt', $foundPlaces, TRUE)
   && field($reply, 'More') === FALSE && $noneReply === array('Outcome' => 'found-none', 'Query' => 'unicorn collection') && $slashReply === array('Outcome' => 'query-invalid'),
   $page.$nonePage.$slashPage);
+// From v1.1.6 HRAI takes only quotation marks, straight or curly, from the ends of what it is asked to find. Until then it took 0, 1, 2, 8,
+// 9, C, D, x, the braces & the backslash too, so a name that began or ended with one was not found as asked. NCR-0039. Each is asked for
+// among six names in a folder of their own, the last of which ends in an accented letter, which a byte taken from its end would break.
+list ($folderStatus, $folderHeaders, $folderPage, $folderComplaint, $folderReply) = storageAsk('bob', array('StorageAction' => 'folder', 'StorageLibrary' => 'Drive', 'StorageNewName' => 'Finds'));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'upload', 'StorageLibrary' => 'Drive', 'StorageFolder' => 'Finds', 'StorageWhenTaken' => 'keep'),
+  array(array('2018 taxes.txt', 'taxes'), array('invoice-2021.txt', 'paid'), array('invoice-2025.txt', 'due'), array('CD list.txt', 'albums'), array('notes.txt', 'notes'),
+  array("voil\u{00C0}.txt", 'there')));
+$findsAsked = function ($requestTexts) {
+  $askedFinds = array();
+  foreach ($requestTexts as $requestText) {
+    list ($findStatus, $findHeaders, $findPage, $findComplaint, $findReply) = assistantAsk('bob', $requestText);
+    $foundNames = array();
+    foreach ((array)field($findReply, 'Entries') as $foundEntry) if (field($foundEntry, 'Library') === 'Drive' && field($foundEntry, 'Folder') === 'Finds') $foundNames[] = field($foundEntry, 'Name');
+    sort($foundNames);
+    $askedFinds[$requestText] = array(field($findReply, 'Outcome'), field($findReply, 'Query'), $foundNames); }
+  return $askedFinds; };
+$ncrFinds = $findsAsked(array('find 2018', 'find 2021', 'find CD', 'find invoice-2021', 'find notes'));
+check('HRAI finds a name that begins or ends with a digit or a letter as it is asked for, & nothing it was not asked for', field($folderReply, 'Outcome') === 'made'
+  && field($reply, 'Outcome') === 'uploaded' && $ncrFinds === array('find 2018' => array('found', '2018', array('2018 taxes.txt')), 'find 2021' => array('found', '2021', array('invoice-2021.txt')),
+  'find CD' => array('found', 'CD', array('CD list.txt')), 'find invoice-2021' => array('found', 'invoice-2021', array('invoice-2021.txt')), 'find notes' => array('found', 'notes', array('notes.txt'))),
+  json_encode($ncrFinds).$page);
+$quotedFinds = $findsAsked(array("find voil\u{00C0}", "find \u{201C}2018\u{201D}", "find \u{2018}CD\u{2019}", "find '2021'", 'find "invoice-2025"'));
+check('& a name that ends in an accented letter, & one asked for in quotes, straight or curly', $quotedFinds === array("find voil\u{00C0}" => array('found', "voil\u{00C0}", array("voil\u{00C0}.txt")),
+  "find \u{201C}2018\u{201D}" => array('found', '2018', array('2018 taxes.txt')), "find \u{2018}CD\u{2019}" => array('found', 'CD', array('CD list.txt')),
+  "find '2021'" => array('found', '2021', array('invoice-2021.txt')), 'find "invoice-2025"' => array('found', 'invoice-2025', array('invoice-2025.txt'))), json_encode($quotedFinds));
 list ($status, $headers, $page, $complaint, $reply) = assistantAsk('bob', 'How much space am I using?');
 check('HRAI says how much space bob keeps & the quota he may keep, as the quota counts them', field($reply, 'Outcome') === 'space' && is_int(field($reply, 'Used')) && field($reply, 'Used') > 200000
   && field($reply, 'Quota') === 1024 * 1048576, $page);
@@ -1674,7 +1704,7 @@ check('what bob uploads to Packed is written compressed, at the second version o
   field($reply, 'Outcome') === 'uploaded' && substr($storedLedger, 0, 12) === "HRPCRYPT\x02\x01\x01\x00" && substr($storedLedger, -16) === 'HRPINDEX'.pack('P', $ledgerChunks)
   && strlen($storedLedger) < 20000 && strpos($storedLedger, 'report line') === FALSE && substr($storedPhoto, 0, 12) === "HRPCRYPT\x01\x01\x00\x00"
   && strlen($storedPhoto) === 128 + strlen($ledgerText) + 16 * $ledgerChunks && substr($storedNote, 0, 9) === "HRPCRYPT\x01" && strlen($storedNote) === 128 + 5 + 16
-  && webOwns(onDisk($bobPacked.'/Files/ledger.txt'), 0600) && namesIn($bobPacked.'/Incoming') === array() && count(preg_grep('/ledger|photo|note/', namesBeneath($bobPacked))) === 0,
+  && webOwns(onDisk($bobPacked.'/Files/ledger.txt'), 0600) && namesIn($bobPacked.'/Incoming') === array() && count(preg_grep('/ledger|photo|note/', unsealedNamesBeneath($bobPacked))) === 0,
   $page.implode(' ', namesBeneath($bobPacked)));
 list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array('StorageAction' => 'list', 'StorageLibrary' => 'Packed'));
 $packedSizes = array();
@@ -1894,10 +1924,11 @@ check('no request made PHP complain while the Admin page was used', $storageComp
 signInFor('bob', $bobPasswordNow);
 list ($status, $said) = hrcloud3($installed, array('-v'));
 check('-v names the App Core, & Notes, which may be served & asks for storage', $status === 0 && strpos($said, '  '.str_pad('App Core', 28).'OK, '.$componentVersions['AppCore']."\n") !== FALSE
-  && strpos($said, "Apps\n  Notes                       OK, 1.0.0, Notes, may ask for storage\n") !== FALSE && !phpComplained($said), $said);
+  && strpos($said, "Apps\n  Notes                       OK, 1.0.1, Notes, may ask for storage\n") !== FALSE && !phpComplained($said), $said);
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'apps', 'SignInKey' => keyFor('bob')));
-check('the App Launcher draws one tile, for Notes, with its icon from the loader', $status === 200 && substr_count($page, "class='hrc3-app-tile'") === 1 && strpos($page, "data-hrc3-go='app' data-hrc3-app='Notes'") !== FALSE
+check('the App Launcher draws a tile for each app, Notes first, with its icon from the loader', $status === 200 && substr_count($page, "class='hrc3-app-tile'") === 3 && strpos($page, "data-hrc3-go='app' data-hrc3-app='Notes'") !== FALSE
   && strpos($page, "src='cloudCore.php?App=Notes&amp;AppFile=icon.svg'") !== FALSE && strpos($page, 'Write notes, kept in your own library.') !== FALSE && strpos($page, 'No app can be opened') === FALSE
+  && strpos($page, "data-hrc3-app='Notes'") < strpos($page, "data-hrc3-app='Images'") && strpos($page, "data-hrc3-app='Images'") < strpos($page, "data-hrc3-app='Music'")
   && $complaint === '' && !phpComplained($page), $page);
 $launcherHeaders = $headers;
 list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'app', 'App' => 'Notes', 'SignInKey' => keyFor('bob')));
@@ -1986,6 +2017,106 @@ list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_me
 check('& one that takes 2.2 MB more is refused, quota, & changes nothing', field($reply, 'Outcome') === 'quota' && (string)@file_get_contents($bigPath) === $grownNote
   && namesIn($bobSpace.'/Incoming') === array(), $page);
 rewriteInstalled($configPath, $packedConfig);
+// From v1.1.6 a file read or written, new or over another, is answered with its version, as Storage-Version, & a write over may name the
+// version it means to replace, as StorageWriteExpect, & is refused, changed, where the file is another version now.
+$versionOf = function ($headers) { return (preg_match('/^Storage-Version: ([a-f0-9]{32})\r?$/mi', (string)$headers, $versionMatch) === 1) ? $versionMatch[1] : ''; };
+$shoppingRead = array_merge($noteFolder, array('StorageAction' => 'download', 'StorageName' => 'Shopping.txt'));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', $shoppingRead);
+list ($againStatus, $againHeaders, $againPage) = storageAsk('bob', $shoppingRead);
+$firstVersion = $versionOf($readHeaders);
+check('a file read is answered with its version, which is the same however often it is read', $readStatus === 200 && $readPage === 'eggs & milk' && $firstVersion !== '' && $versionOf($againHeaders) === $firstVersion,
+  $readHeaders);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over',
+  'StorageWriteExpect' => $firstVersion)), array(array('upload', 'eggs, milk & bread')));
+$secondVersion = $versionOf($headers);
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', $shoppingRead);
+check('a write over that names the version it read is written, & answered with the version it wrote, which a read then answers', field($reply, 'Outcome') === 'written' && $secondVersion !== ''
+  && $secondVersion !== $firstVersion && $readPage === 'eggs, milk & bread' && $versionOf($readHeaders) === $secondVersion, $headers.$page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over',
+  'StorageWriteExpect' => $firstVersion)), array(array('upload', 'only eggs')));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', $shoppingRead);
+check('one that names a version written over since is refused, changed, with no version, & what was written since is kept', field($reply, 'Outcome') === 'changed' && $versionOf($headers) === ''
+  && $readPage === 'eggs, milk & bread' && $versionOf($readHeaders) === $secondVersion && namesIn($bobSpace.'/Incoming') === array(), $page);
+$expectRefusals = array();
+foreach (array('not hexadecimal' => array('over', str_repeat('g', 32)), 'upper case' => array('over', strtoupper($secondVersion)), 'too short' => array('over', substr($secondVersion, 0, 31)),
+  'empty' => array('over', ''), 'for a new file' => array('new', $secondVersion)) as $expectName => $expectAsk) {
+  list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => ($expectAsk[0] === 'new' ? 'Fresh.txt' : 'Shopping.txt'),
+    'StorageWriteMode' => $expectAsk[0], 'StorageWriteExpect' => $expectAsk[1])), array(array('upload', 'nothing')));
+  $expectRefusals[$expectName] = field($reply, 'Outcome'); }
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', $shoppingRead);
+list ($listStatus, $listHeaders, $listPage, $listComplaint, $listed) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'list')));
+check('a version that cannot be one, or one named for a new file, is refused, action-invalid, & is never written as if none were named', $expectRefusals === array('not hexadecimal' => 'action-invalid',
+  'upper case' => 'action-invalid', 'too short' => 'action-invalid', 'empty' => 'action-invalid', 'for a new file' => 'action-invalid') && $readPage === 'eggs, milk & bread'
+  && !in_array('Fresh.txt', entryNames($listed), TRUE), json_encode($expectRefusals));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over')),
+  array(array('upload', 'eggs, milk & bread')));
+$thirdVersion = $versionOf($headers);
+check('a write over that names no version is written as before, & a file written again with what it held keeps its version, because nothing in it is another', field($reply, 'Outcome') === 'written'
+  && $thirdVersion !== '' && $thirdVersion === $secondVersion, $headers.$page);
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'rename', 'StorageName' => 'Shopping.txt', 'StorageNewName' => 'List.txt')));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'download', 'StorageName' => 'List.txt')));
+list ($backStatus, $backHeaders, $backPage, $backComplaint, $backReply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'rename', 'StorageName' => 'List.txt', 'StorageNewName' => 'Shopping.txt')));
+check('a file renamed keeps its version, so a note renamed while it is open is still written over', field($reply, 'Outcome') === 'renamed' && $versionOf($readHeaders) === $thirdVersion
+  && field($backReply, 'Outcome') === 'renamed', $page.$readHeaders);
+// / A file is made with a version, as a note is before anything is typed in it, so the first write over it can name what it replaces.
+$madeNote = array_merge($noteFolder, array('StorageName' => 'Made.txt'));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($madeNote, array('StorageAction' => 'write', 'StorageWriteMode' => 'new')), array(array('upload', '')));
+$madeVersion = $versionOf($headers);
+$madeOutcomes = array(field($reply, 'Outcome'));
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', array_merge($madeNote, array('StorageAction' => 'download')));
+$madeReads = $versionOf($readHeaders);
+foreach (array('written by another page' => array('StorageWriteMode' => 'over'), 'written by the page that made it' => array('StorageWriteMode' => 'over', 'StorageWriteExpect' => $madeVersion),
+  'made again' => array('StorageWriteMode' => 'new')) as $madeText => $madeFields) {
+  list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($madeNote, array('StorageAction' => 'write'), $madeFields), array(array('upload', $madeText)));
+  $madeOutcomes[] = field($reply, 'Outcome').($versionOf($headers) !== '' ? ', with a version' : ''); }
+list ($againStatus, $againHeaders, $againPage) = storageAsk('bob', array_merge($madeNote, array('StorageAction' => 'download')));
+check('a file made new is answered with the version it is, which a read then answers, so a write over it that names that version is refused, changed, once another page wrote it, & a name taken answers none',
+  $madeVersion !== '' && $madeReads === $madeVersion && $readPage === '' && $madeOutcomes === array('written', 'written, with a version', 'changed', 'exists') && $againPage === 'written by another page',
+  $madeVersion.' '.$madeReads.' '.json_encode($madeOutcomes).' '.$againPage);
+// / Every write over takes a lock while it is put in place, on a file of its own in Libraries, named for the path of the file it replaces,
+// / & holds nothing open on that file. The suite takes that lock here, as another write would, on a lock file it gives the web server
+// / account as a write would, so each write over, naming a version or not, waits for it about two seconds, & is answered busy.
+$shoppingLock = $librariesFolder.'/'.hash('sha256', $bobSpace.'/Files/Apps/Notes/Shopping.txt').'.lock';
+$heldShopping = @fopen($shoppingLock, 'c');
+$shoppingIsHeld = (is_resource($heldShopping) && chown($shoppingLock, 'www-data') && chmod($shoppingLock, 0600) && flock($heldShopping, LOCK_EX));
+$heldOutcomes = $heldSeconds = array();
+foreach (array('naming its version' => array('StorageWriteExpect' => $thirdVersion), 'naming none' => array()) as $heldName => $heldExpect) {
+  $heldStarted = microtime(TRUE);
+  list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over'), $heldExpect),
+    array(array('upload', 'held')));
+  $heldSeconds[$heldName] = round(microtime(TRUE) - $heldStarted, 2);
+  $heldOutcomes[$heldName] = field($reply, 'Outcome'); }
+if (is_resource($heldShopping)) { flock($heldShopping, LOCK_UN); fclose($heldShopping); }
+list ($readStatus, $readHeaders, $readPage) = storageAsk('bob', $shoppingRead);
+check('a write over a file another write holds waits for it about two seconds, & is answered busy, whether it names a version or not, & changes nothing', $shoppingIsHeld
+  && $heldOutcomes === array('naming its version' => 'busy', 'naming none' => 'busy') && min($heldSeconds) >= 1.8 && $readPage === 'eggs, milk & bread' && $versionOf($readHeaders) === $thirdVersion
+  && namesIn($bobSpace.'/Incoming') === array(), json_encode($heldOutcomes).' '.json_encode($heldSeconds));
+list ($status, $headers, $page, $complaint, $reply) = storageAsk('bob', array_merge($noteFolder, array('StorageAction' => 'write', 'StorageName' => 'Shopping.txt', 'StorageWriteMode' => 'over',
+  'StorageWriteExpect' => $thirdVersion)), array(array('upload', 'eggs, milk & bread')));
+$thirdVersion = $versionOf($headers);
+check('& once it is let go, the next is written, & takes the lock file away as it lets go, so Libraries keeps none', field($reply, 'Outcome') === 'written' && $thirdVersion !== ''
+  && preg_grep('/^[a-f0-9]{64}\.lock$/D', namesIn($librariesFolder)) === array(), implode(' ', namesIn($librariesFolder)));
+// From v1.1.6 Images & Music open a file the Files page names. The Files page is told of each, & the app page is handed the file, from a form.
+list ($status, $said) = hrcloud3($installed, array('-v'));
+check('-v names Images & Music, & what each opens', $status === 0 && strpos($said, "  Images                      OK, 1.0.0, Images, opens png, jpg, jpeg, gif, webp, avif, bmp, svg, ico\n") !== FALSE
+  && strpos($said, "  Music                       OK, 1.0.0, Music, opens mp3, m4a, aac, ogg, oga, opus, wav, flac, weba\n") !== FALSE, $said);
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array('page' => 'files', 'SignInKey' => keyFor('bob')));
+check('the Files page is told of each app that opens files, by its name, its title & the kinds it opens, & of nothing else of it', $status === 200
+  && strpos($page, '"openers":[{"Name":"Images","Title":"Images","Opens":["png","jpg","jpeg","gif","webp","avif","bmp","svg","ico"]},{"Name":"Music","Title":"Music","Opens":["mp3","m4a","aac","ogg","oga","opus","wav","flac","weba"]}]') !== FALSE
+  && $complaint === '' && !phpComplained($page), $page);
+$openPhoto = array('page' => 'app', 'App' => 'Images', 'AppOpenLibrary' => 'Drive', 'AppOpenFolder' => 'Apps/Notes', 'AppOpenName' => 'Day <1> & "night".png');
+list ($status, $headers, $page, $complaint) = webRequest('POST', '', array_merge($openPhoto, array('SignInKey' => keyFor('bob'))));
+check('the app page frames Images below a bar that names the file it was opened with, as text, & goes back to its folder in the Files page', $status === 200
+  && strpos($page, "<iframe class='hrc3-app-frame' id='hrc3AppFrame' title='Images' src='cloudCore.php?App=Images&amp;AppFile=images.html'") !== FALSE
+  && strpos($page, "data-hrc3-go='files' data-hrc3-fragment='Drive/Apps/Notes'") !== FALSE && strpos($page, 'Day &lt;1&gt; &amp; &quot;night&quot;.png</p>') !== FALSE
+  && strpos($page, 'Day <1>') === FALSE && $complaint === '' && !phpComplained($page), $page);
+check('& hands its script the file, by its library, its folder, its name & its kind, & the page draws itself again with it, in a form', strpos($page, '"opened":{"Library":"Drive","Folder":"Apps\/Notes",'
+  .'"Name":"Day \u003C1\u003E \u0026 \u0022night\u0022.png","Kind":"png"}') !== FALSE && strpos($page, '["AppOpenName","Day \u003C1\u003E \u0026 \u0022night\u0022.png"]') !== FALSE, $page);
+check('& never names it in the window\'s title', strpos($page, '<title>Images - HRCloud3</title>') !== FALSE, $page);
+list ($status, $headers, $page, $complaint) = webRequest('POST', 'AppOpenLibrary=Drive&AppOpenFolder=Apps%2FNotes&AppOpenName=photo.png', array('page' => 'app', 'App' => 'Images', 'SignInKey' => keyFor('bob')));
+list ($notesStatus, $notesHeaders, $notesPage) = webRequest('POST', '', array('page' => 'app', 'App' => 'Notes', 'AppOpenLibrary' => 'Drive', 'AppOpenFolder' => '', 'AppOpenName' => 'photo.png', 'SignInKey' => keyFor('bob')));
+check('a file named in the address, or for an app that opens nothing, is not opened, & no bar is drawn', $status === 200 && strpos($page, '"opened":null') !== FALSE && strpos($page, 'hrc3-app-bar') === FALSE
+  && strpos($notesPage, '"opened":null') !== FALSE && strpos($notesPage, 'hrc3-app-bar') === FALSE && strpos($notesPage, 'AppOpenName') === FALSE, $page.$notesPage);
 check('no request made PHP complain while apps were used', $storageComplaints === array(), implode("\n", $storageComplaints));
 
 

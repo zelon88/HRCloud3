@@ -1,5 +1,5 @@
 <?php
-// HRProprietary Engine v5.1.4ur, as HRCloud3 v1.1.4 carries it. The unit suite of the App Core, held to every rule ABOUT_APPS.txt says it has.
+// HRProprietary Engine v5.1.4ur, as HRCloud3 v1.1.6 carries it. The unit suite of the App Core, held to every rule ABOUT_APPS.txt says it has.
 //
 //   sudo bash Documentation/Build/Tests/contained.sh php Documentation/Build/Tests/test_apps-cli.php
 // Run it from the root of the application under test. A tree named after it is tested instead, & must be that root.
@@ -128,7 +128,7 @@ simpleApp('BadTitle', array('Title' => "Two\nlines"));
 simpleApp('Other', array('Name' => 'Notes'));
 simpleApp('Big', array('Description' => 'A test app.'));
 appFile('Big/app.json', manifest('Big', array())."\n".str_repeat(' ', 16384));
-$EngineAcceptedApps = array('Notes' => 'v1.0.0', 'Plain' => 'v1.0.0', 'Script' => 'v1.0.0', 'Hidden' => 'v1.0.0', 'Linked' => 'v1.0.0', 'Deep' => 'v1.0.0', 'Wrong' => 'v1.0.0',
+$EngineAcceptedApps = array('Notes' => 'v1.0.1', 'Plain' => 'v1.0.0', 'Script' => 'v1.0.0', 'Hidden' => 'v1.0.0', 'Linked' => 'v1.0.0', 'Deep' => 'v1.0.0', 'Wrong' => 'v1.0.0',
   'Twice' => 'v1.0.0', 'Extra' => 'v1.0.0', 'Nested' => 'v1.0.0', 'Asks' => 'v1.0.0', 'AsksTwice' => 'v1.0.0', 'NoPage' => 'v1.0.0', 'BadIcon' => 'v1.0.0', 'BadTitle' => 'v1.0.0',
   'Other' => 'v1.0.0', 'Big' => 'v1.0.0', 'Absent' => 'v1.0.0', 'lower' => 'v1.0.0', 'Vers' => 'one', 7 => 'v1.0.0');
 
@@ -141,13 +141,13 @@ check('a path is up to 8 plain names, each beginning with a letter or a digit, e
 check('every folder\'s index.html is never one of an app\'s files', !appFilePathIsUsable('index.html') && !appFilePathIsUsable('css/INDEX.HTML') && appFilePathIsUsable('notes.html'));
 check('an app holds pages, scripts, styles, JSON, pictures & fonts, & nothing else', array_keys(appFileTypes()) === array('html', 'js', 'css', 'json', 'svg', 'png', 'webp', 'woff2')
   && appFileTypes()['html'] === 'text/html; charset=utf-8' && appFileTypes()['js'] === 'text/javascript; charset=utf-8');
-check('storage is the one thing an app may ask for', appPermissions() === array('storage'));
+check('an app may ask for storage, & from HRCloud3 v1.1.6 to open the file its user opened it with, & for nothing else', appPermissions() === array('storage', 'open'));
 
 
 // Part 2. The application's allowlist, $EngineAcceptedApps.
 $accepted = getAcceptedApps();
 check('every plain name pinned to v & three numbers is accepted, in the order the contract names them', array_keys($accepted) === array('Notes', 'Plain', 'Script', 'Hidden', 'Linked', 'Deep', 'Wrong',
-  'Twice', 'Extra', 'Nested', 'Asks', 'AsksTwice', 'NoPage', 'BadIcon', 'BadTitle', 'Other', 'Big', 'Absent') && $accepted['Notes'] === 'v1.0.0', json_encode(array_keys($accepted)));
+  'Twice', 'Extra', 'Nested', 'Asks', 'AsksTwice', 'NoPage', 'BadIcon', 'BadTitle', 'Other', 'Big', 'Absent') && $accepted['Notes'] === 'v1.0.1', json_encode(array_keys($accepted)));
 check('a name that is not plain, & a pin that is not a version, each cost that entry, with a warning', logHolds('WARNING!!! The application\'s list of accepted apps names lower, which is not a plain name. It was refused.')
   && logHolds('WARNING!!! The application\'s list of accepted apps names 7, which is not a plain name. It was refused.')
   && logHolds('WARNING!!! The application\'s list of accepted apps pins Vers to something that is not a version. It was refused.'), implode("\n", $TestLog));
@@ -178,14 +178,14 @@ check('an app of more than 256 files is more than an app may hold', !$folderIsCl
 
 
 // Part 4. The manifest, app.json, which names each of nine keys once & nothing else.
-list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/Notes', 'Notes', 'v1.0.0');
+list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/Notes', 'Notes', 'v1.0.1');
 check('Notes\'s manifest says who it is, its page, its icon & that it asks for storage', $manifestIsUsable && $manifestIsJudged && $manifestProblem === '' && $appManifest['Entry'] === 'notes.html'
   && $appManifest['Icon'] === 'icon.svg' && $appManifest['Permissions'] === array('storage') && $appManifest['Title'] === 'Notes', $manifestProblem);
 $expectedProblems = array(
   'Wrong' => 'it reports v2.0.0 & the application requires v1.0.0',
-  'Twice' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once & nothing else',
-  'Extra' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once & nothing else',
-  'Nested' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once & nothing else',
+  'Twice' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once, & Opens once where it asks to open files, & nothing else',
+  'Extra' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once, & Opens once where it asks to open files, & nothing else',
+  'Nested' => 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once, & Opens once where it asks to open files, & nothing else',
   'Asks' => 'its manifest asks for something no app may have, or asks twice',
   'AsksTwice' => 'its manifest asks for something no app may have, or asks twice',
   'BadIcon' => 'its manifest\'s Icon is not a picture an app may hold',
@@ -226,9 +226,9 @@ check('a name that is not text is not served either', verifyApp(array('Notes'))[
 $TestLog = array();
 $usable = usableApps();
 check('the App Launcher is told of each app that may be served, in the order the contract names them, & of no other', array_column($usable, 'Name') === array('Notes', 'Plain'), json_encode(array_column($usable, 'Name')));
-check('each is described by its manifest, with the addresses of its page & its icon, & never where it is on the disk', isset($usable[0]) && array_keys($usable[0]) === array('Name', 'Version', 'Title', 'Description', 'Author',
-  'License', 'Permissions', 'Page', 'Icon') && $usable[0]['Page'] === 'cloudCore.php?App=Notes&AppFile=notes.html' && $usable[0]['Icon'] === 'cloudCore.php?App=Notes&AppFile=icon.svg'
-  && strpos(json_encode($usable), $InstLoc) === FALSE, json_encode($usable));
+check('each is described by its manifest, with the kinds of file it opens, the addresses of its page & its icon, & never where it is on the disk', isset($usable[0]) && array_keys($usable[0]) === array('Name', 'Version', 'Title',
+  'Description', 'Author', 'License', 'Permissions', 'Opens', 'Page', 'Icon') && $usable[0]['Opens'] === array() && $usable[0]['Page'] === 'cloudCore.php?App=Notes&AppFile=notes.html'
+  && $usable[0]['Icon'] === 'cloudCore.php?App=Notes&AppFile=icon.svg' && strpos(json_encode($usable), $InstLoc) === FALSE, json_encode($usable));
 check('a file in a folder keeps its slash in its address, & everything else is encoded', appAddress('Plain', 'css/look.css') === 'cloudCore.php?App=Plain&AppFile=css/look.css'
   && appAddress('Plain', 'a b.css') === 'cloudCore.php?App=Plain&AppFile=a%20b.css');
 check('the apps refused were said once this request, & listing them again says nothing more', !logHolds('The app Notes') && !logHolds('The app Plain'), implode("\n", $TestLog));
@@ -314,7 +314,7 @@ $reportSections = appReportSections();
 $rows = array();
 foreach ($reportSections['Apps'] as $reportRow) $rows[$reportRow['Label']] = $reportRow;
 check('-v names each app the application accepts, OK with its version, its title & what it may ask for, or FAILED with why', array_keys($reportSections) === array('Apps') && count($rows) === 18
-  && $rows['Notes'] === array('Label' => 'Notes', 'Text' => 'OK, 1.0.0, Notes, may ask for storage', 'Failed' => FALSE) && $rows['Plain']['Text'] === 'OK, 1.0.0, Plain' && $rows['Plain']['Failed'] === FALSE
+  && $rows['Notes'] === array('Label' => 'Notes', 'Text' => 'OK, 1.0.1, Notes, may ask for storage', 'Failed' => FALSE) && $rows['Plain']['Text'] === 'OK, 1.0.0, Plain' && $rows['Plain']['Failed'] === FALSE
   && $rows['Script'] === array('Label' => 'Script', 'Text' => 'FAILED, it holds run.php, which no app may hold', 'Failed' => TRUE) && $rows['Absent']['Text'] === 'FAILED, its folder is not there',
   json_encode(array_column($reportSections['Apps'], 'Text')));
 check('& what it already said this request it does not say again', count($TestLog) === 0, implode("\n", $TestLog));
@@ -325,5 +325,76 @@ $EngineAcceptedApps = $keptList;
 
 // Part 11. The core reads its version without executing, as every component is read.
 check('the App Core declares its version as every core does, so the kernel can read it without running it', preg_match('/^\$AppCoreVersion = \'v[0-9]+\.[0-9]+\.[0-9]+(?:u?r)?\';$/m', (string)file_get_contents($appCoreFile)) === 1);
+
+
+// Part 12. Opening a user's file with an app, from HRCloud3 v1.1.6. An app that asks to open files names the kinds it opens, as Opens,
+// & the Files page posts the one file its user chose, which requestedAppOpen() reads from the form alone.
+$kinds = function ($count) { return array_map(function ($number) { return 'k'.$number; }, range(1, $count)); };
+check('a manifest\'s Opens is 1 to 16 kinds, each once, each 1 to 16 lowest case letters & digits', appOpensAreUsable(array('png')) && appOpensAreUsable(array('png', 'jpg', 'mp3', 'm4a'))
+  && appOpensAreUsable($kinds(16)) && !appOpensAreUsable($kinds(17)) && !appOpensAreUsable(array()) && !appOpensAreUsable(array('png', 'png')) && !appOpensAreUsable(array('PNG'))
+  && !appOpensAreUsable(array('.png')) && !appOpensAreUsable(array('p g')) && !appOpensAreUsable(array(str_repeat('a', 17))) && !appOpensAreUsable(array('')) && !appOpensAreUsable(array(7))
+  && !appOpensAreUsable(array('one' => 'png')) && !appOpensAreUsable('png') && !appOpensAreUsable(array(array('png'))) && !appOpensAreUsable(NULL));
+simpleApp('Opener', array('Permissions' => array('open'), 'Opens' => array('png', 'jpg')));
+simpleApp('Both', array('Permissions' => array('storage', 'open'), 'Opens' => array('txt')));
+simpleApp('Sneaky', array('Description' => 'It "Opens": nothing at all.'));
+simpleApp('OpensAlone', array('Opens' => array('png')));
+simpleApp('OpenAlone', array('Permissions' => array('open')));
+simpleApp('OpensBad', array('Permissions' => array('open'), 'Opens' => array('PNG')));
+simpleApp('OpensEmpty', array('Permissions' => array('open'), 'Opens' => array()));
+simpleApp('OpensNested', array('Permissions' => array('open'), 'Opens' => array(array('png'))));
+simpleApp('OpensTwice', array());
+appFile('OpensTwice/app.json', str_replace('"Opens": [', '"Opens": ["jpg"],'."\n    ".'"Opens": [', manifest('OpensTwice', array('Permissions' => array('open'), 'Opens' => array('png')))));
+$EngineAcceptedApps = array('Notes' => 'v1.0.1', 'Plain' => 'v1.0.0', 'Opener' => 'v1.0.0', 'Both' => 'v1.0.0', 'Sneaky' => 'v1.0.0', 'OpensAlone' => 'v1.0.0', 'OpenAlone' => 'v1.0.0',
+  'OpensBad' => 'v1.0.0', 'OpensEmpty' => 'v1.0.0', 'OpensNested' => 'v1.0.0', 'OpensTwice' => 'v1.0.0');
+list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/Opener', 'Opener', 'v1.0.0');
+check('an app that asks to open files names the kinds it opens, & its manifest carries them', $manifestIsUsable && $manifestIsJudged && $manifestProblem === '' && $appManifest['Permissions'] === array('open')
+  && $appManifest['Opens'] === array('png', 'jpg'), $manifestProblem);
+list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/Notes', 'Notes', 'v1.0.1');
+check('a manifest that names no Opens is read as it always was, & opens nothing', $manifestIsUsable && $manifestIsJudged && $appManifest['Opens'] === array() && count($appManifest) === 10, $manifestProblem);
+list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/Sneaky', 'Sneaky', 'v1.0.0');
+check('a description that holds the word Opens & a colon is not taken for the key', $manifestIsUsable && $manifestIsJudged && $appManifest['Opens'] === array(), $manifestProblem);
+$opensProblem = 'its manifest\'s Opens is not 1 to 16 kinds of file, each once, beside the open permission';
+$keysProblem = 'its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon, Permissions once, & Opens once where it asks to open files, & nothing else';
+foreach (array('OpensAlone' => $opensProblem, 'OpenAlone' => $opensProblem, 'OpensBad' => $opensProblem, 'OpensEmpty' => $opensProblem, 'OpensNested' => $keysProblem, 'OpensTwice' => $keysProblem)
+  as $appName => $expectedProblem) {
+  list ($manifestIsUsable, $appManifest, $manifestProblem, $manifestIsJudged) = readAppManifest($InstLoc.'/Resources/Apps/'.$appName, $appName, 'v1.0.0');
+  check('a manifest like '.$appName.'\'s says nothing, & says '.$expectedProblem, !$manifestIsUsable && $manifestIsJudged && $appManifest === array() && $manifestProblem === $expectedProblem, $manifestProblem); }
+$TestLog = array();
+$opener = describeAppForPage(verifyApp('Opener')[1]);
+check('a page is told the kinds an app opens', $opener['Opens'] === array('png', 'jpg') && $opener['Permissions'] === array('open'), json_encode($opener));
+check('the Files page is told of each app that may be served & opens files, in the order the contract names them, by its name, its title & what it opens alone',
+  openingApps() === array(array('Name' => 'Opener', 'Title' => 'Opener', 'Opens' => array('png', 'jpg')), array('Name' => 'Both', 'Title' => 'Both', 'Opens' => array('txt'))), json_encode(openingApps()));
+$_GET = array();
+$_POST = array('AppOpenLibrary' => 'Drive', 'AppOpenFolder' => 'Photos/2026', 'AppOpenName' => 'Beach day.JPG');
+check('a file the form names, of a kind the app opens, is the file it opens, by its library, its folder, its name & its kind', requestedAppOpen($opener) === array(TRUE, array('Library' => 'Drive',
+  'Folder' => 'Photos/2026', 'Name' => 'Beach day.JPG', 'Kind' => 'jpg')), json_encode(requestedAppOpen($opener)));
+$_POST = array('AppOpenLibrary' => 'Drive', 'AppOpenFolder' => '', 'AppOpenName' => 'é.png');
+check('a file at the top of its library has no folder', requestedAppOpen($opener) === array(TRUE, array('Library' => 'Drive', 'Folder' => '', 'Name' => 'é.png', 'Kind' => 'png')));
+$_GET = array('AppOpenLibrary' => 'Drive', 'AppOpenFolder' => 'Photos', 'AppOpenName' => 'beach.png');
+$_POST = array();
+check('a file the address names is never opened, so a file\'s name never reaches a log or a browser\'s history', requestedAppOpen($opener) === array(FALSE, array()));
+$_GET = array();
+$_POST = array('AppOpenLibrary' => 'Drive', 'AppOpenFolder' => 'Photos', 'AppOpenName' => 'beach.png');
+check('a file is opened only with an app that asks to open files', requestedAppOpen(describeAppForPage(verifyApp('Notes')[1])) === array(FALSE, array()) && requestedAppOpen(array()) === array(FALSE, array()));
+$_POST['AppOpenName'] = 'notes.txt';
+check('& only where its kind is one the app opens', requestedAppOpen($opener) === array(FALSE, array()) && requestedAppOpen(describeAppForPage(verifyApp('Both')[1]))[1]['Kind'] === 'txt');
+$TestLog = array();
+foreach (array(array('AppOpenLibrary', 'Dr/ive'), array('AppOpenLibrary', '../Drive'), array('AppOpenLibrary', 'Drive '), array('AppOpenLibrary', ''), array('AppOpenLibrary', str_repeat('a', 33)),
+  array('AppOpenLibrary', array('Drive')), array('AppOpenFolder', '/Photos'), array('AppOpenFolder', 'Photos/'), array('AppOpenFolder', 'Photos//2026'), array('AppOpenFolder', '../Photos'),
+  array('AppOpenFolder', 'Photos/..'), array('AppOpenFolder', "Pho\ntos"), array('AppOpenFolder', ' Photos'), array('AppOpenFolder', str_repeat('a/', 32).'a'), array('AppOpenFolder', array('Photos')),
+  array('AppOpenName', 'a/b.png'), array('AppOpenName', '..'), array('AppOpenName', ' beach.png'), array('AppOpenName', "beach\x01.png"), array('AppOpenName', "\xC3\x28.png"),
+  array('AppOpenName', str_repeat('a', 252).'.png'), array('AppOpenName', array('beach.png')), array('AppOpenName', ''), array('AppOpenName', 'png')) as $changed) {
+  $_POST = array('AppOpenLibrary' => 'Drive', 'AppOpenFolder' => 'Photos', 'AppOpenName' => 'beach.png');
+  $_POST[$changed[0]] = $changed[1];
+  check('a form whose '.$changed[0].' is '.json_encode($changed[1]).' names no file', requestedAppOpen($opener) === array(FALSE, array())); }
+check('& none of those is a warning, because any request may name anything', count($TestLog) === 0, implode("\n", $TestLog));
+$_POST = array();
+check('a name is checked whole, as the Storage Core checks one', openedNameIsUsable('beach.png') && openedNameIsUsable(str_repeat('a', 251).'.png') && openedNameIsUsable('.png') && !openedNameIsUsable(str_repeat('a', 252).'.png')
+  && !openedNameIsUsable('.') && !openedNameIsUsable("tab\t") && !openedNameIsUsable('') && !openedNameIsUsable(7));
+$rows = array();
+foreach (appReportSections()['Apps'] as $reportRow) $rows[$reportRow['Label']] = $reportRow['Text'];
+check('-v says what an app opens, & what else it may ask for', $rows['Opener'] === 'OK, 1.0.0, Opener, opens png, jpg' && $rows['Both'] === 'OK, 1.0.0, Both, may ask for storage, opens txt'
+  && $rows['Notes'] === 'OK, 1.0.1, Notes, may ask for storage', json_encode($rows));
+$EngineAcceptedApps = $keptList;
 
 finish('apps');

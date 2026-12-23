@@ -14,6 +14,8 @@ v5.1.4ur.
 This file documents apps: what an app is, where one lives, how it is pinned, what its manifest says, what it may hold, how the App Core
 serves it, the sandbox it runs in, what it may ask the page around it for & how it is answered, & how one is written. Notes is the first.
 HRCloud3 v1.1.4 brought apps to its copy of the Engine, & ENGINE_RECONCILIATION_HRCLOUD3.txt proposes them to canon.
+From HRCloud3 v1.1.6 an app may ask to open a user's files, of the kinds its manifest names, & is handed the one file its user opened it
+with from the Files page, to read. Images & Music are the first that do, & Notes writes over a note only at the version it read.
 For the values an application names in its contract, see ABOUT_ENGINE_CONTRACT.txt. For each warning, see ERROR_DESCRIPTIONS.txt.
 
 HARDWARE REQUIREMENTS ...
@@ -53,8 +55,11 @@ Every folder holds its own index.html, which keeps it from being listed, & which
 
 THE CONTRACT NAMES EACH APP, & THE EXACT VERSION IT MUST REPORT, IN $EngineAcceptedApps.
   $EngineAcceptedApps = array(
-    'Notes' => 'v1.0.0');
-An application that names none offers no app. The version is the one its manifest names as Version, exactly.
+    'Notes' => 'v1.0.1',
+    'Images' => 'v1.0.0',
+    'Music' => 'v1.0.0');
+An application that names none offers no app. The version is the one its manifest names as Version, exactly. The order is the order the
+App Launcher draws them in, & the order the Files page offers the apps that open a kind of file in.
 
 THE ENTRY POINT PINS THE APP CORE, AS IT PINS EVERY CORE, IN $RequiredAppCoreVersion.
 An application that pins none offers no app, whatever its contract says, & never loads the App Core. The App Core is
@@ -69,8 +74,8 @@ php <entry point> --build --pins checks each app's pin in the contract against t
 --The Manifest--
 
 EVERY APP HAS ONE MANIFEST, app.json, AT THE TOP OF ITS FOLDER.
-It is one JSON object of at most 16 KiB, with nothing nested in it but its list of permissions, that names each of these once &
-nothing else, so what it says can be read only one way.
+It is one JSON object of at most 16 KiB, with nothing nested in it but its list of permissions & its list of the kinds it opens, that
+names each of these once & nothing else, so what it says can be read only one way.
   Name          The folder's name.
   Version       v & three numbers, exactly the version the contract pins.
   Title         1 to 40 characters, which the App Launcher shows & the app page is titled with.
@@ -79,12 +84,15 @@ nothing else, so what it says can be read only one way.
   License       1 to 40 characters.
   Entry         The app's page, a path below its folder ending .html.
   Icon          Its picture, a path below its folder ending .svg, .png or .webp, which the App Launcher shows.
-  Permissions   What it may ask the page around it for, each once. storage is the one there is.
-None of the text may hold a control character. An app whose manifest says anything else is refused whole.
+  Permissions   What it may ask the page around it for, each once. storage & open, from HRCloud3 v1.1.6, are the two there are.
+  Opens         From HRCloud3 v1.1.6, & only in a manifest whose Permissions name open, which must name it: the kinds of file it opens,
+                1 to 16, each once, each the extension of a file's name without its dot, in 1 to 16 lowest case letters & digits.
+None of the text may hold a control character. An app whose manifest says anything else is refused whole. A manifest written before Opens
+is read as it always was, & opens nothing.
 Notes's:
   {
     "Name": "Notes",
-    "Version": "v1.0.0",
+    "Version": "v1.0.1",
     "Title": "Notes",
     "Description": "Write notes, kept in your own library.",
     "Author": "Justin Grimes",
@@ -92,6 +100,19 @@ Notes's:
     "Entry": "notes.html",
     "Icon": "icon.svg",
     "Permissions": ["storage"]
+  }
+Images's, from HRCloud3 v1.1.6, which asks to open files & names the kinds it opens:
+  {
+    "Name": "Images",
+    "Version": "v1.0.0",
+    "Title": "Images",
+    "Description": "See the pictures you keep. Open one from Files.",
+    "Author": "Justin Grimes",
+    "License": "GPLv3",
+    "Entry": "images.html",
+    "Icon": "icon.svg",
+    "Permissions": ["open"],
+    "Opens": ["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "svg", "ico"]
   }
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -189,6 +210,16 @@ hello
     no-library        the user may write no personal library of their own.
     folder-unusable   its folder could not be made or listed, as where a file has the name Apps, or its own.
     no-answer         the server did not answer. The page asks again the next time the app asks anything.
+  From HRCloud3 v1.1.6 it is answered with Opened as well: the file its user opened it with, as its Name & its Kind, where its manifest asks
+  to open files, the page is signed in & it was opened with one, & null where not. It is never told the file's library or folder.
+
+open
+  From HRCloud3 v1.1.6. Reads the file the app was opened with, which it may ask only where its manifest asks to open files. It names no
+  file, because the page reads the one its user chose, & nothing else. Answered opened, with Name, Kind, Size in bytes & Bytes, the
+  whole file as an ArrayBuffer handed to the app. It may be asked again, & reads the same file. Otherwise it is answered not-permitted
+  where the manifest does not ask to open files, nothing-open where the app was opened with no file, signed-out where the page is not
+  signed in, too-large where the file is larger than 64 MiB, which the page stops reading as it arrives, busy, & any answer of the Storage
+  Core's to a download, such as missing, locked or sign-in-again.
 
 unsaved
   Says whether the app holds work it has not kept, as Unsaved, true or false. Every app may ask it. Answered noted. While the last it said
@@ -202,10 +233,14 @@ did not ask for storage is answered not-permitted, & one with no storage no-stor
   list      Answered listed, with Entries, each a Name, a Kind, file or folder, a Size in bytes, when it was Modified, in seconds since 1970,
             & whether it is Locked, & Cut, whether the folder holds more than were listed.
   read      Reads the file Name. As: 'bytes' answers read, with Bytes, an ArrayBuffer handed to the app. Anything else answers read, with
-            Text, where the file is UTF-8 text, & not-text where it is not.
+            Text, where the file is UTF-8 text, & not-text where it is not. From HRCloud3 v1.1.6 read is answered with Version, the
+            version of the file it read, 32 lowest case hexadecimal digits, as the Storage Core gives one.
   create    Keeps a new file Name, from Text, written as UTF-8, or Bytes, an ArrayBuffer, where nothing has the name. Answered written,
-            or exists where something has it.
-  write     Writes over the file Name, from Text or Bytes. Answered written, or missing where nothing has the name.
+            from HRCloud3 v1.1.6 with the Version it wrote, as write is, or exists where something has the name.
+  write     Writes over the file Name, from Text or Bytes. Answered written, or missing where nothing has the name. From HRCloud3 v1.1.6
+            a write may name the Version it means to replace, as a read or a write answered it, & is then written only where the file
+            is that version still, & answered changed where it is another now, so what was written somewhere else since is kept. A
+            Version that cannot be one is answered invalid. written is answered with the Version it wrote, which the next write names.
   rename    Renames Name to NewName, in the same folder. Answered renamed.
   delete    Moves Name to the trash, as the Files page does. Answered trashed.
   folder    Makes the folder Name. Answered made, or exists where something has the name.
@@ -241,11 +276,72 @@ An app keeps files through the Storage Core's write action, from HRCloud3 v1.1.4
 under StorageName, the name the page gives it, & never the one the browser sent the file with. StorageWriteMode new keeps it where nothing
 has the name, as an upload that refuses a name that is taken does. over writes it over a file that is there: what is written waits in the
 space's incoming folder until it is whole, encrypted & compressed as an upload is, & is then renamed over the file, so whoever reads it
-finds what was there or what was written & never part of either. It keeps the name it is kept under on the disk, sealed or not, & what was
-there is gone, as it is when an editor saves. Its quota is held to how much more it takes than the file it replaces, & the reserve to all
-of it, because both are on the disk until it is in place. A shared library is never written this way, because who added a file there
-decides who may delete it for good, & a file written over would change hands. An upload still never puts a file in place of one that is
-there.
+finds what was there or what was written & never part of either. On some shares it is put there in two steps, as said below. It keeps the
+name it is kept under on the disk, sealed or not, & what was there is gone, as it is when an editor saves. Its quota is held to how much
+more it takes than the file it replaces, & the reserve to all of it, because both are on the disk until it is in place. A shared library is
+never written this way, because who added a file there decides who may delete it for good, & a file written over would change hands. An
+upload still never puts a file in place of one that is there.
+
+A WRITE OVER MAY NAME THE VERSION IT MEANS TO REPLACE, FROM HRCLOUD3 v1.1.6.
+A file read with the download action is sent with its version, as the Storage-Version header, & a file written, new or over another, is
+answered with the version it wrote the same way. A write over that sends StorageWriteExpect, a version, is put in place only where the file
+is that version still, & is answered changed where it is not, & nothing is written. One that names a version that cannot be one, or names
+one for a new file, is answered action-invalid, & is never written as if it named none. While a write is put in place it holds a lock, &
+every write over the same file takes that lock, so two writes that mean to replace the same version never both do, unless the first wrote
+what was there already. One that cannot take it within about two seconds is answered busy. The lock is on a file of its own in Libraries, in
+the data location, named for the path of the file it is for, & is gone once the write is, so nothing holds the user's file itself open while
+another takes its place. A file encrypted again by a sweep or a conversion is a new version too, so a write that names the one before is
+answered changed, & reads it again.
+
+A VERSION IS WHAT A FILE OF UP TO 1 MIB HOLDS, & WHICH FILE A LONGER ONE IS.
+Up to 1 MiB it is a digest of all the file holds as it is kept on the disk, so it is another as soon as anything in it is, & the same
+wherever the file is kept, whatever time & inode its disk gives it. A longer file is not read whole for its version, which is a digest of
+the device & inode it is kept in, its size, when it was last changed & its first 4 KiB. It is written over by renaming a new file into its
+place, so every write of it is another version. What a space encrypts begins with what was made at random for that write, so there each
+write of any file is another version, even with the same words. A file renamed keeps its version. Where a disk may give a file another
+inode as it reads it again, as an exFAT disk & an SMB share mounted with noserverino do, a write over a longer file may be answered changed
+though nothing changed it. Nothing is lost by that.
+
+A WRITE OVER ON A NETWORK SHARE LEAVES THE OLD FILE OR THE NEW ONE, FROM HRCLOUD3 v1.1.6.
+A library with a Location of its own may be on a share, as ABOUT_STORAGE.txt says. NFS lets a file be replaced while something has it open,
+as a disk of this server's does. An SMB share mounted by Linux may refuse to, & then takes the file away as whatever had it open closes it.
+So each write over asks the disk first, by renaming what was written over an empty file it holds open itself, in the incoming folder. Where
+the disk will not have that, the user's file is set aside in the incoming folder, what was written takes the name that leaves free, & the
+file set aside is let go. For the moment between, nothing has the name, so a page that reads the file just then is answered missing. Another
+write over it waits for the moment to pass, & is never answered missing for it. A write that fails puts the file back as it was, & one that
+is stopped, the power going included, leaves the old file or the new one there, or the old one for the next sweep to put back. While a page
+seals the space, which sets files aside too, such a write waits about two seconds & is then answered busy.
+
+THE LOCK HOLDS BETWEEN EVERYTHING ONE INSTALLATION WRITES, WHEREVER A LIBRARY IS KEPT.
+It is on this server's own disk, so on a share, as on a disk of this server's, two writes that mean to replace the same version never both
+do, & one that names a version is refused where the file is another. Neither holds between two servers that keep one library on the same
+share. No lock holds, on any disk, against a program that writes the file itself in the moment between its version being read & its place
+being taken.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Opening A File--
+
+THE FILES PAGE OPENS A FILE WITH THE APP THAT OPENS ITS KIND, FROM HRCLOUD3 v1.1.6.
+The Files page is told of each app that may be served & asks to open files, in the order the contract accepts them, by its name, its
+title & the kinds it opens. A file's kind is the lowest case extension of its name. Where an app opens a file's kind, the file's name opens
+it with the first such app, & each other such app has a button of its own, Open with & its title. A file no app opens downloads, as before.
+A locked file, & a name that is hidden, is never opened.
+
+THE FILE IS POSTED TO THE APP PAGE IN A FORM, & NEVER NAMED IN AN ADDRESS.
+The Files page posts the app page App, & AppOpenLibrary, AppOpenFolder & AppOpenName, the folder's names joined by slashes with none at
+either end, so the name of a user's file never reaches a server's log or a browser's history. The Engine's requestedAppOpen() reads them
+from the form alone, all three as text, & checks each whole, as the Storage Core checks one: the library is sanitized & refused where
+sanitizing changed it, & every name is checked by openedNameIsUsable(). It names a file only for an app whose manifest asks to open files,
+& only where the file's kind is one the app opens. Anything else names no file, & is no warning. The Storage Core checks each again when
+the page reads the file.
+
+THE APP PAGE IS HANDED THE FILE, & READS IT FOR THE APP.
+The app page frames the app below a bar that names the file, as text, & whose button goes back to its folder in the Files page. The file's
+name is never written into the window's title. The page draws itself again with the file, in the form it posts, so a page that loads again,
+& a key traded on the way to it, still open it. HRC3-Apps.js is handed the file, tells the app its name & its kind in hello, as Opened, &
+reads it, as the Files page downloads a file, when the app asks open. The app can read that one file & nothing else of the user's, & can
+change nothing of it. A file larger than 64 MiB is not opened, & may still be downloaded.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -258,7 +354,7 @@ A tile opens the app page with its app, as App, & a page that loads again, or a 
 THE APP PAGE FRAMES ONE APP, & GIVES IT ALL OF THE PAGE BELOW THE TASKBAR.
 It is titled for the app, & the taskbar marks Apps as the page it is on. Where the request names no app that may be served, it says so &
 offers the way back to the App Launcher. The interface's HRC3-Apps.js answers what the app asks. CREATING_INTERFACES.txt says what an
-interface draws for it.
+interface draws for it. From HRCloud3 v1.1.6 an app opened with a file has a bar above it, as Opening A File says.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -271,17 +367,22 @@ AN APP IS WRITTEN AS A PAGE THAT RUNS IN A SANDBOX.
   4. Put its scripts & styles in files of their own. Its policy runs none written in its markup, no style attribute in its markup, no eval
      & nothing from another site. A script may still set an element's style.
   5. Ask hello first. Draw the app in the Palette it is answered with, in the Language & the Direction, & say where it has no storage, &
-     why, as its StorageProblem says.
+     why, as its StorageProblem says. An app that opens files asks open where hello names a file as Opened, & says how to open one where
+     it names none, as where the app is opened from the App Launcher.
   6. Keep everything through the page. An app has no address of its own to keep anything at, & a browser keeps nothing for a page of no
-     site that lasts. Say unsaved true while it holds work it has not kept, & false once it is kept.
-  7. Name it in $EngineAcceptedApps at its version, & run -v, which says whether it may be served & why not.
+     site that lasts. Say unsaved true while it holds work it has not kept, & false once it is kept. Keep the Version each read, create &
+     write answers, & name it in the next write, so what was written somewhere else is never written over unseen. A write that names none
+     writes over whatever is there.
+  7. Show what it opened from a copy in its own memory, as a Blob & the blob: address the browser makes for it, which its policy lets an
+     image & a sound load, & let the address go when the page is left.
+  8. Name it in $EngineAcceptedApps at its version, & run -v, which says whether it may be served & why not.
 A new version is a new Version in its manifest & the same in the contract, which --build --pins --write writes.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --Notes--
 
-NOTES IS HRCLOUD3'S FIRST APP, v1.0.0.
+NOTES IS HRCLOUD3'S FIRST APP, v1.0.1.
 Each note is a text file in Apps/Notes in the user's own library, named for its title with .txt after it, & Notes says which library. A
 title is up to 100 characters, & short enough that its name fits a library that seals names. A file there that is not named so, & every
 folder, is not listed. Notes keeps a note as it is written, a little after its user stops typing & at least every five seconds while they
@@ -294,14 +395,48 @@ One note is written at a time, & what was typed while it was written is written 
 note over & over. A note that could not be kept stays open, & is kept again the next time. Where the server was busy or did not answer, it
 is tried again a few seconds later, & then less often, up to once a minute. A note deleted somewhere else while it was open is kept again,
 as a new file. While anything typed is not kept, Notes says unsaved true, so its user is asked before the page is left. Where it has no
-storage it says why, & what to do. A note open in two tabs keeps what was saved last.
+storage it says why, & what to do.
+
+NOTES NEVER WRITES OVER WHAT WAS WRITTEN SOMEWHERE ELSE UNSEEN, FROM HRCLOUD3 v1.1.6.
+Each note keeps the Version it was read or last written at, & names it in each write. A note made here has one from the moment it is made, &
+so has one that was deleted somewhere else & is kept again as a new file. A write never goes without one: a note that has none is made,
+which the server refuses where something has its name. A note changed somewhere else since, as in another tab, is answered changed: what was
+typed stays open & is not written, & Notes asks which to keep, above the note. Keep mine reads the note again, for its version, & writes
+what was typed over it. Show theirs keeps what was typed as a new note, titled for the note & mine, & then shows the other. Nothing typed is
+written, or lost, until its user chooses, & unsaved stays true meanwhile, so the page asks before it is left. While the server is asked for
+what puts another note in the box, as Show theirs & New note do, the box takes nothing typed, so nothing goes with what it held, & New note
+pressed again makes no other. Until v1.1.6 a note open in two tabs kept what was saved last.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Images--
+
+IMAGES SHOWS ONE PICTURE ITS USER OPENED IT WITH, FROM HRCLOUD3 v1.1.6, v1.0.0.
+It opens png, jpg, jpeg, gif, webp, avif, bmp, svg & ico files, & asks for nothing but open. It shows the picture fitted to the window, or
+at its own size where that is smaller, on a checked ground so what it leaves see-through can be told apart, with its size, its weight &
+its kind. It zooms with its buttons, + & -, the wheel or a double click, fits again with 0 & shows the picture at its own size with 1. A
+picture larger than the window moves by dragging or with the arrow keys. R turns it a quarter, as it is shown & never in the file. A kind
+this browser does not show is said, & may still be downloaded. Opened from the App Launcher, it says how to open a picture. Its words are
+English.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+--Music--
+
+MUSIC PLAYS ONE SONG OR SOUND ITS USER OPENED IT WITH, FROM HRCLOUD3 v1.1.6, v1.0.0.
+It opens mp3, m4a, aac, ogg, oga, opus, wav, flac & weba files, & asks for nothing but open. It starts playing once it can, where the
+browser lets a page start sound by itself, & says Press Play where it does not. It plays & pauses, goes back & forward ten seconds, or
+five with the arrow keys, moves to any point with its slider, turns it up, down or off, & plays it again & again. Space or K plays &
+pauses, the up & down arrows turn it up & down, M mutes & L repeats. A kind this browser may not play is said before it tries, & one it
+cannot play is said after, & may still be downloaded. Opened from the App Launcher, it says how to open a song. Its words are English.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 --What Is Not Here Yet--
 
-INSTALLING AN APP, & ANY PERMISSION BUT STORAGE.
+INSTALLING AN APP, & ANY PERMISSION BEYOND ITS OWN FOLDER & THE ONE FILE IT WAS OPENED WITH.
 An app is installed with its application's release. Installing one from an archive, which an administrator would enable, is to come, as
-the planning record says, & so are permissions an app may ask for beyond its own folder. An app's words are its own, & none reads the
-interface's language packs.
+the planning record says, & so are permissions an app may ask for beyond its own folder & the file it was opened with. An app opened with
+a file reads it whole, so one larger than 64 MiB is not opened, & cannot write it back, or open the next file in its folder. An app's
+words are its own, & none reads the interface's language packs.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
