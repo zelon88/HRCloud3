@@ -7,7 +7,7 @@
  * https://www.gnu.org/licenses/gpl-3.0.html
  *
  * FILE INFORMATION ...
- * v1.1.4.
+ * v1.1.6.
  * The Default interface's stylesheet. Every color styleCore.php offers has a rule of its own, under the data-color attribute
  * header.php writes on the page, & each sets the same custom properties the rest of the sheet is drawn with.
  * Layout uses start & end rather than left & right, so a language that reads right to left is drawn the other way round.
@@ -193,6 +193,9 @@ h2 { font-size: 1.2rem; }
 /* The app page, from v1.1.4, whose app has all of the page below the taskbar. */
 .hrc3-app-main { width: 100%; margin: 0; display: flex; flex-direction: column; }
 .hrc3-app-frame { flex: 1 1 auto; width: 100%; min-height: 28rem; border: 0; display: block; background: var(--hrc3-card); }
+/* The bar above an app opened with a file, from v1.1.6, which names the file & goes back to its folder. */
+.hrc3-app-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.75rem; background: var(--hrc3-card-raised); border-bottom: 1px solid var(--hrc3-line); }
+.hrc3-app-file { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hrc3-text); font-weight: 600; }
 
 /* A page that has nothing to show yet, from v1.1.0. */
 .hrc3-empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem; }

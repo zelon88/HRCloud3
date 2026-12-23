@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  No cookies &nbsp;&middot;&nbsp; No databases &nbsp;&middot;&nbsp; No third party connections &nbsp;&middot;&nbsp; No analytics &nbsp;&middot;&nbsp; No exceptions
+  No cookies &nbsp;&middot;&nbsp; No databases &nbsp;&middot;&nbsp; No analytics &nbsp;&middot;&nbsp; No third party connections unless you ask for one
 </p>
 
 <p align="center">
@@ -22,11 +22,21 @@
 
 ---
 
-HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher with its first app, Notes, Files, settings & an Admin page for administrators.
+HRCloud3 installs, keeps accounts, answers the Engine's commands & serves its pages: signing in, Home with HRAI, an App Launcher with Notes, Images & Music, Files, settings & an Admin page for administrators.
 
 ## 🧭 Where The Rebuild Stands
 
-v1.1.5 is HRCloud3 on the HRProprietary Engine v5.1.5, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators, & apps, each in a sandbox of its own, of which Notes is the first. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+v1.1.6 is HRCloud3 on the HRProprietary Engine v5.1.5, keeping files, & keeping a library's files & their names encrypted where you ask it to, with the installation's key or with each user's own, & compressing them too where you ask, & letting each user raise how their own files are kept, with an Admin page for its administrators, & apps, each in a sandbox of its own, Notes, Images & Music, which open the files you choose. It changes the Engine, which `Documentation/ENGINE_RECONCILIATION_HRCLOUD3.txt` records.
+
+What v1.1.6 added:
+- Open a file with an app. A picture's or a song's name in Files opens it with Images or Music, & Open with names any other app that opens it. A bar above the app names the file & goes back to its folder. The file is chosen by a form, so its name is never in an address.
+- Images shows a picture, fitted or at its own size, zoomed, moved & turned, & says how large it is. Music plays a song or a sound, with a slider, skipping, volume & repeat.
+- Notes never writes over a note that was changed somewhere else since it read it. It asks whether to keep yours, or to show theirs & keep yours as a new note, so nothing is lost.
+- Every write over a file holds it while it is put in place, so two at once never both win, wherever your library is kept. On a network share that holds between everything one server writes, & not between two servers that share a library.
+- A file on an SMB share is no longer lost where it is written over while something else has it open. A write over leaves the old file or the new one, whatever your library is kept on.
+- Reloading a page, or leaving it by an address, no longer signs you out where your page was about to trade its key.
+- HRAI finds a name that begins or ends with a digit again, such as `2018 taxes.txt`.
+- Upgrading needs no new setting. Run `--config --repair` & `-fp` as always.
 
 What v1.1.5 added:
 - An upload stays signed in however long it takes. Your page takes a pass for each upload, which signs it in once it arrives, & keeps your keys, so a long upload to a library kept with your own key is still sealed with it. An app's save takes one too.
@@ -38,7 +48,7 @@ What v1.1.4 added:
 - Apps. Each app is a tile on the Apps page, & opens in a sandboxed frame of a page of its own. An app runs in your browser alone, can reach nothing itself, & keeps what it keeps in a folder of yours, `Apps` & then its name, in your own library, where your quota, encryption & the trash hold for it as for anything of yours.
 - Notes, the first app. Each note is a text file in `Apps/Notes`, kept as you write it.
 - The HRProprietary Engine v5.1.4, whose dependency approvals run to 01/01/2028, the Engine's own Bubblewrap & Tar among them. Two in the Model pipeline's record, MeshLab & PyMeshLab, still end on 01/01/2027, & HRCloud3 runs no pipeline.
-- `-u=edge` installs the repository's default branch, whatever it is named.
+- `-u=edge` asks for the repository's default branch, whatever it is named. `-u` installs no release of HRCloud3 yet, as *Upgrading* says.
 
 What v1.1.3 added:
 - Settings save as you change them. Each says Saved beside it, & goes back where it could not be saved. Only what asks for your password, builds something, or lasts keeps a button.
@@ -74,7 +84,7 @@ What v1.0.4 added:
 - `-fp` exits with a status of 1 where it leaves the install secret, or a data key the installation needs, unsettled.
 
 What v1.0.3 added:
-- Encryption at rest at the user level, for a personal library. Set its `Encryption` to `user` & every file it is given is sealed with its user's own key, which only their sign in holds, so a copy of the data location & the installation together opens none of it.
+- Encryption at rest at the user level, for a personal library. Set its `Encryption` to `user` & every file it is given is sealed with its user's own key, which only their sign in holds, so somebody with a copy of the data location & the installation together can't read yours without your password or your recovery key.
 - Each user is given their key as they sign in, wrapped under their password. Changing the password wraps it again.
 - A recovery key a user may make in Settings. A password reset locks their key, & their recovery key unlocks it. Files their locked key seals show as locked, & can still be deleted.
 - Files a library held before it was put at the user level are sealed with each user's key while that user has the library open, a little at a time.
@@ -107,19 +117,19 @@ The prototype that held this repository until v0.9.7 is retired. Its notes are k
 
 - Accounts with no cookies & no database, email confirmation, account recovery & limits on attempts.
 - A folder of their own for every signed in user, outside the web root.
-- An installer, a repair command, self updating, a dependency manifest, sandboxing & logging.
+- An installer, a repair command, a dependency manifest, sandboxing & logging.
 
 ## 🗺️ What Is Planned
 
 Roughly in this order:
 - Compressing what a library already holds.
-- More apps for the App Launcher, sandboxed & first party, such as Media, & installing one an administrator enables.
+- More apps for the App Launcher, sandboxed & first party, & installing one an administrator enables.
 - A Home of your own, with shortcuts & workflows pinned to it, & an HRAI that does more.
 - Sharing, friends & teams.
 
 ## 📦 Installing
 
-HRCloud3 runs on Linux with Apache & PHP, & installs as every application on the HRProprietary Engine does. Unpack a release into `/var/www/html/HRProprietary/HRCloud3`, then from there:
+HRCloud3 runs on Debian or Ubuntu Linux with Apache & PHP, & installs as every application on the HRProprietary Engine does. Unpack a release into `/var/www/html/HRProprietary/HRCloud3`, then from there:
 
 ```
 sudo php cloudCore.php --config --repair
@@ -202,7 +212,9 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php --config --repair
 sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 ```
 
-`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, the terms of service & privacy policy for v1.1.0, `--Require Current Dependency Approvals--` for v1.1.1, & `--Sign In Upload Pass Window--` for v1.1.5, each of which needs it, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+`--config --repair` adds any setting the release needs & keeps every value you set, as it adds `--Recovery Keys--` for v1.0.4, the terms of service & privacy policy for v1.1.0, `--Require Current Dependency Approvals--` for v1.1.1, & `--Sign In Upload Pass Window--` for v1.1.5, each of which needs it, though v1.1.6 adds none, & `-fp` takes away anything no release ships any more, such as `Resources/ScanCore` from v1.0.1. A release unpacked where you unpacked the first one installs a new `config.php` of defaults. `Documentation/ABOUT_MANAGED_LOCATIONS.txt` describes every way to upgrade.
+
+`-u`, the Engine's updater, installs no release of HRCloud3 yet. It merges your `config.php` with the one a release brings, & a release of HRCloud3 brings none, so it stops with error 29006 & changes nothing. Upgrade as above.
 
 ## 📚 Documentation
 
@@ -212,7 +224,7 @@ sudo php /DATA/HRCloud3/Application/cloudCore.php -fp
 | [`ABOUT_AUTHENTICATION.txt`](Documentation/ABOUT_AUTHENTICATION.txt) | Accounts, each user's own key, recovery keys, & the terms of service & privacy policy. |
 | [`ABOUT_STORAGE.txt`](Documentation/ABOUT_STORAGE.txt) | Libraries, the Files page, the trash, search & the rules that organize files. |
 | [`ABOUT_ENCRYPTION.txt`](Documentation/ABOUT_ENCRYPTION.txt) | Encrypted libraries & sealed names, the data key, each user's own key & choice, recovery keys & what they protect. |
-| [`ABOUT_APPS.txt`](Documentation/ABOUT_APPS.txt) | Apps, the sandbox each runs in, what one may ask for, Notes & how to write one. |
+| [`ABOUT_APPS.txt`](Documentation/ABOUT_APPS.txt) | Apps, the sandbox each runs in, what one may ask for, opening a file with one, Notes, Images & Music, & how to write one. |
 | [`CREATING_INTERFACES.txt`](Documentation/CREATING_INTERFACES.txt) | HRCloud3's interfaces & how to make one. |
 | [`ABOUT_PAGES.txt`](Documentation/ABOUT_PAGES.txt) | How the Engine's Page Core builds a page. |
 | [`ABOUT_ENGINE_CONTRACT.txt`](Documentation/ABOUT_ENGINE_CONTRACT.txt) | What HRCloud3 supplies to the Engine. |

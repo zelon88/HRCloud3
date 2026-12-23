@@ -24,6 +24,8 @@
 // / The application pins it exactly via $RequiredAppCoreVersion, & the Engine loads it with loadAppCore() when an app's file is asked
 // / for, when the application lists its apps & for -v.
 // / It raises no error of its own. An app it refuses is a warning, because the application's own folder caused it & it was handled.
+// / From HRCloud3 v1.1.6 an app may ask to open a user's files, of the kinds its manifest names. The application's Files page offers it
+// / for each file of those kinds, & the page that frames it is handed the one file its user opened it with, which that page reads for it.
 // / See Documentation/ABOUT_APPS.txt.
 // /
 // / <3 Open-Source
@@ -80,9 +82,11 @@ function getAcceptedApps() {
 // / Accepts nothing. Returns each permission an app's manifest may name.
 // / storage is a folder of the user's own, in their first personal library they may write, which the app reads & writes through the
 // / page. An app that names nothing may still run, & is given nothing but the page's color & language.
+// / From HRCloud3 v1.1.6 open is the one file its user opened it with from the Files page, of a kind its manifest's Opens names, which
+// / the page reads for it. The app may read that file & nothing else of the user's, & may change nothing.
 function appPermissions() {
   // / Set variables.
-  $AppPermissions = array('storage');
+  $AppPermissions = array('storage', 'open');
   return $AppPermissions; }
 // / -----------------------------------------------------------------------------------
 
@@ -216,15 +220,58 @@ function appTextIsUsable($textValue, $leastCharacters, $mostCharacters) {
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
+// / A function to say whether a manifest's Opens may name the kinds of file an app opens, from HRCloud3 v1.1.6.
+// / Accepts the value. Returns TRUE where it is a list of 1 to 16 kinds, each once, & each 1 to 16 lowest case letters & digits, as an
+// / extension is written without its dot, so a kind is compared with the end of a file's name one way only.
+function appOpensAreUsable($openedKinds) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OpensAreUsable = FALSE;
+  $openedKind = '';
+  if (is_array($openedKinds) && array_values($openedKinds) === $openedKinds && count($openedKinds) >= 1 && count($openedKinds) <= 16) {
+    $OpensAreUsable = (count(array_unique(array_filter($openedKinds, 'is_string'))) === count($openedKinds));
+    foreach ($openedKinds as $openedKind) if (!is_string($openedKind) or preg_match('/^[a-z0-9]{1,16}$/D', $openedKind) !== 1) $OpensAreUsable = FALSE; }
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $OpensAreUsable is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $openedKind, $openedKinds);
+  return $OpensAreUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to say whether a request may name a folder or a file to open an app with, as the Storage Core's storageNameIsUsable()
+// / checks a name, from HRCloud3 v1.1.6.
+// / Accepts the name. Returns TRUE where it is up to 255 bytes of UTF-8 text that sanitizePath() leaves as it is, with no slash, & with
+// / no space or tab at either end, & is not . or ..
+// / It is checked whole, because sanitize() would change a name a user wrote, & the Storage Core checks it again before it is read.
+function openedNameIsUsable($itemName) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $NameIsUsable = FALSE;
+  $checkedName = '';
+  $nameIsChecked = FALSE;
+  if (is_string($itemName) && $itemName !== '' && strlen($itemName) <= 255) list ($checkedName, $nameIsChecked) = sanitizePath($itemName, FALSE);
+  $NameIsUsable = ($nameIsChecked && $checkedName === $itemName && preg_match('//u', $itemName) === 1 && strpos($itemName, '/') === FALSE
+    && $itemName !== '.' && $itemName !== '..' && trim($itemName, " \t") === $itemName);
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $NameIsUsable is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $checkedName, $nameIsChecked, $itemName);
+  return $NameIsUsable; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
 // / A function to read an app's manifest, app.json, without executing anything.
 // / Accepts the app's folder, its name & the version the application pins it to. Returns whether the manifest may be used, what it says &
 // / what was wrong, in that order.
-// / A manifest is one JSON object of at most 16 KiB, with nothing nested in it but its list of permissions, that names each of Name,
-// / Version, Title, Description, Author & License, Entry, Icon & Permissions once, & nothing else, so what it says is read only one way.
+// / A manifest is one JSON object of at most 16 KiB, with nothing nested in it but its list of permissions, & its Opens below, that names
+// / each of Name, Version, Title, Description, Author & License, Entry, Icon & Permissions once, & nothing else, so what it says is read
+// / only one way.
 // / Name is the folder's name, & Version is exactly the version the application pins. Title is 1 to 40 characters, Description up to
 // / 200, Author 1 to 80 & License 1 to 40, each without a control character. Entry is the app's page & Icon its picture, each a path
 // / below its folder that appFilePathIsUsable() allows, an html file & an svg, png or webp file. Permissions lists what it may ask for,
 // / each once, from appPermissions().
+// / From HRCloud3 v1.1.6 a manifest whose Permissions name open names Opens as well, once, & no other manifest names it. Opens lists the
+// / kinds of file the app opens, as appOpensAreUsable() says, & a manifest that may be used always carries it, as an empty list where the
+// / app opens nothing, so a manifest written before Opens is read as it always was.
 // / Returns a sanity check, because it is longer than 35 lines. A manifest that may not be used says nothing, & names what was wrong.
 function readAppManifest($folderPath, $appName, $pinnedVersion) {
   // / Set variables.
@@ -233,21 +280,26 @@ function readAppManifest($folderPath, $appName, $pinnedVersion) {
   $AppManifest = array();
   $ManifestProblem = '';
   $manifestPath = $manifestText = $manifestKey = '';
-  $manifestKeys = $manifestValue = array();
+  $manifestKeys = $manifestValue = $allowedKeys = array();
   // / The status is what lstat hands back, which is FALSE until the manifest is found.
   $manifestStatus = FALSE;
   $keysAreOnce = TRUE;
+  $opensIsNamed = $opensIsAsked = FALSE;
   $manifestKeys = array('Name', 'Version', 'Title', 'Description', 'Author', 'License', 'Entry', 'Icon', 'Permissions');
   $manifestPath = (string)$folderPath.DIRECTORY_SEPARATOR.'app.json';
   clearstatcache(TRUE, $manifestPath);
   $manifestStatus = @lstat($manifestPath);
   if (is_array($manifestStatus) && ((int)$manifestStatus['mode'] & 0170000) === 0100000 && (int)$manifestStatus['size'] <= 16384) $manifestText = (string)@file_get_contents($manifestPath, FALSE, NULL, 0, 16385);
   if ($manifestText !== '') $manifestValue = json_decode($manifestText, TRUE, 3);
-  foreach ($manifestKeys as $manifestKey) if (preg_match_all('/"'.$manifestKey.'"\s*:/', $manifestText) !== 1) $keysAreOnce = FALSE;
+  $opensIsNamed = (is_array($manifestValue) && array_key_exists('Opens', $manifestValue));
+  $opensIsAsked = (is_array($manifestValue) && isset($manifestValue['Permissions']) && is_array($manifestValue['Permissions']) && in_array('open', $manifestValue['Permissions'], TRUE));
+  $allowedKeys = $opensIsNamed ? array_merge($manifestKeys, array('Opens')) : $manifestKeys;
+  foreach ($allowedKeys as $manifestKey) if (preg_match_all('/"'.$manifestKey.'"\s*:/', $manifestText) !== 1) $keysAreOnce = FALSE;
+  if (!$opensIsNamed && preg_match_all('/"Opens"\s*:/', $manifestText) !== 0) $keysAreOnce = FALSE;
   if (!is_array($manifestStatus)) $ManifestProblem = 'it has no manifest';
   else if (((int)$manifestStatus['mode'] & 0170000) !== 0100000 or (int)$manifestStatus['size'] > 16384) $ManifestProblem = 'its manifest is a link, a folder or larger than 16 KiB';
-  else if (!is_array($manifestValue) or count(array_diff(array_keys($manifestValue), $manifestKeys)) > 0 or count(array_diff($manifestKeys, array_keys($manifestValue))) > 0 or !$keysAreOnce)
-    $ManifestProblem = 'its manifest is not JSON naming each of '.implode(', ', $manifestKeys).' once & nothing else';
+  else if (!is_array($manifestValue) or count(array_diff(array_keys($manifestValue), $allowedKeys)) > 0 or count(array_diff($manifestKeys, array_keys($manifestValue))) > 0 or !$keysAreOnce)
+    $ManifestProblem = 'its manifest is not JSON naming each of '.implode(', ', $manifestKeys).' once, & Opens once where it asks to open files, & nothing else';
   else if ($manifestValue['Name'] !== (string)$appName) $ManifestProblem = 'its manifest names another app';
   else if (!is_string($manifestValue['Version']) or $manifestValue['Version'] !== (string)$pinnedVersion) $ManifestProblem = 'it reports '.printableText(is_string($manifestValue['Version']) ? $manifestValue['Version'] : 'no version', TRUE).' & the application requires '.$pinnedVersion;
   else if (!appTextIsUsable($manifestValue['Title'], 1, 40) or !appTextIsUsable($manifestValue['Description'], 0, 200) or !appTextIsUsable($manifestValue['Author'], 1, 80) or !appTextIsUsable($manifestValue['License'], 1, 40))
@@ -256,11 +308,13 @@ function readAppManifest($folderPath, $appName, $pinnedVersion) {
   else if (!appFilePathIsUsable($manifestValue['Icon']) or !in_array(strtolower(pathinfo((string)$manifestValue['Icon'], PATHINFO_EXTENSION)), array('svg', 'png', 'webp'), TRUE)) $ManifestProblem = 'its manifest\'s Icon is not a picture an app may hold';
   else if (!is_array($manifestValue['Permissions']) or array_values($manifestValue['Permissions']) !== $manifestValue['Permissions'] or count(array_unique(array_filter($manifestValue['Permissions'], 'is_string'))) !== count($manifestValue['Permissions'])
     or count(array_diff($manifestValue['Permissions'], appPermissions())) > 0) $ManifestProblem = 'its manifest asks for something no app may have, or asks twice';
-  else list ($ManifestIsUsable, $AppManifest) = array(TRUE, $manifestValue);
-  $ManifestIsJudged = ($ManifestIsUsable === ($ManifestProblem === '') && $ManifestIsUsable === (count($AppManifest) === count($manifestKeys)));
+  else if ($opensIsAsked !== $opensIsNamed or ($opensIsNamed && !appOpensAreUsable($manifestValue['Opens']))) $ManifestProblem = 'its manifest\'s Opens is not 1 to 16 kinds of file, each once, beside the open permission';
+  else list ($ManifestIsUsable, $AppManifest) = array(TRUE, $manifestValue + array('Opens' => array()));
+  $ManifestIsJudged = ($ManifestIsUsable === ($ManifestProblem === '') && $ManifestIsUsable === (count($AppManifest) === count($manifestKeys) + 1));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $ManifestIsUsable, $AppManifest, $ManifestProblem & $ManifestIsJudged are not purged, because they are the return values.
-  purgeSensitiveMemory($EnableMemoryProtection, $manifestPath, $manifestText, $manifestKey, $manifestKeys, $manifestValue, $manifestStatus, $keysAreOnce, $folderPath, $appName, $pinnedVersion);
+  purgeSensitiveMemory($EnableMemoryProtection, $manifestPath, $manifestText, $manifestKey, $manifestKeys, $manifestValue, $allowedKeys, $manifestStatus, $keysAreOnce, $opensIsNamed, $opensIsAsked, $folderPath, $appName,
+    $pinnedVersion);
   return array($ManifestIsUsable, $AppManifest, $ManifestProblem, $ManifestIsJudged); }
 // / -----------------------------------------------------------------------------------
 
@@ -325,13 +379,14 @@ function appAddress($appName, $relativePath) {
 // / A function to describe an app that may be served, for a page to show.
 // / Accepts what verifyApp() knows of it. Returns its Name, Version, Title, Description, Author, License & Permissions, & the addresses of
 // / its Page & its Icon, & never where it is on the disk, because a page shows what it is handed.
+// / From HRCloud3 v1.1.6 it returns the kinds of file the app Opens as well, which is an empty list where it opens none.
 function describeAppForPage($appRecord) {
   // / Set variables.
   global $EnableMemoryProtection;
   $AppDescription = array();
   $AppDescription = array('Name' => (string)$appRecord['Name'], 'Version' => (string)$appRecord['Version'], 'Title' => (string)$appRecord['Title'], 'Description' => (string)$appRecord['Description'],
     'Author' => (string)$appRecord['Author'], 'License' => (string)$appRecord['License'], 'Permissions' => array_values((array)$appRecord['Permissions']),
-    'Page' => appAddress($appRecord['Name'], $appRecord['Entry']), 'Icon' => appAddress($appRecord['Name'], $appRecord['Icon']));
+    'Opens' => array_values((array)($appRecord['Opens'] ?? array())), 'Page' => appAddress($appRecord['Name'], $appRecord['Entry']), 'Icon' => appAddress($appRecord['Name'], $appRecord['Icon']));
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $AppDescription is not purged, because it is the return value.
   purgeSensitiveMemory($EnableMemoryProtection, $appRecord);
@@ -380,6 +435,60 @@ function requestedApp() {
   // / $AppIsNamed & $AppDescription are not purged, because they are the return values.
   purgeSensitiveMemory($EnableMemoryProtection, $appRecord, $rawName, $cleanName, $nameWasCleaned, $appIsUsable);
   return array($AppIsNamed, $AppDescription); }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to list the apps a page may offer to open a user's file with, from HRCloud3 v1.1.6, in the order the application accepts
+// / them.
+// / Accepts nothing. Returns each app that may be served & asks to open files, as its Name, its Title & the kinds of file it Opens.
+// / An app that may not be served is left out, as usableApps() leaves it out, & verifyApp() has said why in the log.
+function openingApps() {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $OpeningApps = array();
+  $appDescription = array();
+  foreach (usableApps() as $appDescription) if (in_array('open', (array)$appDescription['Permissions'], TRUE) && count((array)$appDescription['Opens']) > 0)
+    $OpeningApps[] = array('Name' => (string)$appDescription['Name'], 'Title' => (string)$appDescription['Title'], 'Opens' => array_values((array)$appDescription['Opens']));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $OpeningApps is not purged, because it is the return value.
+  purgeSensitiveMemory($EnableMemoryProtection, $appDescription);
+  return $OpeningApps; }
+// / -----------------------------------------------------------------------------------
+
+// / -----------------------------------------------------------------------------------
+// / A function to read which file a page was asked to open an app with, from HRCloud3 v1.1.6.
+// / Accepts the app, as describeAppForPage() describes it. Returns whether the request names a file the app may open, & the file, as its
+// / Library, its Folder, its Name & its Kind, in that order.
+// / The Files page sends a file as AppOpenLibrary, AppOpenFolder & AppOpenName, in a form & never in the address, so the name of a user's
+// / file never reaches a server's log or a browser's history. The library is sanitized & refused where sanitizing changed it. The folder,
+// / its names joined by slashes with none at either end, & the name are each checked whole by openedNameIsUsable(), because sanitize()
+// / would change a name a user wrote, & the Storage Core checks each again when the page reads the file. A file is named only for an app
+// / whose manifest asks to open files, & only where its kind, the lowest case extension of its name, is one the app Opens. Anything else
+// / names no file, & is no warning, because any request may name anything.
+function requestedAppOpen($appDescription) {
+  // / Set variables.
+  global $EnableMemoryProtection;
+  $FileIsNamed = FALSE;
+  $OpenedFile = array();
+  $rawLibrary = $rawFolder = $rawName = $cleanLibrary = $fileKind = $folderName = '';
+  $fieldsAreText = $libraryWasCleaned = $folderIsUsable = FALSE;
+  $folderNames = array();
+  // / All three are sent, each as text, or none is used, so a field sent as anything else never falls back to the top of a library.
+  $fieldsAreText = (isset($_POST['AppOpenLibrary'], $_POST['AppOpenFolder'], $_POST['AppOpenName']) && is_string($_POST['AppOpenLibrary']) && is_string($_POST['AppOpenFolder'])
+    && is_string($_POST['AppOpenName']) && strlen($_POST['AppOpenLibrary']) <= 32 && strlen($_POST['AppOpenFolder']) <= 4096);
+  if ($fieldsAreText) list ($rawLibrary, $rawFolder, $rawName) = array((string)$_POST['AppOpenLibrary'], (string)$_POST['AppOpenFolder'], (string)$_POST['AppOpenName']);
+  if ($rawLibrary !== '') list ($cleanLibrary, $libraryWasCleaned) = sanitize($rawLibrary, TRUE);
+  $folderNames = ($rawFolder === '') ? array() : explode('/', $rawFolder);
+  $folderIsUsable = ($fieldsAreText && count($folderNames) <= 32);
+  foreach ($folderNames as $folderName) if (!openedNameIsUsable($folderName)) $folderIsUsable = FALSE;
+  $fileKind = strtolower((string)pathinfo($rawName, PATHINFO_EXTENSION));
+  if ($libraryWasCleaned && $cleanLibrary === $rawLibrary && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/D', $cleanLibrary) === 1 && $folderIsUsable && openedNameIsUsable($rawName)
+    && in_array('open', (array)($appDescription['Permissions'] ?? array()), TRUE) && in_array($fileKind, (array)($appDescription['Opens'] ?? array()), TRUE))
+    list ($FileIsNamed, $OpenedFile) = array(TRUE, array('Library' => $cleanLibrary, 'Folder' => $rawFolder, 'Name' => $rawName, 'Kind' => $fileKind));
+  // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
+  // / $FileIsNamed & $OpenedFile are not purged, because they are the return values.
+  purgeSensitiveMemory($EnableMemoryProtection, $rawLibrary, $rawFolder, $rawName, $cleanLibrary, $fileKind, $folderName, $fieldsAreText, $libraryWasCleaned, $folderIsUsable, $folderNames, $appDescription);
+  return array($FileIsNamed, $OpenedFile); }
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -508,6 +617,7 @@ function answerAppFileRequest() {
 // / A function to describe every app the application accepts, for the report -v prints.
 // / Accepts nothing. Returns the report's sections, each a list of rows with a label, a text & whether the row failed.
 // / An app is OK where it may be served, with its version, its title & what it may ask for, & FAILED with why where it may not.
+// / From HRCloud3 v1.1.6 an app that may open files is said to open the kinds its manifest names, rather than to ask for open.
 // / An application that accepts no app says so, & that is no failure. Nothing is changed, & a refused app is a warning as it always is.
 function appReportSections() {
   // / Set variables.
@@ -515,15 +625,17 @@ function appReportSections() {
   $ReportSections = array('Apps' => array());
   $appName = $appVersion = $appProblem = '';
   $appIsUsable = FALSE;
-  $appRecord = array();
+  $appRecord = $appAsks = array();
   foreach (getAcceptedApps() as $appName => $appVersion) {
     list ($appIsUsable, $appRecord, $appProblem) = verifyApp($appName);
-    if ($appIsUsable) $ReportSections['Apps'][] = array('Label' => $appName, 'Text' => 'OK, '.ltrim($appVersion, 'v').', '.$appRecord['Title'].(count($appRecord['Permissions']) > 0 ? ', may ask for '.implode(' & ', $appRecord['Permissions']) : ''), 'Failed' => FALSE);
+    if ($appIsUsable) redeclare($appAsks, array_values(array_diff((array)$appRecord['Permissions'], array('open'))));
+    if ($appIsUsable) $ReportSections['Apps'][] = array('Label' => $appName, 'Text' => 'OK, '.ltrim($appVersion, 'v').', '.$appRecord['Title'].(count($appAsks) > 0 ? ', may ask for '.implode(' & ', $appAsks) : '')
+      .(count((array)$appRecord['Opens']) > 0 ? ', opens '.implode(', ', (array)$appRecord['Opens']) : ''), 'Failed' => FALSE);
     else $ReportSections['Apps'][] = array('Label' => $appName, 'Text' => 'FAILED, '.$appProblem, 'Failed' => TRUE); }
   if (count($ReportSections['Apps']) === 0) $ReportSections['Apps'][] = array('Label' => 'Accepted', 'Text' => 'None', 'Failed' => FALSE);
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $ReportSections is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $appName, $appVersion, $appProblem, $appIsUsable, $appRecord);
+  purgeSensitiveMemory($EnableMemoryProtection, $appName, $appVersion, $appProblem, $appIsUsable, $appRecord, $appAsks);
   return $ReportSections; }
 // / -----------------------------------------------------------------------------------
 ?>

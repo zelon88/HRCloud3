@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.0.0.
+// / v1.0.1.
 // / Notes, HRCloud3's first app, from HRCloud3 v1.1.4. It runs in a sandboxed frame as a page of no site, & asks the page around it for
 // / everything it keeps, by the messages Documentation/ABOUT_APPS.txt describes, so it never holds a key & never reaches the server itself.
 // / Each note is a text file, named for its title with .txt after it, in the folder the page gives it, which is Apps/Notes in the user's
@@ -23,6 +23,13 @@
 // / name a rename has just changed, & what a note holds is kept before it is deleted.
 // / The page hands it the colors it is drawn in, the language & which way it reads, & it is drawn to match. Its words are English.
 // / Where it has no storage it says why, as the page says. Every name is put on the page as text & never as markup.
+// / From HRCloud3 v1.1.6 each note keeps the version it was read or written at, & is written over only where it is that version still,
+// / so a note open in two places is never written over by one with what the other wrote unseen. A note made here has a version from the
+// / moment it is made, & one kept again as a new file from then. A note with no version is never written over, but made, which the server
+// / refuses where something has its name. A note changed somewhere else is kept as it is, & what was typed here stays open, until the
+// / user chooses to keep theirs, which is written over the other, or to see the other, once what they typed is kept as a new note.
+// / Nothing typed is written, or lost, until they choose, & the page asks before it is left meanwhile. While the server is asked for
+// / something that puts another note in the box, as New note & Show theirs do, nothing can be typed in it, so nothing typed goes with it.
 // /
 // / <3 Open-Source
 // / -----------------------------------------------------------------------------------
@@ -42,6 +49,9 @@ var Notes = {
   retryWait: 3000,
   queue: Promise.resolve(),
   confirming: null,
+  conflict: null,
+  settling: false,
+  making: false,
   language: 'en',
   elements: {},
   words: {
@@ -58,6 +68,9 @@ var Notes = {
     titleTaken: 'A note with that title is already here.',
     notText: 'This note is not text, so Notes cannot open it.',
     notLeft: 'This note is not saved yet, so it is still open.',
+    changed: 'This note was changed somewhere else, so what you typed is not saved yet. Choose which to keep.',
+    mine: 'mine',
+    keptCopy: 'Yours is kept as a new note, %1.',
     problems: {
       'not-signed-in': 'Sign in to keep notes. Notes keeps them in a library of your own.',
       'no-library': 'Notes keeps your notes in a library of your own, and this server gives you none you may write. Ask its administrator for one.',
@@ -192,12 +205,118 @@ var Notes = {
     this.elements.empty.hidden = (shown.length > 0);
   },
 
-  // / Show the note open, or ask the user to choose one where none is.
+  // / Show the note open, or ask the user to choose one where none is. A note changed somewhere else asks which to keep, from v1.1.6, but
+  // / while what the user chose is being done.
   showSheet: function () {
     this.elements.sheet.hidden = !this.open;
     this.elements.pick.hidden = !!this.open;
     this.elements.confirm.hidden = true;
-    this.elements.body.disabled = !this.loaded;
+    this.elements.conflict.hidden = (!this.conflict || this.conflict !== this.open || this.settling);
+    this.elements.body.disabled = (!this.loaded || this.settling);
+    this.elements.title.disabled = this.settling;
+  },
+
+  // / Take nothing typed in the note open, or in its title, from v1.1.6, while the server is asked for what puts another note in their
+  // / place, & take it again once that is done, whether it worked or not.
+  settle: function (settling) {
+    this.settling = settling;
+    this.showSheet();
+  },
+
+  // / The version a read or a write answered, from v1.1.6, or an empty string where it answered none.
+  versionOf: function (reply) {
+    return (reply && typeof reply.Version === 'string' && /^[a-f0-9]{32}$/.test(reply.Version)) ? reply.Version : '';
+  },
+
+  // / Ask the user which to keep, where a note was changed somewhere else since it was read, from v1.1.6. What they typed stays, & is
+  // / neither written nor lost until they choose.
+  showConflict: function (note) {
+    this.conflict = note;
+    this.showSheet();
+    this.say(this.words.changed);
+  },
+
+  // / Keep what the user typed, over what was written somewhere else, from v1.1.6: read the note as it is now, for its version, & write
+  // / what was typed over that version. One changed again meanwhile asks again.
+  keepMine: function () {
+    var self = this;
+    var note = this.conflict;
+    if (!note) return this.queue;
+    this.elements.conflict.hidden = true;
+    return this.then(function () {
+      return self.ask({ Op: 'read', Name: note.name }).then(function (reply) {
+        if (reply.Outcome !== 'read' && reply.Outcome !== 'missing') { self.sayOutcome(reply.Outcome); self.showSheet(); return; }
+        note.version = (reply.Outcome === 'read') ? self.versionOf(reply) : '';
+        self.conflict = null;
+        self.showSheet();
+      });
+    }).then(function () {
+      if (self.conflict || self.open !== note) return;
+      self.dirty = true;
+      self.save();
+    });
+  },
+
+  // / Make a new note that holds what the user typed, titled for the note it was typed into & mine, & a number where that is taken, from
+  // / v1.1.6. Hands back the new note, or null where it could not be made, & says why.
+  keepCopy: function (note, text) {
+    var self = this;
+    var number = 1;
+    var titleFor = function () {
+      var ending = ' (' + self.words.mine + (number === 1 ? '' : ' ' + number) + ')';
+      var start = note.title;
+      while (start.length > 0 && !self.titleIsUsable(start + ending)) start = start.slice(0, -1).trim();
+      return start + ending;
+    };
+    var taken = function (title) { return self.notes.some(function (kept) { return kept.title.toLocaleLowerCase() === title.toLocaleLowerCase(); }); };
+    var attempt = function () {
+      var title;
+      while (taken(titleFor()) && number < 1000) number++;
+      title = titleFor();
+      return self.ask({ Op: 'create', Name: title + '.txt', Text: text }).then(function (reply) {
+        var copy;
+        if (reply.Outcome === 'exists' && number < 1000) { number++; return attempt(); }
+        if (reply.Outcome !== 'written') { self.sayOutcome(reply.Outcome); return null; }
+        copy = { title: title, name: title + '.txt', modified: Date.now() / 1000, locked: false, version: self.versionOf(reply) };
+        self.notes.push(copy);
+        return copy;
+      });
+    };
+    return attempt();
+  },
+
+  // / Show what was written somewhere else, from v1.1.6, once what the user typed is kept as a new note, so nothing is lost. Where it
+  // / could not be kept, the note stays as it was, & asks again. What is kept is what the note held as the user chose, & nothing can be
+  // / typed in it from then until the other is shown.
+  showTheirs: function () {
+    var self = this;
+    var note = this.conflict;
+    var mine = this.elements.body.value;
+    if (!note) return this.queue;
+    this.settle(true);
+    return this.then(function () {
+      return self.keepCopy(note, mine).then(function (copy) {
+        if (!copy) { self.settle(false); return; }
+        return self.ask({ Op: 'read', Name: note.name }).then(function (reply) {
+          self.settling = false;
+          self.conflict = null;
+          self.dirty = false;
+          if (reply.Outcome === 'read' && self.open === note) {
+            self.elements.body.value = reply.Text;
+            note.version = self.versionOf(reply);
+            note.modified = Date.now() / 1000;
+            self.say(self.words.keptCopy.replace('%1', copy.title)); }
+          else if (reply.Outcome === 'missing') {
+            self.notes = self.notes.filter(function (kept) { return kept !== note; });
+            if (self.open === note) { self.open = null; self.loaded = false; }
+            self.say(self.words.keptCopy.replace('%1', copy.title)); }
+          else self.sayOutcome(reply.Outcome);
+          self.showSheet();
+          self.draw();
+          self.report();
+        });
+      });
+    });
   },
 
   // / Keep what the note open holds now, if it changed since it was last kept. Returns the work still to finish.
@@ -213,30 +332,38 @@ var Notes = {
   // / is typed meanwhile, & no second one waits beside it. A note deleted somewhere else while it was open is kept again, as a new file, so
   // / what was typed is not lost. One that could not be kept is kept again the next time, & where the server was busy or did not answer, a
   // / few seconds later, & then less often, up to once a minute.
+  // / From v1.1.6 it is written over only where it is still the version it was read or last written at, & one changed somewhere else
+  // / meanwhile asks which to keep, as showConflict() says, & is not written again until the user chooses. One with no version is made, &
+  // / never written over, & where something has its name after all, that was put there somewhere else, so it asks the same.
   save: function () {
     var self = this;
     var note = this.open;
     if (!note || !this.loaded) return this.queue;
-    if (this.waiting) return this.queue;
+    if (this.waiting || this.conflict === note) return this.queue;
     this.waiting = true;
     this.writing++;
     return this.then(function () {
       var text;
       self.waiting = false;
-      if (self.open !== note || !self.loaded) { self.writing--; self.report(); return; }
+      if (self.open !== note || !self.loaded || self.conflict === note) { self.writing--; self.report(); return; }
       text = self.elements.body.value;
       self.dirty = false;
       self.say(self.words.saving);
-      return self.ask({ Op: 'write', Name: note.name, Text: text }).then(function (reply) {
+      return (note.version ? self.ask({ Op: 'write', Name: note.name, Text: text, Version: note.version }) : Promise.resolve({ Outcome: 'missing' })).then(function (reply) {
         return (reply.Outcome === 'missing') ? self.ask({ Op: 'create', Name: note.name, Text: text }) : reply;
       }).then(function (reply) {
         var retrying = false;
         self.writing--;
         if (reply.Outcome === 'written') {
           self.retryWait = 3000;
+          note.version = self.versionOf(reply);
           note.modified = Date.now() / 1000;
           if (self.open === note && !self.dirty) self.say(self.words.saved);
           self.draw(); }
+        else if (reply.Outcome === 'changed' || reply.Outcome === 'exists') {
+          if (self.open === note && !self.dirty) self.dirtySince = Date.now();
+          if (self.open === note) self.dirty = true;
+          if (self.open === note) self.showConflict(note); }
         else {
           if (self.open === note && !self.dirty) self.dirtySince = Date.now();
           if (self.open === note) self.dirty = true;
@@ -286,6 +413,7 @@ var Notes = {
           self.draw(); }
         if (reply.Outcome !== 'read') { self.sayOutcome(reply.Outcome); return; }
         self.elements.body.value = reply.Text;
+        note.version = self.versionOf(reply);
         self.loaded = true;
         self.showSheet();
       });
@@ -293,9 +421,14 @@ var Notes = {
   },
 
   // / Make a new note, named Untitled, or Untitled & the first number no note has, & open it with its title chosen, so typing renames it.
-  // / A note whose words could not be kept stays open, & no new one is made.
+  // / A note whose words could not be kept stays open, & no new one is made. From v1.1.6 nothing can be typed in the note that is open while
+  // / the server makes the new one, because the new one takes its place. New note pressed again meanwhile makes no other: the button is
+  // / where the keyboard still is, so a space typed too soon presses it.
   create: function () {
     var self = this;
+    var done = function () { self.making = false; };
+    if (this.making) return this.queue;
+    this.making = true;
     this.flush();
     return this.then(function () {
       var number = 1;
@@ -308,8 +441,9 @@ var Notes = {
         return self.ask({ Op: 'create', Name: title + '.txt', Text: '' }).then(function (reply) {
           var note;
           if (reply.Outcome === 'exists' && number < 1000) { number++; return attempt(); }
+          self.settle(false);
           if (reply.Outcome !== 'written') { self.sayOutcome(reply.Outcome); return; }
-          note = { title: title, name: title + '.txt', modified: Date.now() / 1000, locked: false };
+          note = { title: title, name: title + '.txt', modified: Date.now() / 1000, locked: false, version: self.versionOf(reply) };
           self.notes.push(note);
           self.open = note;
           self.loaded = true;
@@ -324,8 +458,9 @@ var Notes = {
         });
       };
       if (self.dirty) { self.say(self.words.notLeft); return; }
+      self.settle(true);
       return attempt();
-    });
+    }).then(done, done);
   },
 
   // / Rename the note open to the title the user wrote, once what it holds is kept. A title that cannot be used, or that another note
@@ -380,6 +515,7 @@ var Notes = {
       return self.ask({ Op: 'delete', Name: note.name }).then(function (reply) {
         if (reply.Outcome !== 'trashed') { self.sayOutcome(reply.Outcome); return; }
         self.notes = self.notes.filter(function (kept) { return kept !== note; });
+        if (self.conflict === note) self.conflict = null;
         if (self.open === note) {
           self.open = null;
           self.loaded = false;
@@ -421,7 +557,7 @@ var Notes = {
       if (reply.Outcome === 'no-storage') { self.block(self.words.problems[reply.StorageProblem] || self.words.problems['no-answer']); return; }
       if (reply.Outcome !== 'listed' || !Array.isArray(reply.Entries)) { self.block(self.words.problems[reply.Outcome] || self.words.outcomes[reply.Outcome] || self.words.outcomes.unavailable); return; }
       self.notes = reply.Entries.filter(function (entry) { return entry.Kind === 'file' && /\.txt$/i.test(entry.Name) && entry.Name.length > 4; })
-        .map(function (entry) { return { title: entry.Name.slice(0, -4), name: entry.Name, modified: Number(entry.Modified) || 0, locked: !!entry.Locked }; });
+        .map(function (entry) { return { title: entry.Name.slice(0, -4), name: entry.Name, modified: Number(entry.Modified) || 0, locked: !!entry.Locked, version: '' }; });
       self.elements.notes.hidden = false;
       self.showSheet();
       self.draw();
@@ -433,7 +569,7 @@ var Notes = {
   start: function () {
     var self = this;
     ['notes', 'notesNew', 'notesSearch', 'notesList', 'notesEmpty', 'notesWhere', 'notesPick', 'notesSheet', 'notesTitle', 'notesDelete', 'notesConfirm', 'notesConfirmYes',
-      'notesConfirmNo', 'notesBody', 'notesStatus', 'notesBlocked', 'notesBlockedText'].forEach(function (identifier) {
+      'notesConfirmNo', 'notesConflict', 'notesKeepMine', 'notesShowTheirs', 'notesBody', 'notesStatus', 'notesBlocked', 'notesBlockedText'].forEach(function (identifier) {
       var name = (identifier === 'notes') ? 'notes' : identifier.charAt(5).toLowerCase() + identifier.slice(6);
       self.elements[name] = document.getElementById(identifier);
     });
@@ -447,6 +583,8 @@ var Notes = {
     this.elements.remove.addEventListener('click', function () { self.confirmDelete(); });
     this.elements.confirmYes.addEventListener('click', function () { self.remove(); });
     this.elements.confirmNo.addEventListener('click', function () { self.keep(); });
+    this.elements.keepMine.addEventListener('click', function () { self.keepMine(); });
+    this.elements.showTheirs.addEventListener('click', function () { self.showTheirs(); });
     this.elements.body.addEventListener('input', function () { self.typed(); });
     document.addEventListener('keydown', function (event) {
       if ((event.ctrlKey || event.metaKey) && (event.key === 's' || event.key === 'S')) { event.preventDefault(); self.flush(); }

@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.4.
+// / v1.1.6.
 // / The English language pack of the Default interface. Every string a page shows, & nothing else.
 // / The Page Core requires it from inside the function that builds a page, so every string is local to that call & nothing
 // / outside it can read one. English is the last rung of the language ladder, so this pack must define every string a page reads.
@@ -37,7 +37,7 @@ if (!isset($CoreLoaded) or $CoreLoaded !== TRUE) die('ERROR!!! HRCloud3-2: This 
 
 // / -----------------------------------------------------------------------------------
 // / The version of this pack, which the Page Core compares with $RequiredLanguageVersion, & the way it reads.
-$LanguageVersion = 'v1.1.4';
+$LanguageVersion = 'v1.1.6';
 $LanguageDirection = 'ltr';
 // / -----------------------------------------------------------------------------------
 
@@ -74,6 +74,9 @@ $TextAppMissing = 'That app is not here.';
 $TextAppMissingNote = 'It may have been removed, or this server may not offer it.';
 $TextAppNotFramed = 'This app could not be opened safely, so it was not opened.';
 $TextBackToApps = 'Back to Apps';
+// / An app opened with a file from the Files page, from v1.1.6, is framed below a bar that names the file & goes back to its folder.
+$TextBackToFiles = 'Back to Files';
+$TextOpenedFile = 'File opened:';
 // / -----------------------------------------------------------------------------------
 
 // / -----------------------------------------------------------------------------------
@@ -155,6 +158,9 @@ $TextDelete = 'Delete';
 $TextRestore = 'Put back';
 $TextDeleteForever = 'Delete forever';
 $TextOpenFolder = 'Open the folder {name}';
+// / A file of a kind an app opens is opened with it, from v1.1.6. {app} is the app's title, which is its own & is shown as it is written.
+$TextOpenWith = 'Open with {app}';
+$TextOpenFileWith = 'Open {name} with {app}';
 $TextTopOfLibrary = 'the top of the library';
 $TextFolderEmpty = 'This folder is empty. Upload files or drop them here.';
 $TextTrashEmpty = 'The trash is empty.';
@@ -245,6 +251,8 @@ $TextFileOutcomes = array(
   'rule-removed' => 'The rule was removed.',
   'smart-upload-set' => 'Saved.',
   'written' => 'Saved.',
+  'changed' => 'That file was changed somewhere else since it was opened, so it was not written over.',
+  'busy' => 'That is busy right now. Please try again in a moment.',
   'no-rules' => 'You have no rules yet. Add them in Settings, under Organize your files.',
   'no-answer' => 'The server did not answer. Please try again.');
 // / -----------------------------------------------------------------------------------

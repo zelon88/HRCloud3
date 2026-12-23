@@ -10447,11 +10447,29 @@ WARNINGS ABOUT LIBRARIES
     WARNING!!! A file written to the library <LIBRARY> could not be put in place of the file it was written over from <PATH>.
       From HRCloud3 v1.1.4. A write over a file that is there was whole in the space's incoming folder, & the file it was written over
       was still there, & the rename that puts one in place of the other was refused. Something mounted inside the library may stand
-      between the two. What was written is taken away, the file it would have replaced is as it was, & the page is told it did not
-      finish. Documentation/ABOUT_APPS.txt says how an app writes.
+      between the two. From HRCloud3 v1.1.6 it is also what is said on a share that has the file set aside first, as SMB does, where the
+      file could not be set aside, because a program on another computer may have it open, or where something took its name in the
+      moment nothing had it, & the file was then put back beside it under a numbered name. What was written is taken away, the file it
+      would have replaced is as it was, & the page is told it did not finish. Documentation/ABOUT_APPS.txt says how an app writes.
+    WARNING!!! A file written to the library <LIBRARY> could not be kept whole on its disk, at <PATH>, so it was not written.
+      From HRCloud3 v1.1.6. What a page sends to be written over a file is handed to the disk before anything touches the file, & the
+      disk did not say that it holds all of it. It may have no room left for the web server account, as where an NFS server holds that
+      account to a quota, which the free space of the share does not show, or it may be failing. PHP asks the disk with fsync(), so
+      disable_functions in php.ini must not name fsync. What was written is taken away, the file it would have replaced is as it was,
+      & the page is told it did not finish.
     WARNING!!! Writing a file over another in the library <LIBRARY> answered <OUTCOME>, which its own sanity check does not bear out, so it was answered upload-failed.
       From HRCloud3 v1.1.5. writeStorageFileOver()'s own sanity check failed, which nothing a page sends can cause. Nothing was put in
       place of the file but what its outcome says. Report it, with the log around it.
+    WARNING!!! A file that was to be written over could not be held in a way its own check bears out, so it was not written over.
+      From HRCloud3 v1.1.6. A write over a file holds it, by a lock on a file of its own, while it is compared with the version the write
+      expects & while what was written is put in its place, as holdStorageFile() says. Its own sanity check failed, which nothing a page
+      sends can cause. Nothing was written over the file, what was written is taken away, & the page is told the file is unavailable.
+      Report it, with the log around it.
+    WARNING!!! A file could not be written over, because the lock that holds it meanwhile could not be made in <FOLDER>. Run -fp as root, which makes that folder & gives it to the web server account.
+      From HRCloud3 v1.1.6. A write over a file takes a lock on a file of its own in Libraries, in the data location, wherever the library
+      it is in is kept, so two writes at once never both replace one version of it. Libraries is missing, is a link, cannot be written by
+      the web server account, or is on a disk that is full. Nothing was written over the file, what was written is taken away, & the
+      page is told the file is unavailable.
     WARNING!!! A file could not be sent, because something was written before its headers.
       A download must be the first & only thing a request writes. Something the application or a PHP setting wrote came first, so
       nothing was sent & the browser is answered in JSON instead. It is a fault in the application or in PHP's configuration.
@@ -10664,6 +10682,8 @@ ERROR DESCRIPTION
   happens only where the disk refuses a new name, or the record beside it could not be read. It keeps its own times, & the folder it
   is in is given the time it was found. Nothing of it was lost, & nothing takes it away, because the sweep never takes a folder whose
   name ends .encrypting. Move the file into its space by hand, & take the folder away after it. See Documentation/ABOUT_ENCRYPTION.txt.
+  From HRCloud3 v1.1.6 a write over a file sets it aside the same way on a share that will not have it replaced while it is open, as
+  SMB will not, so this may be said of a file nothing was encrypting. What to do is the same. See Documentation/ABOUT_APPS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -10758,7 +10778,8 @@ WARNINGS ABOUT ENCRYPTION
       A run of --storage --encrypt, or from v5.1.0 a page sealing its space with its user's key, stopped, or was stopped,
       while a file was set aside, or could not put one back, which was error 53006, & the next run, page or sweep put the file back
       from the record beside it, where it was, beside it under a numbered name, or at the top of its space where its folder is gone.
-      It is as it was, & the next run or page encrypts it.
+      It is as it was, & the next run or page encrypts it. From HRCloud3 v1.1.6 it may be a file a page was writing over on a share, as
+      SMB, that was stopped before what was written had its name. The file is as it was, & the page was never told it was written.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put in that trash as an entry of its own, named <NAME>, because the folder was put back or deleted forever while the file was set aside.
     WARNING!!! A file set aside to be encrypted from a folder in the trash of the library <LIBRARY> was put back at <PATH>, because the folder was put back or deleted forever while the file was set aside, & it could not be put in the trash.
       The trash entry that held the folder went while the file was set aside. A folder put back & a folder deleted forever leave the
@@ -10918,10 +10939,12 @@ WARNINGS ABOUT APPS
         at most 8 deep. Each folder's index.html is passed over. Take out what it names, or put the app back from the release.
         Its folder, or one in it, cannot be read. The web server account must be able to read the installation.
         It has no manifest, or its manifest is a link, a folder or larger than 16 KiB.
-        Its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon & Permissions once &
-        nothing else. Its manifest names another app. It reports a version the application does not require. Its manifest's Title,
-        Description, Author or License is not text an app may show. Its Entry is not a page, or its Icon not a picture, an app may hold.
-        It asks for something no app may have, or asks twice. Its manifest names a page or an icon it does not hold.
+        Its manifest is not JSON naming each of Name, Version, Title, Description, Author, License, Entry, Icon & Permissions once,
+        & from HRCloud3 v1.1.6 Opens once where it asks to open files, & nothing else. Its manifest names another app. It reports a
+        version the application does not require. Its manifest's Title, Description, Author or License is not text an app may show. Its
+        Entry is not a page, or its Icon not a picture, an app may hold. It asks for something no app may have, or asks twice. From
+        HRCloud3 v1.1.6, its manifest's Opens is not 1 to 16 kinds of file, each once, beside the open permission: an app that asks to
+        open files names the kinds it opens, & only such an app names them. Its manifest names a page or an icon it does not hold.
       An app the application pins at another version is one that was changed or replaced since its release. Put back the release's.
     WARNING!!! A page that frames an app was drawn after its headers were sent, so it could not be sent the policy that keeps its frames on this site, & no app was framed.
       Something the application or a PHP setting wrote before the page began. The page says the app could not be opened safely, &

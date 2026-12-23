@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--
+  Images, an app of HRCloud3's, v1.0.0, from HRCloud3 v1.1.6. Copyright on 12/21/2026 by Justin Grimes, www.github.com/zelon88.
+  This project is protected by the GNU GPLv3 Open-Source license. https://www.gnu.org/licenses/gpl-3.0.html
+  The page the app page frames. images.js fills it, & every file it names is named as ?App=Images&AppFile=, which the Engine's App Core serves.
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Images</title>
+<link rel="stylesheet" href="?App=Images&amp;AppFile=images.css">
+</head>
+<body>
+<div class="images" id="images" hidden>
+  <div class="images-bar" role="toolbar" aria-label="Picture" aria-controls="imagesStage">
+    <div class="images-about">
+      <p class="images-name" id="imagesName"></p>
+      <p class="images-facts" id="imagesFacts"></p>
+    </div>
+    <div class="images-tools">
+      <button type="button" class="images-button" id="imagesZoomOut" aria-label="Zoom out" title="Zoom out (-)">&#x2212;</button>
+      <span class="images-zoom" id="imagesZoom">100%</span>
+      <button type="button" class="images-button" id="imagesZoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      <button type="button" class="images-button images-button-word" id="imagesFit" title="Fit to the window (0)">Fit</button>
+      <button type="button" class="images-button images-button-word" id="imagesActual" title="Actual size (1)">1:1</button>
+      <button type="button" class="images-button" id="imagesRotate" aria-label="Turn a quarter to the right" title="Turn a quarter to the right (R)">&#x21bb;</button>
+    </div>
+  </div>
+  <div class="images-stage" id="imagesStage" role="group" tabindex="0" aria-label="The picture. Drag it, or use the arrow keys, to look around it once it is larger than the window.">
+    <p class="images-quiet" id="imagesLoading" role="status">Opening the picture&#x2026;</p>
+  </div>
+</div>
+<div class="images-blocked" id="imagesBlocked" hidden>
+  <svg class="images-blocked-art" viewBox="0 0 48 48" width="64" height="64" aria-hidden="true" focusable="false"><rect x="5" y="8" width="38" height="32" rx="5"/><circle cx="33" cy="17" r="4"/><path d="M7 36l11-12 8 8 5-5 10 10"/></svg>
+  <p class="images-blocked-text" id="imagesBlockedText"></p>
+  <p class="images-quiet" id="imagesBlockedNote"></p>
+</div>
+<script src="?App=Images&amp;AppFile=images.js"></script>
+</body>
+</html>

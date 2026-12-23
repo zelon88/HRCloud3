@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.4.
+// / v1.1.6.
 // / The Files page's behavior. filesGui.php draws an empty shell & hands this the strings it shows, & this fills it with what the
 // / Engine's Storage Core answers. The server's half is Resources/Engine/Cores/storageCore.php.
 // / Every request is a form posted by a script to the page's own endpoint, which HRC3-SignIn.js stamps with the page's key, so this
@@ -34,6 +34,10 @@
 // / shown as hidden, with the start of what it is on the disk, & is neither moved nor copied, & may be renamed & deleted.
 // / From v1.1.4 only the answer to the listing asked for last is drawn, because a server answers requests side by side, & an answer to a
 // / listing asked for earlier, of the trash or of another folder, can come after it.
+// / From v1.1.6 a file of a kind an app opens is opened with it: its name opens it with the first app that opens its kind, in the order
+// / the server accepts them, & each other such app has a button of its own. It is opened by posting the app page the library, the folder
+// / & the name, in a form & never in the address, so the name never reaches a log or the browser's history. A locked file, & a name that
+// / is hidden, is never opened.
 // / See Documentation/ABOUT_STORAGE.txt.
 // /
 // / <3 Open-Source
@@ -65,6 +69,7 @@ var HRC3Files = {
   chosen: [],
   rules: 0,
   working: false,
+  openers: [],
 
   // / Find an element of the page by its id.
   element: function (id) {
@@ -275,7 +280,23 @@ var HRC3Files = {
     return cell;
   },
 
-  // / Draw one entry of a folder. A folder's name opens it, & a file's name downloads it.
+  // / The apps that open a file, in the order the server accepts them, by the lowest case extension of its name, as the Engine's App Core
+  // / reads a file's kind. A folder, a locked file & a name that is hidden are opened by none.
+  appsFor: function (entry) {
+    var name = String(entry.Name || '');
+    var dot = name.lastIndexOf('.');
+    var kind = (dot >= 0) ? name.slice(dot + 1).toLowerCase() : '';
+    if (entry.Kind !== 'file' || entry.Locked === true || entry.Sealed === true || kind === '') return [];
+    return this.openers.filter(function (app) { return Array.isArray(app.Opens) && app.Opens.indexOf(kind) >= 0; });
+  },
+
+  // / Open a file of the folder open with an app, by posting the app page the app, the library, the folder & the file's name.
+  openWith: function (app, entry) {
+    HRC3.go('app', [['App', app.Name], ['AppOpenLibrary', this.library], ['AppOpenFolder', this.folder.join('/')], ['AppOpenName', entry.Name]]);
+  },
+
+  // / Draw one entry of a folder. A folder's name opens it, & a file's name opens it with the first app that opens it, from v1.1.6, or
+  // / downloads it where none does.
   drawEntry: function (entry) {
     var self = this;
     var row = document.createElement('tr');
@@ -285,6 +306,7 @@ var HRC3Files = {
     var actionCell = document.createElement('td');
     var opener = document.createElement('button');
     var actions = document.createElement('div');
+    var apps = this.appsFor(entry);
     opener.type = 'button';
     opener.className = 'hrc3-link-button hrc3-entry-' + (entry.Kind === 'folder' ? 'folder' : 'file');
     opener.textContent = this.shownName(entry);
@@ -293,6 +315,10 @@ var HRC3Files = {
       opener.addEventListener('click', function () { self.open(self.library, self.folder.concat([entry.Name]), 'push'); });
     }
     else if (entry.Locked === true) opener.addEventListener('click', function () { self.sayOutcome('locked'); });
+    else if (apps.length > 0) {
+      opener.setAttribute('aria-label', this.fill(this.text.openFileWith, { name: this.shownName(entry), app: apps[0].Title }));
+      opener.addEventListener('click', function () { self.openWith(apps[0], entry); });
+    }
     else opener.addEventListener('click', function () { self.download(entry.Name); });
     nameCell.appendChild(opener);
     // / A locked file is said to be locked, with why, & is neither downloaded nor copied until its user's recovery key unlocks it. A name
@@ -301,6 +327,8 @@ var HRC3Files = {
     sizeCell.textContent = (entry.Kind === 'file') ? this.size(entry.Size) : '';
     changedCell.textContent = this.moment(entry.Modified);
     actions.className = 'hrc3-row-actions';
+    // / Every app after the first that opens the file has a button of its own, because the file's name opens it with the first.
+    apps.slice(1).forEach(function (app) { actions.appendChild(self.rowButton(self.fill(self.text.openWith, { app: app.Title }), function () { self.openWith(app, entry); })); });
     if (entry.Kind === 'file' && entry.Locked !== true) actions.appendChild(this.rowButton(this.text.download, function () { self.download(entry.Name); }));
     if (this.writable) actions.appendChild(this.rowButton(this.text.rename, function () { self.askRename(entry); }));
     if (this.writable && entry.Sealed !== true) actions.appendChild(this.rowButton(this.text.move, function () { self.askMove(entry); }));
@@ -857,8 +885,8 @@ var HRC3Files = {
     });
   },
 
-  // / options carries endpoint, address, tokens, text & outcomes. It begins once the page has loaded, which is after footer.php has started
-  // / the sign in library, so the first request carries the key.
+  // / options carries endpoint, address, tokens, text & outcomes, & from v1.1.6 openers, each app that opens files. It begins once the page
+  // / has loaded, which is after footer.php has started the sign in library, so the first request carries the key.
   configure: function (options) {
     var self = this;
     this.endpoint = options.endpoint || this.endpoint;
@@ -866,6 +894,7 @@ var HRC3Files = {
     this.tokens = options.tokens || this.tokens;
     this.text = options.text || {};
     this.outcomes = options.outcomes || {};
+    this.openers = Array.isArray(options.openers) ? options.openers.filter(function (app) { return app && typeof app.Name === 'string' && typeof app.Title === 'string' && Array.isArray(app.Opens); }) : [];
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { self.begin(); });
     else setTimeout(function () { self.begin(); }, 0);
   }

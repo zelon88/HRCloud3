@@ -1,0 +1,12 @@
+{
+  "Name": "Music",
+  "Version": "v1.0.0",
+  "Title": "Music",
+  "Description": "Play the songs and sounds you keep. Open one from Files.",
+  "Author": "Justin Grimes",
+  "License": "GPLv3",
+  "Entry": "music.html",
+  "Icon": "icon.svg",
+  "Permissions": ["open"],
+  "Opens": ["mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba"]
+}

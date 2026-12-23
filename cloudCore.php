@@ -12,7 +12,7 @@
 // / It answers the Engine's commands, & draws its pages from the components of an interface through the Engine's Page Core.
 // /
 // / File information ...
-// / v1.1.5.
+// / v1.1.6.
 // / HRCloud3's entry point, begun from the HRProprietary Engine's Starter.
 // / It boots through the kernel as every application on the Engine does, & supplies only what the
 // / contract asks of an application: its pins, its name before config.php is read, its half of
@@ -24,6 +24,8 @@
 // / Authentication Core, each with their password again.
 // / From v1.1.4 it offers apps, through the Engine's App Core, each in a sandboxed frame of a page of its own, & Notes is the first. Its
 // / own pages are drawn in no frame, its own included.
+// / From v1.1.6 a file of a kind an app opens is opened with it from the Files page, which hands the app that one file to read, & Images
+// / & Music are the first apps that do.
 // / Documentation/Build/Tests/test_hrcloud3-cli.php installs & runs it.
 // /
 // / Hardware requirements ...
@@ -70,12 +72,14 @@ function verifyInstallation() {
   $CoreLoaded = TRUE;
   // / This application's own version, which Resources/versionInfo.php must report as well.
   // / It is handed to the Engine here, where it is defined, so there is only ever one copy.
-  $HRCloud3Version = 'v1.1.5';
+  $HRCloud3Version = 'v1.1.6';
   $HRCloud3Version = ltrim($HRCloud3Version, 'vV');
   $EngineApplicationVersion = $HRCloud3Version;
-  // / The oldest config.php this file accepts. A newer one carrying every setting it needs is fine.
-  // / Raise it whenever a setting is added to or taken from either half of the template, this application's or the Engine's, with
-  // / $ConfigVersion in this application's half, because a repair that adds what a config.php lacks raises its stamp to this.
+  // / The oldest config.php this file accepts, which -v reports beside the version config.php carries. A newer one is fine.
+  // / It is advisory. The kernel requires every setting either half of the template names, by its name, & halts with 28000 & names each
+  // / one a config.php lacks, whatever its version, until --config --repair adds it & stamps config.php with this. So it moves only with
+  // / this application's half, with $ConfigVersion there, as that half's own note says, & a setting the Engine's half adds does not move
+  // / it, as v1.1.5's --Sign In Upload Pass Window-- did not.
   $RequiredConfigVersion = 'v1.1.1';
   $RequiredConfigVersion = ltrim($RequiredConfigVersion, 'vV');
   // / Each Engine core, & this application's half of the dependency manifest, is an exact match.
@@ -99,16 +103,16 @@ function verifyInstallation() {
   $RequiredEventCoreVersion = ltrim($RequiredEventCoreVersion, 'vV');
   $RequiredPageCoreVersion = 'v5.1.0ur';
   $RequiredPageCoreVersion = ltrim($RequiredPageCoreVersion, 'vV');
-  $RequiredStorageCoreVersion = 'v5.1.5ur';
+  $RequiredStorageCoreVersion = 'v5.1.0ur';
   $RequiredStorageCoreVersion = ltrim($RequiredStorageCoreVersion, 'vV');
   $RequiredEncryptionCoreVersion = 'v5.1.0ur';
   $RequiredEncryptionCoreVersion = ltrim($RequiredEncryptionCoreVersion, 'vV');
   $RequiredAppCoreVersion = 'v5.1.4ur';
   $RequiredAppCoreVersion = ltrim($RequiredAppCoreVersion, 'vV');
   // / Every interface, & every language pack, this release ships.
-  $RequiredInterfaceVersion = 'v1.1.5';
+  $RequiredInterfaceVersion = 'v1.1.6';
   $RequiredInterfaceVersion = ltrim($RequiredInterfaceVersion, 'vV');
-  $RequiredLanguageVersion = 'v1.1.4';
+  $RequiredLanguageVersion = 'v1.1.6';
   $RequiredLanguageVersion = ltrim($RequiredLanguageVersion, 'vV');
   // / The Engine is an exact match as well. It is bundled with this application rather than installed
   // / beside it, so the pin & the file it points at are replaced together. The build runs inside the
@@ -434,7 +438,10 @@ function readAssistantRequest($requestText, $libraryNames) {
       $queryText = trim((string)$requestMatches[1]);
       if (preg_match('/^(.+) in (?:the |my )?(.+?)(?: library)?$/iu', $queryText, $requestMatches) === 1 && assistantLibraryNamed($requestMatches[2], $libraryNames) !== '') list ($queryText, $placeLibrary) = array(trim($requestMatches[1]), assistantLibraryNamed($requestMatches[2], $libraryNames));
       if (preg_match('/^(.+) (?:files?|folders?|documents?)$/iu', $queryText, $requestMatches) === 1) $queryText = trim($requestMatches[1]);
-      $queryText = trim($queryText, " \"'\x{201C}\x{201D}\x{2018}\x{2019}");
+      // / Quotation marks, straight or curly, are taken from both ends of what is to be found, as whole characters, from v1.1.6. Until then
+      // / trim() was handed \x{201C} in a double quoted string, which PHP does not read as a character, & took 0, 1, 2, 8, 9, C, D, x,
+      // / braces & backslashes from the ends of what was asked. NCR-0039.
+      $queryText = (string)preg_replace('/^[\s"\'\x{201C}\x{201D}\x{2018}\x{2019}]+|[\s"\'\x{201C}\x{201D}\x{2018}\x{2019}]+$/u', '', $queryText);
       list ($AssistantIntent['Intent'], $AssistantIntent['Query'], $AssistantIntent['Library']) = array('find', $queryText, $placeLibrary); }
     // / A page or a library named alone.
     else if (assistantLibraryNamed($coreText, $libraryNames) !== '') list ($AssistantIntent['Intent'], $AssistantIntent['Library']) = array('library', assistantLibraryNamed($coreText, $libraryNames));
@@ -672,11 +679,14 @@ function administrationData() {
 // / From v1.1.4 the App Launcher is handed Apps, each app a user may open, as the Engine's App Core describes it, & every page is handed
 // / App, the app the request names, so a sign in on its way to one still leads there. The app page is handed whether App may be Framed,
 // / which it may only where the Engine sent the policy that keeps the page's frames on this site, as sendAppFramePolicy() says.
+// / From v1.1.6 the Files page is handed Openers, each app that opens files of some kind, & App carries Open, the one file of a kind it
+// / opens that the request names, where it names one, as the Engine's requestedAppOpen() reads it, so a page that loads again still
+// / opens it.
 function applicationPageData($pageName) {
   // / Set variables.
   global $ApplicationName, $ApplicationTitle, $HRCloud3Version, $Token1, $Token2, $PageRequested, $EnableMemoryProtection;
-  $PageData = $pagesOffered = $administrationData = $appDescription = array();
-  $dataIsJudged = $appCoreIsLoaded = $appIsNamed = FALSE;
+  $PageData = $pagesOffered = $administrationData = $appDescription = $openedFile = array();
+  $dataIsJudged = $appCoreIsLoaded = $appIsNamed = $fileIsOpened = FALSE;
   $pagesOffered = applicationPages();
   $PageData = array('Application' => (string)$ApplicationName, 'Title' => (string)$ApplicationTitle, 'Version' => (string)$HRCloud3Version,
     'EntryPoint' => 'cloudCore.php', 'Tokens' => array('Token1' => (string)$Token1, 'Token2' => (string)$Token2), 'Pages' => $pagesOffered,
@@ -687,12 +697,15 @@ function applicationPageData($pageName) {
     else warningEntry('What the Admin page shows could not be gathered in a way it can show, so it shows nothing. The warnings before this one say why.'); }
   if (in_array('app', $pagesOffered, TRUE)) list ($appCoreIsLoaded) = loadAppCore();
   if ($appCoreIsLoaded && $pageName === 'apps') $PageData['Apps'] = usableApps();
+  if ($appCoreIsLoaded && $pageName === 'files') $PageData['Openers'] = openingApps();
   if ($appCoreIsLoaded) list ($appIsNamed, $appDescription) = requestedApp();
+  if ($appIsNamed) list ($fileIsOpened, $openedFile) = requestedAppOpen($appDescription);
   if ($appIsNamed) $PageData['App'] = $appDescription;
+  if ($fileIsOpened) $PageData['App']['Open'] = $openedFile;
   if ($appIsNamed && $pageName === 'app') $PageData['App']['Framed'] = sendAppFramePolicy();
   // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
   // / $PageData is not purged, because it is the return value.
-  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $administrationData, $dataIsJudged, $appDescription, $appCoreIsLoaded, $appIsNamed, $pageName);
+  purgeSensitiveMemory($EnableMemoryProtection, $pagesOffered, $administrationData, $dataIsJudged, $appDescription, $openedFile, $appCoreIsLoaded, $appIsNamed, $fileIsOpened, $pageName);
   return $PageData; }
 // / -----------------------------------------------------------------------------------
 

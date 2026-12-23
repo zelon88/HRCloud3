@@ -11,7 +11,7 @@
 // / HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 // /
 // / FILE INFORMATION ...
-// / v1.1.0.
+// / v1.1.6.
 // / The Files page: the libraries a signed in user keeps files in, a folder of one, & its trash.
 // / It draws an empty shell, & HRC3-Files.js fills it with what the Engine's Storage Core answers, so a folder of ten thousand
 // / names costs this page nothing & every name a user wrote reaches the page as text & never as markup.
@@ -25,6 +25,8 @@
 // / hands it how far encrypting a library its user raised to the install level has got, in words of its own.
 // / From v1.1.0 each entry of a folder the user may write can be chosen, & a bar above the list organizes, moves or deletes what was
 // / chosen, one entry at a time, & says what became of them. A name sealed with a key of the user's that is locked is shown as hidden.
+// / From v1.1.6 it hands the script each app that opens files, by its name, its title & the kinds it opens, so a file of a kind one of
+// / them opens is opened with it.
 // / It reads $PageData, $EnginePageState, $InterfaceAssets, $InterfaceToUse, $LanguageToUse, $ColorToUse & the language pack, & no request.
 // / See Documentation/CREATING_INTERFACES.txt & Documentation/ABOUT_STORAGE.txt.
 // /
@@ -60,7 +62,13 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
   'converted' => $TextConverted, 'convertingInstall' => $TextConvertingInstall, 'convertedInstall' => $TextConvertedInstall,
   'selectEntry' => $TextSelectEntry, 'selectedCount' => $TextSelectedCount, 'confirmDeleteSelected' => $TextConfirmDeleteSelected, 'moveSelected' => $TextMoveSelected,
   'movedCount' => $TextMovedCount, 'trashedCount' => $TextTrashedCount, 'organizedCount' => $TextOrganizedCount, 'placedCount' => $TextPlacedCount, 'noRuleCount' => $TextNoRuleCount,
-  'notDoneCount' => $TextNotDoneCount, 'working' => $TextWorking, 'sealedName' => $TextSealedName, 'sealedNote' => $TextSealedNote);
+  'notDoneCount' => $TextNotDoneCount, 'working' => $TextWorking, 'sealedName' => $TextSealedName, 'sealedNote' => $TextSealedNote, 'openWith' => $TextOpenWith,
+  'openFileWith' => $TextOpenFileWith);
+// / Each app that opens files, as the Engine's App Core described it, by its name, its title & the kinds of file it opens, & nothing else.
+$filesOpeners = array();
+$filesOpener = array();
+foreach ((array)($PageData['Openers'] ?? array()) as $filesOpener) if (is_array($filesOpener)) $filesOpeners[] = array('Name' => (string)($filesOpener['Name'] ?? ''),
+  'Title' => (string)($filesOpener['Title'] ?? ''), 'Opens' => array_values((array)($filesOpener['Opens'] ?? array())));
 // / -----------------------------------------------------------------------------------
 ?>
     <main class='hrc3-main hrc3-files' id='hrc3Main'>
@@ -130,7 +138,8 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
       <script>
         // / The page supplies values, & HRC3-Files.js supplies behavior. It begins once the sign in library has, because every request it sends carries the key.
         if (typeof HRC3Files !== 'undefined' && typeof HRC3Files.configure === 'function') {
-          HRC3Files.configure(<?php echo json_encode(array('endpoint' => (string)($PageData['EntryPoint'] ?? 'cloudCore.php'), 'address' => $filesAddress, 'tokens' => (array)($PageData['Tokens'] ?? array()), 'text' => $filesText, 'outcomes' => $TextFileOutcomes), $filesFlags); ?>);
+          HRC3Files.configure(<?php echo json_encode(array('endpoint' => (string)($PageData['EntryPoint'] ?? 'cloudCore.php'), 'address' => $filesAddress, 'tokens' => (array)($PageData['Tokens'] ?? array()), 'text' => $filesText, 'outcomes' => $TextFileOutcomes,
+            'openers' => $filesOpeners), $filesFlags); ?>);
         }
       </script>
       <?php } ?>
@@ -138,6 +147,6 @@ $filesText = array('personal' => $TextLibraryPersonal, 'shared' => $TextLibraryS
 <?php
 // / Manually clean up sensitive memory. Helps to keep track of variable assignments.
 // / A component is not a function, so its temporary variables are nulled & unset.
-$filesState = $filesSignedIn = $filesFlags = $filesAddress = $filesText = NULL;
-unset($filesState, $filesSignedIn, $filesFlags, $filesAddress, $filesText);
+$filesState = $filesSignedIn = $filesFlags = $filesAddress = $filesText = $filesOpeners = $filesOpener = NULL;
+unset($filesState, $filesSignedIn, $filesFlags, $filesAddress, $filesText, $filesOpeners, $filesOpener);
 ?>

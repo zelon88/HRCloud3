@@ -1,0 +1,12 @@
+{
+  "Name": "Images",
+  "Version": "v1.0.0",
+  "Title": "Images",
+  "Description": "See the pictures you keep. Open one from Files.",
+  "Author": "Justin Grimes",
+  "License": "GPLv3",
+  "Entry": "images.html",
+  "Icon": "icon.svg",
+  "Permissions": ["open"],
+  "Opens": ["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "svg", "ico"]
+}

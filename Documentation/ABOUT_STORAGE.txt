@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 The HRProprietary Engine provides a coherent application environment. It is bundled with an application rather than installed beside one.
 
 FILE INFORMATION ...
-v5.1.4ur.
+v5.0.0ur.
 This file documents the Storage Core, which keeps what signed in users store in libraries an administrator names. It describes a
 library, a user's space in one, the names a request may use, what a page may ask a library for & what it is answered, a download,
 an upload, the trash, the quota & the storage reserve, what happens to a removed account's files, & what -v says of each library.
@@ -96,6 +96,14 @@ refused where it:
   - is one of the folders an operating system needs, such as /srv or /var itself;
   - overlaps a library listed before it.
 
+A LIBRARY MAY BE ON A NETWORK SHARE, mounted by the administrator where its Location says, & given to the
+web server account by the mount's own options. HRCloud3 v1.1.6 was tried on NFS 4.2 & 3 & on SMB 3.1.1,
+from the kernel's NFS server & Samba 4.19.5, each mounted by Linux 6.8. A file is written over in two
+steps where a share will not have it done in one, as SMB will not while something has the file open,
+which ABOUT_APPS.txt says, & a record a library keeps of itself is tried again for about two seconds
+while something reads it. A share belongs to one installation, because the lock that keeps two writes of
+one file apart is on the disk of the server that takes it.
+
 A LIBRARY THAT CANNOT BE USED IS LEFT OUT, & the log & -v say why, & every other is used. Where none
 can be, Drive is used, a personal library in the data location, which no setting can change, so a
 signed in user always has somewhere to keep their files.
@@ -149,6 +157,12 @@ how far converting it to its level got, & from v5.1.0 the level. Encrypting.lock
 whatever encrypts what the space holds takes, which a shared library keeps in its own folder at its top.
 From v5.1.0 a space whose library lets its user choose keeps a fourth, Level, the level they
 chose, which the space is at. See ABOUT_ENCRYPTION.txt.
+
+LIBRARIES HOLDS THREE KINDS OF FILE OF THE STORAGE CORE'S OWN, wherever the libraries are kept. swept is
+the time of the last sweep. encrypting.lock is the lock --storage --encrypt takes. From HRCloud3 v1.1.6 a
+name of 64 hexadecimal digits & .lock is the lock a write over one file holds while it is put in place, named
+for the file's path. It is there for that moment alone, & one that a stopped write left holds nothing, &
+may be taken away. No library's name holds a dot, so neither lock is ever taken for a library.
 
 ONE FOLDER SHOULD BE A LIBRARY OF ONE APPLICATION. Two applications on the Engine that share a folder as
 a library each keep a folder of their own at its top, & each would list the other's as a user's.
@@ -222,10 +236,11 @@ its records back. A record left behind by something taken away outside the Stora
 believed for a file, & is replaced the moment the Storage Core adds something with the same inode.
 
 WHERE A DISK KEEPS NO INODE FOR LONG, NOTHING IS RECORDED FOR LONG. Linux may give a file on a FAT or
-exFAT disk a new inode number whenever it reads it again, as after the disk is mounted again, so after
-that only an admin deletes forever what is in a shared library there. A record is checked against
-what a file is, so a file is never taken for the wrong account's, & at most an empty folder can be.
-Something mounted inside a shared library is never recorded, because it is on another disk than Authors.
+exFAT disk, or on an SMB share mounted with noserverino, a new inode number whenever it reads it again,
+as after the disk is mounted again, so after that only an admin deletes forever what is in a shared
+library there. A record is checked against what a file is, so a file is never taken for the wrong
+account's, & at most an empty folder can be. Something mounted inside a shared library is never
+recorded, because it is on another disk than Authors.
 
 A record that cannot be written is a warning, & what was added is kept. See ERROR_DESCRIPTIONS.txt.
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -259,6 +274,8 @@ answered signed-out, never a sign in page, so the script that asked can always r
   StorageRuleIndex             A rule's place, 0 to 31, in the order the rules are tried.
   StorageSmartUpload           on or off, whether what the user uploads is organized as it arrives.
   StorageWriteMode             new or over, how a write keeps its file, from HRCloud3 v1.1.4.
+  StorageWriteExpect           The version a write over means to replace, from HRCloud3 v1.1.6: 32 lowest case
+                               hexadecimal digits, as the Storage-Version header gives one. ABOUT_APPS.txt says how.
 
   Action       Fields it uses                              Answered with
   libraries    none                                        libraries, & Libraries, each a Name, Kind, Writable, Purgeable, Level
@@ -290,7 +307,11 @@ answered signed-out, never a sign in page, so the script that asked can always r
                                                            where something has. over renames it over the file that has the name,
                                                            whole, & missing where nothing has it. Never organized by the user's
                                                            rules. action-invalid in a shared library. See ABOUT_APPS.txt.
-  download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent
+                                                           From HRCloud3 v1.1.6 over takes WriteExpect, & is changed where the
+                                                           file is another version now, & busy where it could not be held.
+                                                           Either is answered with the version it wrote, as Storage-Version.
+  download     Library, Folder, Name                       the file itself, or a JSON answer where it is not sent. From HRCloud3
+                                                           v1.1.6 the file is sent with its version, as Storage-Version.
   rename       Library, Folder, Name, NewName              renamed
   move         Library, Folder, Name, DestinationFolder    moved, within one library
   copy         Library, Folder, Name, DestinationLibrary,  copied, & the Name it was copied under

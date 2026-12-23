@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!--
+  Music, an app of HRCloud3's, v1.0.0, from HRCloud3 v1.1.6. Copyright on 12/21/2026 by Justin Grimes, www.github.com/zelon88.
+  This project is protected by the GNU GPLv3 Open-Source license. https://www.gnu.org/licenses/gpl-3.0.html
+  The page the app page frames. music.js fills it, & every file it names is named as ?App=Music&AppFile=, which the Engine's App Core serves.
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music</title>
+<link rel="stylesheet" href="?App=Music&amp;AppFile=music.css">
+</head>
+<body>
+<main class="music" id="music" hidden>
+  <section class="music-card" id="musicCard" aria-labelledby="musicTitle">
+    <div class="music-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <h1 class="music-title" id="musicTitle"></h1>
+    <p class="music-facts" id="musicFacts"></p>
+    <div class="music-seek">
+      <span class="music-time" id="musicElapsed">0:00</span>
+      <input type="range" class="music-range" id="musicSeek" min="0" max="0" step="0.1" value="0" aria-label="Where to play from" disabled>
+      <span class="music-time" id="musicLeft">0:00</span>
+    </div>
+    <div class="music-controls">
+      <button type="button" class="music-button" id="musicBack" aria-label="Back 10 seconds" title="Back 10 seconds (the left arrow goes back 5)" disabled>&#x2212;10s</button>
+      <button type="button" class="music-play" id="musicPlay" aria-label="Play" disabled>
+        <svg class="music-play-icon" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+        <svg class="music-pause-icon" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+      </button>
+      <button type="button" class="music-button" id="musicForward" aria-label="Forward 10 seconds" title="Forward 10 seconds (the right arrow goes forward 5)" disabled>+10s</button>
+    </div>
+    <div class="music-more">
+      <button type="button" class="music-button music-button-quiet" id="musicMute" aria-pressed="false" title="Mute (M)">Mute</button>
+      <input type="range" class="music-range music-volume" id="musicVolume" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+      <button type="button" class="music-button music-button-quiet" id="musicLoop" aria-pressed="false" title="Play it again and again (L)">Repeat</button>
+    </div>
+    <p class="music-status" id="musicStatus" role="status" aria-live="polite">Opening&#x2026;</p>
+  </section>
+  <audio id="musicAudio" preload="auto"></audio>
+</main>
+<div class="music-blocked" id="musicBlocked" hidden>
+  <svg class="music-blocked-art" viewBox="0 0 48 48" width="64" height="64" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="19"/><path d="M21 31V15l10-2v14"/><circle cx="18.5" cy="31" r="3.2"/><circle cx="28.5" cy="27" r="3.2"/></svg>
+  <p class="music-blocked-text" id="musicBlockedText"></p>
+  <p class="music-quiet" id="musicBlockedNote"></p>
+</div>
+<script src="?App=Music&amp;AppFile=music.js"></script>
+</body>
+</html>

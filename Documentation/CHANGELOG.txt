@@ -10,7 +10,7 @@ APPLICATION INFORMATION ...
 HRCloud3 is a home-hosted cloud storage platform built on the HRProprietary Engine.
 
 FILE INFORMATION ...
-v1.1.5.
+v1.1.6.
 This file contains a list of itemized changes made in each iteration of the application.
 Entries from v0.9.7 down are the prototype's development notes, kept as they were written.
 
@@ -24,6 +24,42 @@ The authoritative list of dependencies is Resources/Engine/depends.php & Resourc
 <3 Open-Source
 -----------------------------------------------------------------------------------
 
+
+--------------------
+COMMIT 12/23/2026
+v1.1.6 - Open a file with an app. Images & Music, & a note changed elsewhere is never written over unseen.
+
+-v1.1.6.
+-A file of a kind an app opens is opened with it from the Files page. Its name opens it with the first such app, & Open with names each other.
+-New open permission & manifest key, Opens, in the App Core. An app is handed only the file its user opened it with, by a form, never by the address.
+-A bar above an app opened with a file names it, & goes back to its folder. An app reads a file of at most 64 MiB.
+-New Images app. It shows one picture, fitted, zoomed or turned, & says how large it is.
+-New Music app. It plays one song or sound, & says what it is.
+-A file read or written is answered with its version. A write over may name the version it read, & is refused, changed, where the file was written since.
+-Every write over takes a lock of its own while the file is judged & put in place. One that finds it taken waits about two seconds, & is answered busy.
+-Fix a file on an SMB share being lost when it is written over while something else has it open. NCR-0041.
+-Fix a library's own records being lost on an SMB share when one is read as it is replaced.
+-Fix a file written over being lost on an XFS disk when the power goes, & cut short on an NFS share with no room left for it. What was sent is on the disk first. NCR-0064.
+-Notes v1.0.1. A note changed elsewhere since it was read is not written over. Notes asks whether to keep yours, or show theirs & keep yours as a new note.
+-Notes loses nothing typed while the server makes a new note, & a space typed then no longer makes another.
+-Fix a page reloaded, or left by an address, as its key is traded signing you out. NCR-0045.
+-The Storage Core is v5.1.0ur, ABOUT_STORAGE.txt & test_storage-cli.php v5.0.0ur & ABOUT_AUTHENTICATION.txt v4.2.0ur, each its own number in canon, as SOP-005 rule 6 now says. The App Core is v5.1.4ur still.
+-The interface & its language pack are v1.1.6. config.php stays v1.1.1, & the comment above its minimum says it is advisory.
+-test_userkeys-cli.php holds that a pass signs nothing in once its account is disabled or given a new password, & that a request's pass is its own sign in's.
+-test_apps-cli.php, test_hrcloud3-cli.php & the browser check open files with Images & Music, write over with versions, & hold a file another write holds.
+-test_storage-cli.php writes over files & records on stand-ins for NFS & SMB shares & for a disk that does not keep what it is handed, & stops a write at each moment that matters.
+-New share-cli.php in Build/Shares. It runs HRCloud3 itself with every library on a folder it is handed, such as a network share.
+-The browser check reloads a page & leaves one by an address as its key would be traded, & changes a note elsewhere at each moment one could be lost.
+-The browser check waits for each listing & each trade it reads the end of, where on a busy machine it could fail a good tree.
+-test_hrcloud3-cli.php looks for a plain name on the disk only among names that are not sealed, whose letters are random, so a short word is never found in one by chance.
+-HRAI takes only quotation marks from the ends of what it is asked to find, so a name that begins or ends with a digit, C, D or x is found again. NCR-0039.
+-test_hrcloud3-cli.php asks HRAI to find such names, one that ends in an accented letter, & names in quotes, straight & curly.
+-README.md, SECURITY.md & SECURITY.txt say HRCloud3 makes no third party connection unless you ask for one. NCR-0038.
+-README.md, SECURITY.md & SECURITY.txt say -u installs no release of HRCloud3 yet, & how a fix is installed. NCR-0042.
+-README.md says HRCloud3 runs on Debian or Ubuntu Linux.
+-ABOUT_ENCRYPTION.txt says every name in a library above none is sealed, & what the disk still shows, where it said a name was never encrypted. It is v5.1.0ur, its own number in canon.
+-ABOUT_ENCRYPTION.txt says what whoever can write a library's disk can still do, as whoever runs a share can: put a file there that is not encrypted, or take away the record of a level a user chose.
+-The upgrade test walks v1.1.5 to v1.1.6. v1.1.6.json plants faults in what this release changes.
 
 --------------------
 COMMIT 12/18/2026

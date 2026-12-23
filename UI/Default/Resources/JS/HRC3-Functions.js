@@ -7,7 +7,7 @@
 // / https://www.gnu.org/licenses/gpl-3.0.html
 // /
 // / FILE INFORMATION ...
-// / v1.1.4.
+// / v1.1.6.
 // / The Default interface's script library. footer.php starts it on every page, with the values the page supplies.
 // / A button naming a page in data-hrc3-go posts to it, carrying the session, the interface, the language & the color in use, so a
 // / user's choices follow them from page to page. Where accounts are on, HRC3-SignIn.js adds the key to every post.
@@ -36,6 +36,8 @@
 // / From v1.1.4 a button that names an app in data-hrc3-app as well carries it as App, so a tile of the App Launcher opens the app page
 // / with its app, & an account action a form names is sent as HRC3-SignIn.js's changeKeys() sends one, once a trade of the key under way
 // / is done, so unlocking with a recovery key unlocks what the page shows.
+// / From v1.1.6 a button that names a fragment in data-hrc3-fragment goes to its page with it after #, so the app page's bar opens the
+// / Files page at the folder the app's file is in.
 // / Every string the user reads is handed in by the page, because this file is static & cannot read a language pack.
 // /
 // / <3 Open-Source
@@ -617,7 +619,9 @@ var HRC3 = {
     this.choices = options.choices || this.choices;
     this.messages = options.messages || {};
     document.querySelectorAll('[data-hrc3-go]').forEach(function (button) {
-      button.addEventListener('click', function () { self.go(button.getAttribute('data-hrc3-go'), button.hasAttribute('data-hrc3-app') ? [['App', button.getAttribute('data-hrc3-app')]] : []); });
+      button.addEventListener('click', function () {
+        self.go(button.getAttribute('data-hrc3-go'), button.hasAttribute('data-hrc3-app') ? [['App', button.getAttribute('data-hrc3-app')]] : [], button.getAttribute('data-hrc3-fragment') || '');
+      });
     });
     document.addEventListener('submit', function (event) {
       var form = event.target;

@@ -1,0 +1,76 @@
+/* -----------------------------------------------------------------------------------
+ * Images, an app of HRCloud3's, v1.0.0, from HRCloud3 v1.1.6. Copyright on 12/21/2026 by Justin Grimes, www.github.com/zelon88.
+ * This project is protected by the GNU GPLv3 Open-Source license. https://www.gnu.org/licenses/gpl-3.0.html
+ * Images's stylesheet. Each color is a custom property that images.js sets from the colors the page around it is drawn in, & each falls
+ * back to the light colors here where the page hands none. The picture is shown on a quiet checked ground, so what it leaves see-through
+ * can be told from what it paints white or black. Layout uses start & end, so a language read right to left is drawn the other way
+ * round. A narrow frame puts the tools below the picture's name.
+ * <3 Open-Source
+ * ----------------------------------------------------------------------------------- */
+
+:root {
+  --images-accent: #1d4ed8;
+  --images-accent-text: #ffffff;
+  --images-accent-soft: #e8efff;
+  --images-surface: #ffffff;
+  --images-raised: #f3f5f9;
+  --images-text: #151a24;
+  --images-muted: #4a5466;
+  --images-line: #d4dae4;
+  --images-field: #ffffff;
+  --images-field-line: #6f798b;
+  --images-check-light: #f4f5f7;
+  --images-check-dark: #e4e7ec;
+}
+
+:root.images-dark {
+  --images-check-light: #20242c;
+  --images-check-dark: #2a2f38;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--images-surface); color: var(--images-text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+:focus-visible { outline: 3px solid var(--images-accent); outline-offset: 2px; }
+
+.images { display: flex; flex-direction: column; height: 100%; }
+.images-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.55rem 0.9rem; background: var(--images-raised); border-block-end: 1px solid var(--images-line); }
+.images-about { min-width: 0; flex: 1 1 14rem; }
+.images-name { margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.images-facts { margin: 0; color: var(--images-muted); font-size: 0.85rem; min-height: 1.3em; }
+.images-tools { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+
+.images-button { font: inherit; font-weight: 700; min-width: 2.4rem; height: 2.3rem; padding: 0 0.55rem; border-radius: 8px; border: 1px solid var(--images-field-line); background: var(--images-field); color: var(--images-text); cursor: pointer; }
+.images-button:hover { background: var(--images-accent-soft); }
+.images-button:disabled { opacity: 0.5; cursor: default; }
+.images-button:disabled:hover { background: var(--images-field); }
+.images-button-word { font-weight: 600; font-size: 0.95rem; }
+.images-zoom { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--images-muted); font-size: 0.95rem; }
+
+.images-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; cursor: default;
+  background-color: var(--images-check-light);
+  background-image: linear-gradient(45deg, var(--images-check-dark) 25%, transparent 25%, transparent 75%, var(--images-check-dark) 75%),
+    linear-gradient(45deg, var(--images-check-dark) 25%, transparent 25%, transparent 75%, var(--images-check-dark) 75%);
+  background-size: 24px 24px; background-position: 0 0, 12px 12px; }
+.images-stage:focus-visible { outline-offset: -3px; }
+.images-stage.images-can-move { cursor: grab; }
+.images-stage.images-moving { cursor: grabbing; }
+.images-picture { position: absolute; top: 50%; left: 50%; max-width: none; max-height: none; transform-origin: center center; user-select: none; image-rendering: auto; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); }
+.images-picture.images-sharp { image-rendering: pixelated; }
+.images-quiet { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1rem; color: var(--images-muted); text-align: center; }
+
+.images-blocked { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; height: 100%; padding: 2rem; text-align: center; color: var(--images-text); }
+.images-blocked p { max-width: 32rem; margin: 0.25rem 0; }
+.images-blocked .images-quiet { position: static; display: block; padding: 0; }
+.images-blocked-text { font-weight: 600; font-size: 1.05rem; }
+.images-blocked-art { margin-block-end: 0.5rem; fill: var(--images-accent-soft); stroke: var(--images-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .images-picture.images-easing { transition: transform 0.12s ease-out; }
+}
+
+@media (forced-colors: active) {
+  .images-button { forced-color-adjust: auto; border: 1px solid ButtonText; }
+  .images-stage { forced-color-adjust: none; }
+}
